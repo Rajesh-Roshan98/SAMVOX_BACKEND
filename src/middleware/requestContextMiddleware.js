@@ -1,0 +1,19 @@
+const { v4: uuidv4 } = require("uuid");
+
+/**
+ * Assigns a unique trace ID to every incoming request.
+ */
+const requestContext = (req, res, next) => {
+  // Check if the frontend already sent a trace ID (useful for microservices), otherwise generate one
+  const reqId = req.headers["x-request-id"] || uuidv4();
+  
+  // Attach it to the request object so downstream controllers/services can use it
+  req.id = reqId;
+  
+  // Attach it to the response headers so the frontend can display it in error popups
+  res.setHeader("x-request-id", reqId);
+
+  next();
+};
+
+module.exports = requestContext;

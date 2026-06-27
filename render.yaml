@@ -1,0 +1,24 @@
+services:
+  # The Redis Cache & Queue
+  - type: redis
+    name: chat-redis
+    ipAllowList: []
+    plan: starter
+
+  # The Main API Web Service
+  - type: web
+    name: chat-api
+    env: node
+    buildCommand: npm install
+    startCommand: node src/index.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: chat-redis
+          property: connectionString
+      # Add other keys (MONGO_URI, JWT_SECRET) securely in the Render Dashboard

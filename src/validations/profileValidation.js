@@ -1,0 +1,51 @@
+const Joi = require("joi");
+const { VALIDATION } = require("../constants/appConstants");
+
+const profileValidation = {
+  updateProfileSchema: Joi.object({
+    // Matches the unified 'name' field in your controller
+    name: Joi.string()
+      .trim()
+      .min(VALIDATION.NAME_MIN_LENGTH)
+      .max(VALIDATION.NAME_MAX_LENGTH)
+      .pattern(/^[a-zA-Z\s'-]+$/)  // 🔥 P2 FIX: Now allows hyphens and apostrophes
+      .messages({
+        "string.pattern.base": "Name can only contain letters, spaces, hyphens, and apostrophes."
+      })
+      .optional(),
+
+    // Replaces the manual Regex check in the controller
+    username: Joi.string()
+      .trim()
+      .pattern(new RegExp(`^[a-zA-Z0-9_]{${VALIDATION.USERNAME_MIN_LENGTH},${VALIDATION.USERNAME_MAX_LENGTH}}$`))
+      .message(`Username must be ${VALIDATION.USERNAME_MIN_LENGTH}-${VALIDATION.USERNAME_MAX_LENGTH} characters long and contain only letters, numbers, and underscores.`)
+      .optional(),
+
+    // Allow empty string to let users clear their bio
+    bio: Joi.string()
+      .trim()
+      .max(VALIDATION.BIO_MAX_LENGTH)
+      .optional()
+      .allow(""),
+
+    // Ensures image fields are actually valid HTTP/HTTPS URLs
+    avatar: Joi.string()
+      .uri({ scheme: ["http", "https"] })
+      .max(VALIDATION.AVATAR_URL_MAX_LENGTH) // 🔥 Replaced magic number with constant
+      .optional()
+      .allow(""),
+
+    coverImage: Joi.string()
+      .uri({ scheme: ["http", "https"] })
+      .max(VALIDATION.COVER_IMAGE_URL_MAX_LENGTH) // 🔥 Replaced magic number with constant
+      .optional()
+      .allow(""),
+
+  })
+  .min(1) // Fails the request instantly if an empty {} object is sent
+  .messages({
+    "object.min": "No fields provided for update"
+  }),
+};
+
+module.exports = profileValidation;

@@ -1,0 +1,67 @@
+const fs = require("fs").promises;
+const path = require("path");
+const logger = require("../../config/loggerConfig");
+
+class LocalStorage {
+  constructor() {
+    // Defines where local files will be saved (e.g., backend/public/uploads)
+    this.basePath = path.join(__dirname, "../../public/uploads");
+
+    // Ensure the base directory exists when the server starts
+    fs.mkdir(this.basePath, { recursive: true }).catch((err) => {
+      logger.error(
+        `❌ Failed to create local storage directory: ${err.message}`,
+      );
+    });
+  }
+
+  /**
+   * Saves a file buffer to the local disk.
+   */
+  async save(file, folder = "general") {
+    try {
+      const targetDir = path.join(this.basePath, folder);
+      await fs.mkdir(targetDir, { recursive: true });
+
+      // Create a unique filename to prevent overwriting
+      const filename = `${Date.now()}-${Math.round(Math.random() * 1e9)}-${file.originalname.replace(/\s+/g, "_")}`;
+      const filePath = path.join(targetDir, filename);
+
+      // Write the file buffer to the disk
+      await fs.writeFile(filePath, file.buffer);
+      logger.info(`💾 File saved locally: ${folder}/${filename}`);
+
+      return {
+        url: `/uploads/${folder}/${filename}`, // The public URL the frontend will use
+        publicId: `${folder}/${filename}`, // The internal ID used for deletion
+      };
+    } catch (error) {
+      logger.error(`❌ Local Storage Upload Error: ${error.message}`);
+      throw new Error("Failed to save file locally");
+    }
+  }
+
+  /**
+   * Deletes a file from the local disk.
+   */
+  async delete(publicId) {
+    if (!publicId) return false;
+
+    try {
+      const filePath = path.join(this.basePath, "..", publicId);
+      await fs.unlink(filePath);
+      logger.info(`🗑️ Deleted local file: ${publicId}`);
+      return true;
+    } catch (error) {
+      // If the file doesn't exist, we don't want to crash the app, just log it
+      if (error.code === "ENOENT") {
+        logger.warn(`⚠️ Local file not found for deletion: ${publicId}`);
+        return true;
+      }
+      logger.error(`❌ Failed to delete local file: ${error.message}`);
+      return false;
+    }
+  }
+}
+
+module.exports = new LocalStorage();

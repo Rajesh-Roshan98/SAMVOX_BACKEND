@@ -1,0 +1,57 @@
+const mongoose = require("mongoose");
+const MESSAGE_TYPES = require("../constants/messageTypes");
+
+const messageSchema = new mongoose.Schema(
+  {
+    // 🔥 DYNAMIC REFERENCE: Message can belong to EITHER a Chat or a Group
+    targetId: { 
+      type: mongoose.Schema.Types.ObjectId, 
+      required: true, 
+      refPath: "targetModel" 
+    },
+    targetModel: { 
+      type: String, 
+      required: true, 
+      enum: ["Chat", "Group"] 
+    },
+    
+    sender: { 
+      type: mongoose.Schema.Types.ObjectId, 
+      ref: "User", 
+      required: true 
+    },
+    
+    type: { 
+      type: String, 
+      enum: Object.values(MESSAGE_TYPES), 
+      default: MESSAGE_TYPES.TEXT 
+    },
+    content: { 
+      type: String, 
+      trim: true 
+    },
+    mediaUrl: { 
+      type: String 
+    }, 
+    
+    readBy: { 
+      type: [{ type: mongoose.Schema.Types.ObjectId, 
+        ref: "User" }], 
+        default: undefined 
+      },
+    isEdited: { 
+      type: Boolean, 
+      default: false 
+    },
+  },
+  { 
+    timestamps: true, 
+    versionKey: false, 
+    minimize: true 
+  }
+);
+
+// Compound index to quickly load messages for ANY specific chat or group, sorted by time
+messageSchema.index({ targetId: 1, createdAt: -1 });
+
+module.exports = mongoose.model("Message", messageSchema);

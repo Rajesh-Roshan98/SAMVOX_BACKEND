@@ -1,0 +1,48 @@
+const PERMISSIONS = require("./permissions");
+const ROLES = require("../constants/roles");
+
+/**
+ * System Role Matrix
+ * What can global users and admins do?
+ */
+const SYSTEM_ROLE_PERMISSIONS = {
+  [ROLES.SYSTEM.USER]: [],
+  [ROLES.SYSTEM.MODERATOR]: [
+    PERMISSIONS.MANAGE_USERS,
+    PERMISSIONS.DELETE_ANY_MESSAGE,
+  ],
+  [ROLES.SYSTEM.ADMIN]: [
+    PERMISSIONS.MANAGE_USERS,
+    PERMISSIONS.DELETE_ANY_MESSAGE,
+    PERMISSIONS.VIEW_ANALYTICS,
+  ],
+};
+
+/**
+ * Group Role Matrix
+ * What can participants do inside a specific group?
+ */
+const GROUP_ROLE_PERMISSIONS = {
+  [ROLES.GROUP.MEMBER]: [
+    PERMISSIONS.SEND_MESSAGES,
+  ],
+  [ROLES.GROUP.ADMIN]: [
+    PERMISSIONS.SEND_MESSAGES,
+    PERMISSIONS.EDIT_GROUP_INFO,
+    PERMISSIONS.ADD_MEMBERS,
+    PERMISSIONS.REMOVE_MEMBERS,
+  ],
+  [ROLES.GROUP.CREATOR]: [
+    PERMISSIONS.SEND_MESSAGES,
+    PERMISSIONS.EDIT_GROUP_INFO,
+    PERMISSIONS.ADD_MEMBERS,
+    PERMISSIONS.REMOVE_MEMBERS,
+    PERMISSIONS.PROMOTE_ADMINS,
+    PERMISSIONS.DELETE_GROUP, // Only creators can destroy a group
+  ],
+};
+
+module.exports = {
+  SYSTEM_ROLE_PERMISSIONS,
+  GROUP_ROLE_PERMISSIONS,
+};
