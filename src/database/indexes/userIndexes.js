@@ -14,14 +14,16 @@ const setupUserIndexes = async (mongoose) => {
   
   // Status lookups (e.g., finding all online users)
   await collection.createIndex({ status: 1 });
+
+  // 🔥 Added soft-delete index (Critical because all your Repositories filter by isDeleted: false)
+  await collection.createIndex({ isDeleted: 1 });
   
   // Text Search index (Allows fast searching of users by name)
   await collection.createIndex({ 
     username: "text", 
-    firstName: "text", 
-    lastName: "text" 
+    name: "text" // 🔥 Replaced firstName and lastName with the new unified 'name' field
   }, {
-    weights: { username: 3, firstName: 2, lastName: 1 },
+    weights: { username: 3, name: 2 }, // 🔥 Updated weights to match
     name: "user_text_search"
   });
 

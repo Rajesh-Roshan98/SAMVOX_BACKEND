@@ -3,7 +3,12 @@ const RedisStore = require('rate-limit-redis').default;
 const { redisClient } = require('../cache/redisClient'); 
 const rateLimitConfig = require('../config/rateLimitConfig'); // Import your rules
 
-// Dynamically generate the Redis store
+/**
+ * Dynamically generates a Redis store for the rate limiter.
+ * Falls back to memory-based limiting if Redis is down.
+ * @param {string} prefixName - The Redis key prefix (e.g., 'global', 'auth')
+ * @returns {RedisStore|undefined}
+ */
 const getLimiterStore = (prefixName) => {
   if (redisClient && redisClient.isReady) {
     return new RedisStore({
@@ -14,11 +19,20 @@ const getLimiterStore = (prefixName) => {
   return undefined; // Falls back to memory if Redis is down
 };
 
-// Key Generators
+/**
+ * Generates a unique key based on the user's ID or IP address.
+ */
 const hybridKeyGenerator = (req) => req.user?.userId || req.ip;
+
+/**
+ * Generates a unique key based on the provided email (for login attempts) or IP address.
+ */
 const authKeyGenerator = (req) => req.body?.email?.toLowerCase() || req.ip;
 
-// Standardized Error Handler
+/**
+ * Standardized Error Handler for rate limiting.
+ * Returns a 429 Too Many Requests response with a retry timer.
+ */
 const createRateLimitHandler = (message) => (req, res, next, options) => {
   res.status(options?.statusCode || 429).json({
     success: false,
@@ -32,6 +46,10 @@ const createRateLimitHandler = (message) => (req, res, next, options) => {
 // ==========================================
 
 let _globalLimiter;
+/**
+ * Global Rate Limiter
+ * Applied to all general routes to prevent basic DDoS and spam.
+ */
 exports.globalLimiter = (req, res, next) => {
   if (!_globalLimiter) {
     _globalLimiter = rateLimit({
@@ -50,6 +68,10 @@ exports.globalLimiter = (req, res, next) => {
 };
 
 let _authLimiter;
+/**
+ * Auth Rate Limiter
+ * Stricter limits applied to login/register routes to prevent brute-force attacks.
+ */
 exports.authLimiter = (req, res, next) => {
   if (!_authLimiter) {
     _authLimiter = rateLimit({

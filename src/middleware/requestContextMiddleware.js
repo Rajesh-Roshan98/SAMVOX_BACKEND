@@ -1,7 +1,12 @@
 const { v4: uuidv4 } = require("uuid");
 
 /**
- * Assigns a unique trace ID to every incoming request.
+ * Request Context Middleware
+ * Assigns a unique trace ID (Correlation ID) to every incoming request.
+ * This ensures that logs, errors, and database queries can be traced back to a specific user action.
+ * * @param {Object} req - Express request object
+ * @param {Object} res - Express response object
+ * @param {Function} next - Express next middleware function
  */
 const requestContext = (req, res, next) => {
   // Check if the frontend already sent a trace ID (useful for microservices), otherwise generate one

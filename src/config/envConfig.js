@@ -15,7 +15,7 @@ const envConfig = {
   },
   
   redisUrl: process.env.REDIS_URL,
-  redisEnabled: process.env.USE_REDIS === "true",
+  redisEnabled: process.env.USE_REDIS === "false",
   
   cloudinary: {
     cloudName: process.env.CLOUDINARY_CLOUD_NAME,

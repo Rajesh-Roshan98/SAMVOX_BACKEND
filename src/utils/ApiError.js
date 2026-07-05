@@ -1,4 +1,14 @@
+/**
+ * Custom Error class for handling API failures consistently.
+ * @extends Error
+ */
 class ApiError extends Error {
+  /**
+   * @param {number} statusCode - HTTP status code (e.g., 400, 404, 500)
+   * @param {string} [message="Something went wrong"] - Human-readable error message
+   * @param {Array} [errors=[]] - Array of specific validation errors or details
+   * @param {string} [stack=""] - Optional custom stack trace
+   */
   constructor(
     statusCode,
     message = "Something went wrong",
@@ -14,6 +24,7 @@ class ApiError extends Error {
     if (stack) {
       this.stack = stack;
     } else {
+      // Prevents this constructor from polluting the stack trace
       Error.captureStackTrace(this, this.constructor);
     }
   }

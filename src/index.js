@@ -1,12 +1,16 @@
 require("dotenv").config();
 const http = require("http");
+const mongoose = require("mongoose"); // 🔥 Added to allow graceful database disconnection
 const app = require("./app");
 const logger = require("./config/loggerConfig");
 const { connectDB } = require("./config/dbConnect");
 const { connectRedis, disconnectRedis } = require("./cache/redisClient");
 const { initializeSocketServer } = require("./socket/socketServer");
 
-// Uncaught Exception Handler (Catches synchronous errors outside Express)
+/**
+ * Uncaught Exception Handler
+ * Catches synchronous errors outside of Express to prevent silent crashes.
+ */
 process.on("uncaughtException", (err) => {
   logger.error(`UNCAUGHT EXCEPTION: ${err.message}`);
   process.exit(1);
@@ -14,10 +18,13 @@ process.on("uncaughtException", (err) => {
 
 const PORT = process.env.PORT || 5000;
 
-// Create the HTTP server using the Express app
+// Create the core HTTP server wrapping the Express application
 const server = http.createServer(app);
 
-// Boot sequence
+/**
+ * Server Boot Sequence
+ * Ensures all critical infrastructure (DB, Cache, Sockets) is ready before accepting traffic.
+ */
 const startServer = async () => {
   try {
     // 1. Connect to Data Sources First
@@ -30,7 +37,7 @@ const startServer = async () => {
     // 3. Start Listening to traffic
     server.listen(PORT, () => {
       logger.info(
-        `🚀 Server running in ${process.env.NODE_ENV} mode on port ${PORT}`,
+        `🚀 Server running in ${process.env.NODE_ENV || "development"} mode on port ${PORT}`
       );
     });
   } catch (error) {
@@ -39,9 +46,13 @@ const startServer = async () => {
   }
 };
 
+// Execute the boot sequence
 startServer();
 
-// Unhandled Rejection Handler (Catches async promise rejections outside Express)
+/**
+ * Unhandled Rejection Handler
+ * Catches asynchronous promise rejections outside of Express middleware.
+ */
 process.on("unhandledRejection", (err) => {
   logger.error(`UNHANDLED REJECTION: ${err.message}`);
   server.close(() => {
@@ -50,13 +61,23 @@ process.on("unhandledRejection", (err) => {
 });
 
 // ==========================================
-// 🔥 NEW: Graceful Shutdown Handlers
+// 🔥 Graceful Shutdown Handlers
 // ==========================================
+/**
+ * Safely closes active connections and shuts down the server.
+ * Critical for Docker/Kubernetes deployments to prevent data corruption.
+ */
 const gracefulShutdown = async () => {
   logger.info("🛑 Shutting down server gracefully...");
   
-  // 🔥 Safely disconnect from the cache to prevent data leaks
+  // Safely disconnect from the cache
   await disconnectRedis();
+
+  // 🔥 Safely disconnect from the database to release connection pools
+  if (mongoose.connection.readyState === 1) {
+    await mongoose.connection.close();
+    logger.info("✅ MongoDB connection closed.");
+  }
 
   // Stop accepting new connections and finish existing ones
   server.close(() => {
@@ -65,8 +86,8 @@ const gracefulShutdown = async () => {
   });
 };
 
-// Listen for Ctrl+C (Terminal)
+// Listen for Ctrl+C (Terminal/Local environment)
 process.on("SIGINT", gracefulShutdown);
 
-// Listen for Docker/Kubernetes shutdown signals
+// Listen for Docker/Kubernetes scaling or shutdown signals
 process.on("SIGTERM", gracefulShutdown);

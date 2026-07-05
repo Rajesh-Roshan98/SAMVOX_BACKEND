@@ -12,7 +12,8 @@ const isDBError = (err) => {
   );
 };
 
-exports.auth = async (req, res, next) => { 
+// 🔥 Defined as a constant instead of exports.auth
+const authMiddleware = async (req, res, next) => { 
   try {
     // 1. Circuit Breaker
     if (!getDBStatus()) {
@@ -41,9 +42,9 @@ exports.auth = async (req, res, next) => {
     }
 
     req.user = {
-      userId: user._id,
-      firstName: user.firstName,
-      lastName: user.lastName,
+      _id: user._id,       // 🔥 FIX 1: Added _id because your profileController relies on it
+      userId: user._id,    // Kept this just in case other files still look for userId
+      name: user.name,     // 🔥 FIX 2: Replaced firstName/lastName with your new unified name field
       email: user.email,
       role: user.role, 
       avatar: user.avatar || null,
@@ -66,3 +67,6 @@ exports.auth = async (req, res, next) => {
     return res.status(500).json({ success: false, message: "Internal server error during authentication" });
   }
 };
+
+// 🔥 Exported directly so your simple require() works perfectly
+module.exports = authMiddleware;

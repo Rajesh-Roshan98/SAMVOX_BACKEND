@@ -12,14 +12,10 @@ const loggerMiddleware = require("./middleware/loggerMiddleware");
 const errorHandler = require("./middleware/errorMiddleware");
 const { globalLimiter } = require("./middleware/rateLimitMiddleware");
 
-// Route Imports (Assumes you have created these in a routes/ folder)
+// Route Imports
 const healthRoutes = require("./routes/healthRoutes");
-const authRoutes = require("./routes/authRoutes");
-const userRoutes = require("./routes/userRoutes");
-const chatRoutes = require("./routes/chatRoutes");
-const groupRoutes = require("./routes/groupRoutes");
-const profileRoutes = require("./routes/profileRoutes");
-
+// 🔥 NEW: Node automatically finds the index.js file inside the routes folder!
+const apiRoutes = require("./routes"); 
 
 const app = express();
 
@@ -37,14 +33,11 @@ app.use(loggerMiddleware);
 // 3. Global Rate Limiter
 app.use(globalLimiter);
 
-// 4. API Routes
-app.use("/api/profile", profileRoutes);
-// app.use("/api/v1/auth", authRoutes);
-// app.use("/api/v1/users", userRoutes);
-// app.use("/api/v1/chats", chatRoutes);
-// app.use("/api/v1/groups", groupRoutes);
+// 4. API Routes (The Master Hub)
+// 🔥 This ONE line now handles Profile, Auth, Chat, Users, and Groups via index.js!
+app.use("/api", apiRoutes);
 
-// 5. Health Check Route
+// 5. Health Check Route (Kept separate so load balancers can hit it directly)
 app.use("/health", healthRoutes);
 
 // 6. Global Error Handler (Must be the last middleware)
