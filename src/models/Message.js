@@ -33,6 +33,14 @@ const messageSchema = new mongoose.Schema(
     mediaUrl: { 
       type: String 
     }, 
+
+    // 🔥 NEW: The Backpack to hold the Upload Module's extra data!
+    mediaDetails: {
+      fileName: { type: String },
+      mimeType: { type: String },
+      size: { type: Number },
+      duration: { type: Number } // Used specifically for voice notes
+    },
     
     readBy: { 
       type: [{ type: mongoose.Schema.Types.ObjectId, 

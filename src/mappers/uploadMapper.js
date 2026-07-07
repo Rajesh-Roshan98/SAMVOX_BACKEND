@@ -1,0 +1,16 @@
+/**
+ * Formats the DTO into the exact JSON response the frontend expects.
+ * Strips away internal backend data to keep the payload lightweight and secure.
+ */
+const UploadMapper = {
+  toUploadResponse: (dto) => {
+    return {
+      url: dto.url,
+      fileName: dto.fileName,
+      mimeType: dto.mimeType,
+      size: dto.size
+    };
+  }
+};
+
+module.exports = UploadMapper;

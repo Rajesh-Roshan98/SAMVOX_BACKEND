@@ -4,6 +4,13 @@
  */
 const validateRequest = (schema) => {
   return (req, res, next) => {
+    // 🔥 NEW: Bypasses the .min(1) "Empty Box" error for pure file uploads.
+    // If Multer successfully attached a file(s), but the user didn't send any extra text fields,
+    // req.body is {}. We skip body validation here so the valid file upload isn't accidentally blocked!
+    if ((req.file || (req.files && req.files.length > 0)) && Object.keys(req.body).length === 0) {
+      return next();
+    }
+
     // abortEarly: false ensures we return ALL errors at once, not just the first one it finds
     const { error } = schema.validate(req.body, { abortEarly: false });
 

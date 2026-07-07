@@ -9,9 +9,42 @@ const APP_CONSTANTS = Object.freeze({
   
   // File Uploads (in Bytes)
   MAX_AVATAR_SIZE: 5 * 1024 * 1024, // 5MB
-  MAX_MEDIA_SIZE: 50 * 1024 * 1024, // 50MB
+  MAX_COVER_SIZE: 8 * 1024 * 1024,  // 🔥 NEW: 8MB limit specifically for high-res Profile Banners
+  MAX_MEDIA_SIZE: 50 * 1024 * 1024, // 50MB (Used for Phase 2 Videos)
+  
+  // 🔥 NEW: Phase 1 Chat & Document Upload Limits
+  MAX_CHAT_IMAGE_SIZE: 10 * 1024 * 1024, // 10MB
+  MAX_DOCUMENT_SIZE: 25 * 1024 * 1024,   // 25MB
+  MAX_VOICE_SIZE: 10 * 1024 * 1024,      // 🔥 Added: 10MB limit for Voice Notes
+  MAX_MULTIPLE_FILES_COUNT: 10,          // Max files allowed in a single bulk upload request
+
   SUPPORTED_IMAGE_TYPES: ["image/jpeg", "image/png", "image/webp", "image/gif"],
-  SUPPORTED_FILE_TYPES: ["application/pdf", "application/msword", "text/plain"],
+  
+  // 🔥 NEW: Extended Supported Types for Phase 1 Documents
+  SUPPORTED_DOCUMENT_TYPES: [
+    "application/pdf",                                                            // .pdf
+    "application/msword",                                                         // .doc
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",    // .docx
+    "application/vnd.ms-powerpoint",                                              // .ppt
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",  // .pptx
+    "application/zip",                                                            // .zip
+    "text/plain"                                                                  // .txt
+  ],
+
+  // 🔥 Added: Supported Audio Types for Voice Messages
+  SUPPORTED_AUDIO_TYPES: [
+    "audio/mpeg", // .mp3
+    "audio/wav",  // .wav
+    "audio/ogg",  // .ogg
+    "audio/mp4"   // .m4a
+  ],
+
+  // 🔥 Added: Supported Video Types for Chat Media
+  SUPPORTED_VIDEO_TYPES: [
+    "video/mp4",
+    "video/webm",
+    "video/quicktime" // .mov
+  ],
   
   // Security
   PASSWORD_MIN_LENGTH: 8,
@@ -29,7 +62,11 @@ const APP_CONSTANTS = Object.freeze({
     BIO_MAX_LENGTH: 150,
     // 🔥 Added dynamic limits for Cloudinary URLs to remove magic numbers
     AVATAR_URL_MAX_LENGTH: 500,
-    COVER_IMAGE_URL_MAX_LENGTH: 500
+    COVER_IMAGE_URL_MAX_LENGTH: 500,
+    // 🔥 NEW: Added constraints for chat attachments
+    ATTACHMENT_URL_MAX_LENGTH: 500,
+    VOICE_URL_MAX_LENGTH: 500, // 🔥 NEW: Security for voice notes
+    VIDEO_URL_MAX_LENGTH: 500  // 🔥 NEW: Security for videos
   }
 });
 

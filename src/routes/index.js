@@ -9,13 +9,14 @@ const userRoutes = require("./userRoutes");
 const profileRoutes = require("./profileRoutes");
 const chatRoutes = require("./chatRoutes");
 const groupRoutes = require("./groupRoutes");
+const uploadRoutes = require("./uploadRoutes");
 
 // 🚀 Pre-configured imports for your other files (Uncomment when ready to use!)
 // const messageRoutes = require("./messageRoutes");
 // const notificationRoutes = require("./notificationRoutes");
 // const sessionRoutes = require("./sessionRoutes");
 // const settingsRoutes = require("./settingsRoutes");
-// const uploadRoutes = require("./uploadRoutes");
+
 
 // ==========================================
 // 2. Mount Routes to Paths
@@ -34,6 +35,6 @@ router.use("/profile", profileRoutes); // Resolves to: /api/profile
 // router.use("/notifications", notificationRoutes);
 // router.use("/sessions", sessionRoutes);
 // router.use("/settings", settingsRoutes);
-// router.use("/uploads", uploadRoutes);
+router.use("/uploads", uploadRoutes);
 
 module.exports = router;

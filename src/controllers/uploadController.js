@@ -1,85 +1,121 @@
-const User = require("../models/User"); 
-const { redisClient, getRedisStatus } = require("../cache/redisClient");
+const UploadService = require("../services/uploadService");
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
-const logger = require("../config/loggerConfig");
-
-const cacheKeys = require("../cache/cacheKeys"); 
-const profileMapper = require("../mappers/profileMapper"); 
-
-const CACHE_TTL = 3600; 
-
-// 🔥 Single Source of Truth for Redis Availability
-const isRedisAvailable = () => getRedisStatus() === "Connected";
 
 // ==========================================
-// Redis Helper Functions (Required for Cache Invalidation)
-// ==========================================
-const cacheProfile = async (key, data) => {
-  if (!isRedisAvailable()) return;
-
-  try {
-    await redisClient.setEx(key, CACHE_TTL, JSON.stringify(data));
-  } catch (err) {
-    logger.warn(`⚠️ Redis cache write failed: ${err.message}`);
-  }
-};
-
-const deleteCache = async (key) => {
-  if (!isRedisAvailable()) return;
-
-  try {
-    await redisClient.del(key);
-  } catch (err) {
-    logger.warn(`⚠️ Redis cache delete failed: ${err.message}`);
-  }
-};
-
-const refreshProfileCache = async (user) => {
-  await cacheProfile(cacheKeys.getPrivateProfileKey(user._id), profileMapper.toProfileDTO(user));
-
-  if (user.username) {
-    await deleteCache(cacheKeys.getPublicProfileKey(user.username));
-  }
-};
-
-// ==========================================
-// @route   PATCH /api/v1/upload/avatar
+// @route   POST /api/v1/upload/avatar
 // @desc    Upload/Update Profile Picture explicitly
 // ==========================================
 const uploadAvatar = asyncHandler(async (req, res) => {
-  const userId = req.user._id;
-  const { avatarUrl } = req.body; 
+  // 🔥 UPDATED: Defensive fallback against Cloudinary 'secure_url' vs 'path' changes
+  const avatarUrl = req.file?.path || req.file?.secure_url || req.body.avatarUrl;
 
-  if (!avatarUrl) {
-    return res.status(400).json(new ApiResponse(400, null, "Avatar URL is required"));
-  }
-
-  // 🔥 FIX 3: Validating Avatar URL
-  try {
-    new URL(avatarUrl);
-  } catch {
-    return res.status(400).json(new ApiResponse(400, null, "Invalid avatar URL"));
-  }
-
-  const updatedUser = await User.findByIdAndUpdate(
-    userId,
-    { $set: { avatar: avatarUrl } },
-    { new: true }
-  ).select("-password -__v");
-
-  if (!updatedUser) {
-    return res.status(404).json(new ApiResponse(404, null, "User not found"));
-  }
-
-  await refreshProfileCache(updatedUser);
-  logger.info(`User ${userId} uploaded a new avatar`);
+  const updatedProfile = await UploadService.uploadAvatar(req.user._id, avatarUrl);
 
   return res.status(200).json(
-    new ApiResponse(200, profileMapper.toProfileDTO(updatedUser), "Avatar uploaded successfully")
+    new ApiResponse(200, updatedProfile, "Avatar uploaded successfully")
+  );
+});
+
+// ==========================================
+// @route   POST /api/v1/upload/cover
+// @desc    Upload cover image for profile/banner
+// ==========================================
+const uploadCoverImage = asyncHandler(async (req, res) => {
+  // 🔥 UPDATED: Normalize the file path before sending it to the Service
+  if (req.file) req.file.path = req.file.path || req.file.secure_url;
+
+  // Pass req.file (if using multer) and req.body (if passing a URL string)
+  const result = await UploadService.uploadCoverImage(req.user._id, req.file, req.body);
+
+  return res.status(200).json(
+    new ApiResponse(200, result, "Cover image uploaded successfully")
+  );
+});
+
+// ==========================================
+// @route   POST /api/v1/upload/chat-media
+// @desc    Upload single media file inside a chat (Image, Video, Audio, etc.)
+// ==========================================
+const uploadChatMedia = asyncHandler(async (req, res) => {
+  if (req.file) req.file.path = req.file.path || req.file.secure_url;
+
+  // Returns: { url, type, fileName, size } to be attached to a message
+  const result = await UploadService.uploadChatMedia(req.user._id, req.file, req.body);
+
+  return res.status(200).json(
+    new ApiResponse(200, result, "Chat media uploaded successfully")
+  );
+});
+
+// ==========================================
+// @route   POST /api/v1/upload/voice
+// @desc    Upload an audio voice note
+// ==========================================
+const uploadVoiceMessage = asyncHandler(async (req, res) => {
+  if (req.file) req.file.path = req.file.path || req.file.secure_url;
+
+  // Returns: { audioUrl, duration }
+  const result = await UploadService.uploadVoiceMessage(req.user._id, req.file, req.body);
+
+  return res.status(200).json(
+    new ApiResponse(200, result, "Voice message uploaded successfully")
+  );
+});
+
+// ==========================================
+// @route   POST /api/v1/upload/group-avatar
+// @desc    Upload/Update a Group Chat Icon
+// ==========================================
+const uploadGroupIcon = asyncHandler(async (req, res) => {
+  if (req.file) req.file.path = req.file.path || req.file.secure_url;
+
+  const { groupId } = req.body; 
+  const result = await UploadService.uploadGroupIcon(groupId, req.user._id, req.file, req.body);
+
+  return res.status(200).json(
+    new ApiResponse(200, result, "Group icon uploaded successfully")
+  );
+});
+
+// ==========================================
+// @route   POST /api/v1/upload/attachment
+// @desc    Upload documents (PDF, DOCX, ZIP, etc.)
+// ==========================================
+const uploadAttachment = asyncHandler(async (req, res) => {
+  if (req.file) req.file.path = req.file.path || req.file.secure_url;
+
+  // Returns: { fileName, size, mimeType, url }
+  const result = await UploadService.uploadAttachment(req.user._id, req.file, req.body);
+
+  return res.status(200).json(
+    new ApiResponse(200, result, "Attachment uploaded successfully")
+  );
+});
+
+// ==========================================
+// @route   POST /api/v1/upload/multiple
+// @desc    Upload multiple files at once (e.g., 10 images)
+// ==========================================
+const uploadMultipleMedia = asyncHandler(async (req, res) => {
+  // 🔥 UPDATED: Normalize the path for every file in the array
+  if (req.files) req.files.forEach(file => file.path = file.path || file.secure_url);
+
+  // Note: Uses req.files (plural) for multer multi-file arrays
+  // Returns: [ { url }, { url }, { url } ]
+  const result = await UploadService.uploadMultipleMedia(req.user._id, req.files, req.body);
+
+  return res.status(200).json(
+    new ApiResponse(200, result, "Multiple files uploaded successfully")
   );
 });
 
 module.exports = {
-  uploadAvatar
+  uploadAvatar,
+  uploadCoverImage,
+  uploadChatMedia,
+  uploadVoiceMessage,
+  uploadGroupIcon,
+  uploadAttachment,
+  uploadMultipleMedia
 };

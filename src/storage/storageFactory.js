@@ -5,6 +5,7 @@ const logger = require("../../config/loggerConfig");
 class StorageFactory {
   /**
    * Returns the appropriate storage provider based on environment variables.
+   * Implements the Factory/Strategy design pattern.
    */
   static getStorage() {
     // Defaults to 'cloudinary' for production safety if the variable is missing

@@ -21,6 +21,22 @@ const MessageService = {
         ]);
         messageData.targetId = target._id;
       }
+
+      // ==========================================
+      // 🔥 SUGGESTION 8: THE "SNEAKY SENDER" CHECK 
+      // (Commented out to preserve existing logic)
+      // ==========================================
+      /*
+      // If the chat already exists, verify the sender is actually in the participants array.
+      // This prevents a hacker from sending an attachment URL to a private chat they aren't part of!
+      if (target && !target.participants.includes(messageData.sender)) {
+        throw { 
+          statusCode: 403, 
+          message: "Unauthorized: You do not belong to this chat room" 
+        };
+      }
+      */
+
     } else {
       target = await GroupRepository.findById(messageData.targetId);
       if (!target) throw { statusCode: 404, message: "Group not found" };

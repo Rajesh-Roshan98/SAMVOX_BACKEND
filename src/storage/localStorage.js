@@ -34,6 +34,10 @@ class LocalStorage {
       return {
         url: `/uploads/${folder}/${filename}`, // The public URL the frontend will use
         publicId: `${folder}/${filename}`, // The internal ID used for deletion
+        // 🔥 NEW: Added these to seamlessly plug into your new UploadDTO!
+        size: file.size || file.buffer.length, // Fallback to buffer length if multer size is missing
+        mimeType: file.mimetype || "application/octet-stream",
+        fileName: file.originalname || filename
       };
     } catch (error) {
       logger.error(`❌ Local Storage Upload Error: ${error.message}`);
@@ -43,12 +47,14 @@ class LocalStorage {
 
   /**
    * Deletes a file from the local disk.
+   * 🔥 FIX: Added resourceType to perfectly match the Cloudinary interface, even if unused locally!
    */
-  async delete(publicId) {
+  async delete(publicId, resourceType = "image") {
     if (!publicId) return false;
 
     try {
-      const filePath = path.join(this.basePath, "..", publicId);
+      // 🔥 UPDATED: Removed the ".." so the server looks in the correct base folder!
+      const filePath = path.join(this.basePath, publicId);
       await fs.unlink(filePath);
       logger.info(`🗑️ Deleted local file: ${publicId}`);
       return true;

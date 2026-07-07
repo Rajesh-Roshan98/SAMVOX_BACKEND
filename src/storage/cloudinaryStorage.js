@@ -23,6 +23,10 @@ class CloudinaryStorage {
           resolve({
             url: result.secure_url,
             publicId: result.public_id,
+            // 🔥 NEW: Added these to seamlessly plug into your new UploadDTO!
+            size: result.bytes,
+            mimeType: result.format ? `${result.resource_type}/${result.format}` : result.resource_type,
+            fileName: file.originalname || 'socket_stream_file'
           });
         },
       );
@@ -34,17 +38,20 @@ class CloudinaryStorage {
 
   /**
    * Deletes a file from Cloudinary using its public ID.
+   * 🔥 FIX: Added resourceType default parameter to ensure PDFs and Voice Notes delete correctly!
    */
-  async delete(publicId) {
+  async delete(publicId, resourceType = "image") {
     if (!publicId) return false;
 
     try {
-      const result = await cloudinary.uploader.destroy(publicId);
+      // Pass the resource_type so non-images (raw/video) don't fail silently
+      const result = await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
+      
       if (result.result !== "ok" && result.result !== "not found") {
         throw new Error(`Cloudinary responded with: ${result.result}`);
       }
 
-      logger.info(`🗑️ Deleted from Cloudinary: ${publicId}`);
+      logger.info(`🗑️ Deleted from Cloudinary: ${publicId} [Type: ${resourceType}]`);
       return true;
     } catch (error) {
       logger.error(`❌ Failed to delete from Cloudinary: ${error.message}`);

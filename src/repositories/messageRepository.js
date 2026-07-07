@@ -4,14 +4,16 @@ const MessageRepository = {
   createMessage: async (messageData) => {
     const message = await Message.create(messageData);
     // Populate the sender data immediately so the socket can broadcast the full user info
-    return await message.populate("sender", "firstName lastName avatar");
+    // 🔥 UPDATED: Replaced 'firstName lastName' with 'name username'
+    return await message.populate("sender", "name username avatar");
   },
 
   getMessagesByTarget: async (targetId, page = 1, limit = 50) => {
     const skip = (page - 1) * limit;
 
     return await Message.find({ targetId })
-      .populate("sender", "firstName lastName avatar")
+      // 🔥 UPDATED: Replaced 'firstName lastName' with 'name username'
+      .populate("sender", "name username avatar")
       .sort({ createdAt: -1 }) // Load newest messages first
       .skip(skip)
       .limit(limit)

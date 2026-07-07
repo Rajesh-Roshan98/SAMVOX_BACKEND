@@ -13,7 +13,8 @@ const ChatRepository = {
 
   getUserChats: async (userId) => {
     return await Chat.find({ participants: userId })
-      .populate("participants", "firstName lastName avatar status")
+      // 🔥 UPDATED: Replaced 'firstName lastName' with 'name username' to match the User model
+      .populate("participants", "name username avatar status")
       .populate("lastMessage")
       .sort({ updatedAt: -1 })
       .lean();
