@@ -2,6 +2,9 @@ const { createClient } = require("redis");
 const envConfig = require("../config/envConfig");
 const logger = require("../config/loggerConfig");
 
+// 🔥 Import the newly created queue constants for Redis status
+const { REDIS_STATUS } = require("../constants");
+
 // Create the client
 const redisClient = createClient({
   url: envConfig.redisUrl,
@@ -100,15 +103,15 @@ const connectRedis = async (retries = 5, delay = 3000) => {
   }
 };
 
-// 🔥 UPDATED: Returns explicit string states for the health controller
+// 🔥 UPDATED: Returns explicit string states using the constants for the health controller
 const getRedisStatus = () => {
   if (!envConfig.redisEnabled) {
-    return "Disabled";
+    return REDIS_STATUS.DISABLED; // Previously returned "Disabled" directly
   }
 
   return redisClient.isOpen && redisClient.isReady
-    ? "Connected"
-    : "Disconnected";
+    ? REDIS_STATUS.CONNECTED      // Previously returned "Connected" directly
+    : REDIS_STATUS.DISCONNECTED;  // Previously returned "Disconnected" directly
 };
 
 const disconnectRedis = async () => {
