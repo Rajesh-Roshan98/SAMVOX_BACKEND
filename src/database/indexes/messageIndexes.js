@@ -10,7 +10,8 @@ const setupMessageIndexes = async (mongoose) => {
 
   // Compound Index: The most critical index for a chat app.
   // Quickly finds messages for a specific chat and orders them by time.
-  await collection.createIndex({ chat: 1, createdAt: -1 });
+  // 🔥 Updated 'chat' to 'targetId' to match your dynamic Chat/Group routing!
+  await collection.createIndex({ targetId: 1, createdAt: -1 });
   
   // Lookup for messages sent by a specific user (useful for data deletion/GDPR)
   await collection.createIndex({ sender: 1 });
