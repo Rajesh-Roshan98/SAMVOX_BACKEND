@@ -1,5 +1,5 @@
 const Joi = require("joi");
-const APP_CONSTANTS = require("../constants/appConstants");
+const {APP_CONSTANTS} = require("../constants");
 
 const uploadValidation = {
   // ==========================================

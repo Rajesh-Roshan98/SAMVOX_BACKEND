@@ -1,7 +1,5 @@
 const mongoose = require("mongoose");
-const ROLES = require("../constants/roles");
-// 🔥 Imported the central constants to replace magic numbers
-const { VALIDATION } = require("../constants/appConstants");
+const {ROLES, APP_CONSTANTS} = require("../constants");
 
 const userSchema = new mongoose.Schema(
   {
@@ -9,7 +7,7 @@ const userSchema = new mongoose.Schema(
     name: { 
         type: String, 
         trim: true, 
-        maxLength: VALIDATION.NAME_MAX_LENGTH // 🔥 Dynamic from constants
+        maxLength: APP_CONSTANTS.VALIDATION.NAME_MAX_LENGTH // 🔥 Dynamic from constants
     },
 
     username: { 
@@ -40,21 +38,21 @@ const userSchema = new mongoose.Schema(
     bio: {
         type: String,
         trim: true,
-        maxLength: VALIDATION.BIO_MAX_LENGTH, // 🔥 Dynamic from constants
+        maxLength: APP_CONSTANTS.VALIDATION.BIO_MAX_LENGTH, // 🔥 Dynamic from constants
         default: ""
     },
 
     avatar: { 
         type: String, 
         default: "",
-        maxLength: VALIDATION.AVATAR_URL_MAX_LENGTH // 🔥 Dynamic from constants
+        maxLength: APP_CONSTANTS.VALIDATION.AVATAR_URL_MAX_LENGTH // 🔥 Dynamic from constants
     }, // URL to Cloudinary
     
     // 🔥 Added coverImage (required by your profileValidation)
     coverImage: {
         type: String,
         default: "",
-        maxlength: VALIDATION.COVER_IMAGE_URL_MAX_LENGTH // 🔥 Dynamic from constants
+        maxlength: APP_CONSTANTS.VALIDATION.COVER_IMAGE_URL_MAX_LENGTH // 🔥 Dynamic from constants
     },
 
     role: { 

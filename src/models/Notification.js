@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const NOTIFICATION_TYPES = require("../constants/notificationTypes");
+const {NOTIFICATION_TYPES} = require("../constants");
 
 const notificationSchema = new mongoose.Schema(
   {

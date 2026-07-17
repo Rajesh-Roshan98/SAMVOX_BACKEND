@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { APP_CONSTANTS } = require("../constants");
 
 const groupSchema = new mongoose.Schema(
   {
@@ -15,7 +16,8 @@ const groupSchema = new mongoose.Schema(
     },
     avatar: { 
       type: String, 
-      default: "" 
+      default: "",
+      maxLength: APP_CONSTANTS.VALIDATION.AVATAR_URL_MAX_LENGTH // 🔥 Secures the group icon URL 
     }, // URL to Cloudinary
     
     // Role management

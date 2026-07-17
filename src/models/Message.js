@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const MESSAGE_TYPES = require("../constants/messageTypes");
+const { APP_CONSTANTS, MESSAGE_TYPES } = require("../constants");
 
 const messageSchema = new mongoose.Schema(
   {
@@ -31,7 +31,8 @@ const messageSchema = new mongoose.Schema(
       trim: true 
     },
     mediaUrl: { 
-      type: String 
+      type: String,
+      maxLength: APP_CONSTANTS.VALIDATION.ATTACHMENT_URL_MAX_LENGTH // 🔥 Secures the Cloudinary URL 
     }, 
 
     // 🔥 NEW: The Backpack to hold the Upload Module's extra data!

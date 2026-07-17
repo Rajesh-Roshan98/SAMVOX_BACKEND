@@ -1,13 +1,13 @@
 const Joi = require("joi");
-const { VALIDATION } = require("../constants/appConstants");
+const { APP_CONSTANTS } = require("../constants");
 
 const profileValidation = {
   updateProfileSchema: Joi.object({
     // Matches the unified 'name' field in your controller
     name: Joi.string()
       .trim()
-      .min(VALIDATION.NAME_MIN_LENGTH)
-      .max(VALIDATION.NAME_MAX_LENGTH)
+      .min(APP_CONSTANTS.VALIDATION.NAME_MIN_LENGTH)
+      .max(APP_CONSTANTS.VALIDATION.NAME_MAX_LENGTH)
       .pattern(/^[a-zA-Z\s'-]+$/)  // 🔥 P2 FIX: Now allows hyphens and apostrophes
       .messages({
         "string.pattern.base": "Name can only contain letters, spaces, hyphens, and apostrophes."
@@ -17,27 +17,27 @@ const profileValidation = {
     // Replaces the manual Regex check in the controller
     username: Joi.string()
       .trim()
-      .pattern(new RegExp(`^[a-zA-Z0-9_]{${VALIDATION.USERNAME_MIN_LENGTH},${VALIDATION.USERNAME_MAX_LENGTH}}$`))
-      .message(`Username must be ${VALIDATION.USERNAME_MIN_LENGTH}-${VALIDATION.USERNAME_MAX_LENGTH} characters long and contain only letters, numbers, and underscores.`)
+      .pattern(new RegExp(`^[a-zA-Z0-9_]{${APP_CONSTANTS.VALIDATION.USERNAME_MIN_LENGTH},${APP_CONSTANTS.VALIDATION.USERNAME_MAX_LENGTH}}$`))
+      .message(`Username must be ${APP_CONSTANTS.VALIDATION.USERNAME_MIN_LENGTH}-${APP_CONSTANTS.VALIDATION.USERNAME_MAX_LENGTH} characters long and contain only letters, numbers, and underscores.`)
       .optional(),
 
     // Allow empty string to let users clear their bio
     bio: Joi.string()
       .trim()
-      .max(VALIDATION.BIO_MAX_LENGTH)
+      .max(APP_CONSTANTS.VALIDATION.BIO_MAX_LENGTH)
       .optional()
       .allow(""),
 
     // Ensures image fields are actually valid HTTP/HTTPS URLs
     avatar: Joi.string()
       .uri({ scheme: ["http", "https"] })
-      .max(VALIDATION.AVATAR_URL_MAX_LENGTH) // 🔥 Replaced magic number with constant
+      .max(APP_CONSTANTS.VALIDATION.AVATAR_URL_MAX_LENGTH) // 🔥 Replaced magic number with constant
       .optional()
       .allow(""),
 
     coverImage: Joi.string()
       .uri({ scheme: ["http", "https"] })
-      .max(VALIDATION.COVER_IMAGE_URL_MAX_LENGTH) // 🔥 Replaced magic number with constant
+      .max(APP_CONSTANTS.VALIDATION.COVER_IMAGE_URL_MAX_LENGTH) // 🔥 Replaced magic number with constant
       .optional()
       .allow(""),
 
