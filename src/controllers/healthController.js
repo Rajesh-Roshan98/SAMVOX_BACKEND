@@ -4,6 +4,10 @@ const { getRedisStatus } = require("../cache/redisClient");
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 
+// 🔥 NEW: Import your constants and features
+const {STATUS_CODES} = require("../constants");
+const features = require("../config/features"); // The Informant
+
 // 🔥 Cached at startup so it doesn't query the hardware OS layer on every request
 const cachedCpuCount = os.cpus().length;
 
@@ -23,6 +27,10 @@ const checkStatus = asyncHandler(async (req, res) => {
   // 4. Compile the enhanced system report
   const systemHealth = {
     status,
+    // 🔥 NEW: Broadcast the exact maintenance state to the frontend
+    globalMaintenance: features.globalMaintenance, 
+    disabledModules: Object.keys(features.modules).filter(key => features.modules[key]),
+    
     version: process.env.npm_package_version || "1.0.0",
     server: "Online",
     environment: process.env.NODE_ENV || "development",
@@ -51,14 +59,16 @@ const checkStatus = asyncHandler(async (req, res) => {
 
   // 5. Critical Failure: Only fail the health check (503) if MongoDB is not fully connected
   if (dbStatus !== "Connected") {
-    return res.status(503).json(
-      new ApiResponse(503, systemHealth, message)
+    // 🔥 FIXED: Mapped to 503 SERVICE_UNAVAILABLE constant
+    return res.status(STATUS_CODES.SERVICE_UNAVAILABLE).json(
+      new ApiResponse(STATUS_CODES.SERVICE_UNAVAILABLE, systemHealth, message)
     );
   }
 
   // 6. Success Response: Return 200 (even if Redis is degraded or disabled)
-  return res.status(200).json(
-    new ApiResponse(200, systemHealth, message)
+  // 🔥 FIXED: Mapped to 200 OK constant
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, systemHealth, message)
   );
 });
 

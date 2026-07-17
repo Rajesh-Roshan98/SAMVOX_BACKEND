@@ -2,6 +2,8 @@ const ProfileService = require("../services/profileService");
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 
+// 🔥 NEW: Import your constants to remove magic numbers and strings
+const {STATUS_CODES, API_MESSAGES} = require("../constants");
 // ==========================================
 // @route   GET /api/v1/profile/me
 // @desc    Get current logged-in user's profile
@@ -9,8 +11,8 @@ const asyncHandler = require("../utils/asyncHandler");
 const getMyProfile = asyncHandler(async (req, res) => {
   const profile = await ProfileService.getMyProfile(req.user._id);
   
-  return res.status(200).json(
-    new ApiResponse(200, profile, "Profile fetched successfully")
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, profile, API_MESSAGES.PROFILE_FETCHED)
   );
 });
 
@@ -22,8 +24,8 @@ const updateProfile = asyncHandler(async (req, res) => {
   // Note: req.body is already sanitized by Joi and your Input DTO
   const updatedProfile = await ProfileService.updateProfile(req.user._id, req.body);
   
-  return res.status(200).json(
-    new ApiResponse(200, updatedProfile, "Profile updated successfully")
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, updatedProfile, API_MESSAGES.PROFILE_UPDATED)
   );
 });
 
@@ -35,8 +37,8 @@ const getUserProfile = asyncHandler(async (req, res) => {
   const { username } = req.params;
   const profile = await ProfileService.getUserProfile(username);
   
-  return res.status(200).json(
-    new ApiResponse(200, profile, "Public profile fetched")
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, profile, API_MESSAGES.PUBLIC_PROFILE_FETCHED)
   );
 });
 
@@ -47,8 +49,8 @@ const getUserProfile = asyncHandler(async (req, res) => {
 const deleteAvatar = asyncHandler(async (req, res) => {
   const updatedProfile = await ProfileService.deleteAvatar(req.user._id);
   
-  return res.status(200).json(
-    new ApiResponse(200, updatedProfile, "Avatar removed successfully")
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, updatedProfile, API_MESSAGES.AVATAR_DELETED)
   );
 });
 

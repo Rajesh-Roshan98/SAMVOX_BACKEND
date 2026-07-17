@@ -2,6 +2,9 @@ const UploadService = require("../services/uploadService");
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 
+// 🔥 NEW: Import your constants to remove magic numbers and strings
+const {STATUS_CODES, API_MESSAGES} = require("../constants");
+
 // ==========================================
 // @route   POST /api/v1/upload/avatar
 // @desc    Upload/Update Profile Picture explicitly
@@ -12,8 +15,8 @@ const uploadAvatar = asyncHandler(async (req, res) => {
 
   const updatedProfile = await UploadService.uploadAvatar(req.user._id, avatarUrl);
 
-  return res.status(200).json(
-    new ApiResponse(200, updatedProfile, "Avatar uploaded successfully")
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, updatedProfile, API_MESSAGES.AVATAR_UPLOADED)
   );
 });
 
@@ -28,8 +31,8 @@ const uploadCoverImage = asyncHandler(async (req, res) => {
   // Pass req.file (if using multer) and req.body (if passing a URL string)
   const result = await UploadService.uploadCoverImage(req.user._id, req.file, req.body);
 
-  return res.status(200).json(
-    new ApiResponse(200, result, "Cover image uploaded successfully")
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, result, API_MESSAGES.COVER_UPLOADED)
   );
 });
 
@@ -43,8 +46,8 @@ const uploadChatMedia = asyncHandler(async (req, res) => {
   // Returns: { url, type, fileName, size } to be attached to a message
   const result = await UploadService.uploadChatMedia(req.user._id, req.file, req.body);
 
-  return res.status(200).json(
-    new ApiResponse(200, result, "Chat media uploaded successfully")
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, result, API_MESSAGES.CHAT_MEDIA_UPLOADED)
   );
 });
 
@@ -58,8 +61,8 @@ const uploadVoiceMessage = asyncHandler(async (req, res) => {
   // Returns: { audioUrl, duration }
   const result = await UploadService.uploadVoiceMessage(req.user._id, req.file, req.body);
 
-  return res.status(200).json(
-    new ApiResponse(200, result, "Voice message uploaded successfully")
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, result, API_MESSAGES.VOICE_UPLOADED)
   );
 });
 
@@ -73,8 +76,8 @@ const uploadGroupIcon = asyncHandler(async (req, res) => {
   const { groupId } = req.body; 
   const result = await UploadService.uploadGroupIcon(groupId, req.user._id, req.file, req.body);
 
-  return res.status(200).json(
-    new ApiResponse(200, result, "Group icon uploaded successfully")
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, result, API_MESSAGES.GROUP_ICON_UPLOADED)
   );
 });
 
@@ -88,8 +91,8 @@ const uploadAttachment = asyncHandler(async (req, res) => {
   // Returns: { fileName, size, mimeType, url }
   const result = await UploadService.uploadAttachment(req.user._id, req.file, req.body);
 
-  return res.status(200).json(
-    new ApiResponse(200, result, "Attachment uploaded successfully")
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, result, API_MESSAGES.ATTACHMENT_UPLOADED)
   );
 });
 
@@ -105,8 +108,8 @@ const uploadMultipleMedia = asyncHandler(async (req, res) => {
   // Returns: [ { url }, { url }, { url } ]
   const result = await UploadService.uploadMultipleMedia(req.user._id, req.files, req.body);
 
-  return res.status(200).json(
-    new ApiResponse(200, result, "Multiple files uploaded successfully")
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, result, API_MESSAGES.MULTIPLE_FILES_UPLOADED)
   );
 });
 
