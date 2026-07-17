@@ -1,5 +1,5 @@
 const PERMISSIONS = require("./permissions");
-const ROLES = require("../constants/roles");
+const {ROLES} = require("../constants");
 
 /**
  * System Role Matrix

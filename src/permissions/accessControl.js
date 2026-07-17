@@ -1,5 +1,5 @@
 const { SYSTEM_ROLE_PERMISSIONS, GROUP_ROLE_PERMISSIONS } = require("./roles");
-const ROLES = require("../constants/roles");
+const {ROLES} = require("../constants");
 
 /**
  * Core Access Control Utility
