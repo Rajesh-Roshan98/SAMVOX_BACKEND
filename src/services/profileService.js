@@ -5,12 +5,16 @@ const ProfileDTO = require("../dto/profile.dto");
 // 🔥 Imported your dedicated Error class
 const ApiError = require("../utils/ApiError");
 
+// 🔥 NEW: Imported your constants for bulletproof error handling
+const { STATUS_CODES, ERROR_CODES, APP_CONSTANTS, JOBS } = require("../constants");
+
 // 🔥 The Ultimate Abstraction: ProfileService now ONLY talks to CacheService
 const CacheService = require("./cacheService");
 const cacheKeys = require("../cache/cacheKeys");
 const logger = require("../config/loggerConfig");
 
-const { PROFILE_CACHE_TTL } = require("../constants/appConstants");
+// 🔥 NEW: Imported the mediaQueue for background image deletion
+const { mediaQueue } = require("../queues/mediaQueue");
 
 const ProfileService = {
   // ==========================================
@@ -20,7 +24,8 @@ const ProfileService = {
     const profileData = await ProfileRepository.getCompleteProfile(userId);
     
     if (!profileData) {
-      throw new ApiError(404, "User profile not found");
+      // 🔥 FIXED: Mapped to constants!
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "User profile not found", [], ERROR_CODES.PROFILE_001);
     }
 
     // 🔥 Updated to new Mapper naming (handles settings internally now)
@@ -43,13 +48,14 @@ const ProfileService = {
 
     const user = await ProfileRepository.getProfileById(userId);
     if (!user) {
-      throw new ApiError(404, "User profile not found");
+      // 🔥 FIXED
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "User profile not found", [], ERROR_CODES.PROFILE_001);
     }
 
     // 🔥 Updated to new Mapper naming
     const profileDTO = ProfileMapper.toPrivateProfile(user);
     // 🔥 Delegated to CacheService
-    await CacheService.set(cacheKey, profileDTO, PROFILE_CACHE_TTL); 
+    await CacheService.set(cacheKey, profileDTO, APP_CONSTANTS.PROFILE_CACHE_TTL); 
 
     logger.info(`🟡 Profile DB hit for user: ${userId}`);
     return profileDTO;
@@ -61,14 +67,16 @@ const ProfileService = {
     // 🔥 P4 FIX: Fetch current user to prevent redundant DB lookups if username hasn't changed
     const currentUser = await ProfileRepository.getProfileById(userId);
     if (!currentUser) {
-      throw new ApiError(404, "User not found");
+      // 🔥 FIXED
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "User not found", [], ERROR_CODES.PROFILE_001);
     }
 
     // 🔥 P4 FIX: Only check uniqueness if the username is actually different
     if (username !== undefined && username !== currentUser.username) {
       const existingUser = await ProfileRepository.checkUsernameExists(username);
       if (existingUser) {
-        throw new ApiError(409, "Username already exists");
+        // 🔥 FIXED: Correctly maps to 409 Conflict and PROFILE_002
+        throw new ApiError(STATUS_CODES.CONFLICT, "Username already exists", [], ERROR_CODES.PROFILE_002);
       }
     }
 
@@ -79,7 +87,8 @@ const ProfileService = {
     const result = await ProfileRepository.updateProfileWithOldData(userId, updatePayload);
     
     if (!result) {
-      throw new ApiError(404, "User not found or error updating profile");
+      // 🔥 FIXED
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "User not found or error updating profile", [], ERROR_CODES.PROFILE_001);
     }
 
     const { oldUser, updatedUser } = result;
@@ -111,22 +120,34 @@ const ProfileService = {
 
     const user = await ProfileRepository.getProfileByUsername(username);
     if (!user) {
-      throw new ApiError(404, "User not found");
+      // 🔥 FIXED
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "User not found", [], ERROR_CODES.PROFILE_001);
     }
 
     // 🔥 Updated to new Mapper naming
     const profileDTO = ProfileMapper.toPublicProfile(user); 
     // 🔥 Delegated to CacheService
-    await CacheService.set(cacheKey, profileDTO, PROFILE_CACHE_TTL); 
+    await CacheService.set(cacheKey, profileDTO, APP_CONSTANTS.PROFILE_CACHE_TTL); 
 
     return profileDTO;
   },
 
   deleteAvatar: async (userId) => {
+    // 🔥 NEW: Fetch the user FIRST to get their current avatar URL before we delete it
+    const currentUser = await ProfileRepository.getProfileById(userId);
+    const oldAvatarUrl = currentUser?.avatar;
+
     const updatedUser = await ProfileRepository.updateProfileById(userId, { avatar: "" });
     
     if (!updatedUser) {
-      throw new ApiError(404, "User not found");
+      // 🔥 FIXED
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "User not found", [], ERROR_CODES.PROFILE_001);
+    }
+
+    // 🔥 NEW: Hand the old image to the queue to be destroyed in the background
+    if (oldAvatarUrl) {
+      const publicId = oldAvatarUrl.split('/').pop().split('.')[0];
+      mediaQueue.add(JOBS.DELETE_AVATAR, { publicId }); // Applied JOBS constant
     }
 
     // 🔥 Delegated to CacheService
