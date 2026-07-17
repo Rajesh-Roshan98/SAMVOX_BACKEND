@@ -1,3 +1,10 @@
+/**
+ * Generates an HTML email template for sending One-Time Passwords (OTPs).
+ *
+ * @param {string|number} otp - The verification code to display (usually 6 digits).
+ * @param {string} [purpose="verify your account"] - The context/reason for the OTP (Defaults to "verify your account").
+ * @returns {string} The fully compiled HTML string ready to be sent via Nodemailer.
+ */
 const otpTemplate = (otp, purpose = "verify your account") => `
 <!DOCTYPE html>
 <html>

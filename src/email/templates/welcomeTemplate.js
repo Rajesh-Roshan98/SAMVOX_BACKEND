@@ -1,3 +1,9 @@
+/**
+ * Generates an HTML welcome email template for newly registered users.
+ *
+ * @param {string} firstName - The first name of the newly registered user.
+ * @returns {string} The fully compiled HTML string ready to be sent via Nodemailer.
+ */
 const welcomeTemplate = (firstName) => `
 <!DOCTYPE html>
 <html>

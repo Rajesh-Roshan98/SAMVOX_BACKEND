@@ -1,3 +1,9 @@
+/**
+ * Generates an HTML email template for password reset requests.
+ *
+ * @param {string} resetLink - The secure URL link for the user to reset their password.
+ * @returns {string} The fully compiled HTML string ready to be sent via Nodemailer.
+ */
 const resetPasswordTemplate = (resetLink) => `
 <!DOCTYPE html>
 <html>

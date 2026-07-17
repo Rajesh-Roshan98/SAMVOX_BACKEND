@@ -2,31 +2,83 @@ const { Queue, Worker } = require("bullmq");
 const envConfig = require("../config/envConfig");
 const logger = require("../config/loggerConfig");
 
-const connection = { url: envConfig.redisUrl };
+// 🔥 Import the newly created queue constants
+const { NAMES, JOBS } = require("../constants");
 
-const notificationQueue = new Queue("NotificationQueue", {
-  connection,
-  defaultJobOptions: {
-    attempts: 3,
-    backoff: { type: "exponential", delay: 2000 },
-    removeOnComplete: true,
-  },
-});
+// Define variables in the outer scope so they can be exported at the bottom
+let notificationQueue;
+let notificationWorker;
 
-const notificationWorker = new Worker(
-  "NotificationQueue",
-  async (job) => {
-    const { userId, title, body, data } = job.data;
-    
-    // In the future, this is where you will integrate Firebase Cloud Messaging (FCM)
-    // or Apple Push Notification Service (APNs).
-    // Example: await fcm.send({ token: user.fcmToken, notification: { title, body } });
+if (envConfig.redisEnabled) {
+  const connection = { url: envConfig.redisUrl };
 
-    logger.info(`🔔 Processed push notification for user ${userId}`);
-  },
-  { connection, concurrency: 10 } // Fan out up to 10 notifications at a time
-);
+  notificationQueue = new Queue(NAMES.NOTIFICATION, {
+    connection,
+    defaultJobOptions: {
+      attempts: 3,
+      backoff: { type: "exponential", delay: 2000 },
+      removeOnComplete: true,
+    },
+  });
 
-notificationWorker.on("failed", (job, err) => logger.error(`❌ Notification job ${job.id} failed: ${err.message}`));
+  notificationWorker = new Worker(
+    NAMES.NOTIFICATION,
+    async (job) => {
+      // Upgraded to a switch statement to handle one-on-one vs group chat logic
+      switch (job.name) {
+        case JOBS.PUSH_DIRECT: {
+          // Your exact existing logic remains completely untouched here
+          const { userId, title, body, data } = job.data;
+          
+          // In the future, this is where you will integrate Firebase Cloud Messaging (FCM)
+          // or Apple Push Notification Service (APNs).
+          // Example: await fcm.send({ token: user.fcmToken, notification: { title, body } });
+
+          logger.info(`🔔 Processed push notification for user ${userId}`);
+          break;
+        }
+
+        case JOBS.PUSH_GROUP: {
+          // Added batching logic for when a message goes to thousands of users
+          const { userIds, title, body, data } = job.data;
+          
+          // Future integration: Firebase Multicast (sends to 500+ devices at once)
+          // Example: await fcm.sendMulticast({ tokens: groupTokens, notification: { title, body } });
+          
+          logger.info(`🔔 Processed group push notification for ${userIds.length} users`);
+          break;
+        }
+
+        default:
+          logger.warn(`⚠️ Unrecognized notification job: ${job.name}`);
+          break;
+      }
+    },
+    { connection, concurrency: 10 } // Fan out up to 10 notifications at a time
+  );
+
+  // Added the missing completed event listener for consistency
+  notificationWorker.on("completed", (job) => 
+    logger.info(`✅ Notification job ${job.id} completed.`)
+  );
+
+  // Your exact existing failed listener untouched
+  notificationWorker.on("failed", (job, err) => 
+    logger.error(`❌ Notification job ${job.id} failed: ${err.message}`)
+  );
+
+  // 🔥 THE FIX FOR THE CRASH: Catch network connection drops gracefully instead of shutting down Node
+  notificationWorker.on("error", (err) => logger.error(`⚠️ NotificationWorker Redis Error: ${err.message}`));
+  notificationQueue.on("error", (err) => logger.error(`⚠️ NotificationQueue Redis Error: ${err.message}`));
+
+} else {
+  // 🔥 THE MOCK QUEUE: Redundant startup warning removed to keep the console clean
+  notificationQueue = {
+    add: async (jobName, data) => {
+      // Just log the intent so it doesn't crash your API when controllers try to trigger a push
+      logger.info(`[MOCK QUEUE] Bypassing Redis. Simulated push notification for: ${jobName}`);
+    }
+  };
+}
 
 module.exports = { notificationQueue };

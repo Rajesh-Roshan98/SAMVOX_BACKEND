@@ -3,34 +3,71 @@ const envConfig = require("../config/envConfig");
 const logger = require("../config/loggerConfig");
 const { sendEmail } = require("../email/mailer");
 
-// Shared Redis connection object for BullMQ
-const connection = { url: envConfig.redisUrl };
+// 🔥 Import the newly created queue constants
+const { NAMES } = require("../constants");
 
-// 1. Create the Queue
-const emailQueue = new Queue("EmailQueue", {
-  connection,
-  defaultJobOptions: {
-    attempts: 3, // Retry failed emails 3 times
-    backoff: { type: "exponential", delay: 5000 }, // Wait 5s, 10s, 20s between retries
-    removeOnComplete: true, // Keep Redis RAM clean
-    removeOnFail: false,    // Keep failed jobs so you can inspect them
-  },
-});
+// Define variables in the outer scope so they can be exported at the bottom
+let emailQueue;
+let emailWorker;
 
-// 2. Create the Worker (The background process that actually does the job)
-const emailWorker = new Worker(
-  "EmailQueue",
-  async (job) => {
-    const { to, subject, html } = job.data;
-    
-    logger.info(`📨 Processing email job ${job.id} for ${to}...`);
-    await sendEmail({ to, subject, html });
-  },
-  { connection, concurrency: 5 } // Process up to 5 emails simultaneously
-);
+if (envConfig.redisEnabled) {
+  // Shared Redis connection object for BullMQ
+  const connection = { url: envConfig.redisUrl };
 
-// 3. Listen for events
-emailWorker.on("completed", (job) => logger.info(`✅ Email job ${job.id} completed successfully.`));
-emailWorker.on("failed", (job, err) => logger.error(`❌ Email job ${job.id} failed: ${err.message}`));
+  /**
+   * 1. Create the Email Queue
+   * Acts as the centralized buffer for all outgoing email tasks.
+   */
+  emailQueue = new Queue(NAMES.EMAIL, {
+    connection,
+    defaultJobOptions: {
+      attempts: 3, // Retry failed emails 3 times
+      backoff: { type: "exponential", delay: 5000 }, // Wait 5s, 10s, 20s between retries
+      removeOnComplete: true, // Keep Redis RAM clean
+      removeOnFail: false,    // Keep failed jobs so you can inspect them
+    },
+  });
+
+  /**
+   * 2. Create the Email Worker
+   * The background process that pulls jobs from Redis and dispatches them via the mailer.
+   */
+  emailWorker = new Worker(
+    NAMES.EMAIL,
+    async (job) => {
+      const { to, subject, html } = job.data;
+      
+      logger.info(`📨 Processing email job ${job.id} for ${to}...`);
+      await sendEmail({ to, subject, html });
+    },
+    { connection, concurrency: 5 } // Process up to 5 emails simultaneously
+  );
+
+  /**
+   * 3. Listen for Lifecycle Events
+   * Logs the success or failure of jobs for production monitoring.
+   */
+  emailWorker.on("completed", (job) => logger.info(`✅ Email job ${job.id} completed successfully.`));
+  emailWorker.on("failed", (job, err) => logger.error(`❌ Email job ${job.id} failed: ${err.message}`));
+
+  // 🔥 THE FIX FOR THE CRASH: Catch network connection drops gracefully instead of shutting down Node
+  emailWorker.on("error", (err) => logger.error(`⚠️ EmailWorker Redis Error: ${err.message}`));
+  emailQueue.on("error", (err) => logger.error(`⚠️ EmailQueue Redis Error: ${err.message}`));
+
+} else {
+  // 🔥 THE MOCK QUEUE: Redundant startup warning removed to keep the console clean
+  emailQueue = {
+    add: async (jobName, data) => {
+      logger.info(`[MOCK QUEUE] Intercepted job: ${jobName}. Sending email immediately...`);
+      try {
+        // Send the email directly without using Redis
+        await sendEmail({ to: data.to, subject: data.subject, html: data.html });
+        logger.info(`✅ [MOCK QUEUE] Email sent successfully.`);
+      } catch (error) {
+        logger.error(`❌ [MOCK QUEUE] Failed to send email: ${error.message}`);
+      }
+    }
+  };
+}
 
 module.exports = { emailQueue };

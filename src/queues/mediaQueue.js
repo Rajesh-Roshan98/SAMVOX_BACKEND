@@ -1,37 +1,82 @@
+const fs = require("fs"); // Added for future local file cleanup (e.g., fs.unlinkSync)
 const { Queue, Worker } = require("bullmq");
 const envConfig = require("../config/envConfig");
 const logger = require("../config/loggerConfig");
 const cloudinary = require("../config/cloudinaryConfig");
 
-const connection = { url: envConfig.redisUrl };
+// 🔥 Import the newly created queue constants
+const { NAMES, JOBS } = require("../constants");
 
-const mediaQueue = new Queue("MediaQueue", {
-  connection,
-  defaultJobOptions: {
-    attempts: 2,
-    backoff: { type: "fixed", delay: 10000 },
-    removeOnComplete: true,
-  },
-});
+// Define variables in the outer scope so they can be exported at the bottom
+let mediaQueue;
+let mediaWorker;
 
-const mediaWorker = new Worker(
-  "MediaQueue",
-  async (job) => {
-    // Example Job: Deleting old files from Cloudinary
-    if (job.name === "delete_old_avatar") {
-      const { publicId } = job.data;
-      logger.info(`🗑️ Deleting old media ${publicId} from Cloudinary...`);
-      await cloudinary.uploader.destroy(publicId);
+if (envConfig.redisEnabled) {
+  const connection = { url: envConfig.redisUrl };
+
+  mediaQueue = new Queue(NAMES.MEDIA, {
+    connection,
+    defaultJobOptions: {
+      attempts: 2,
+      backoff: { type: "fixed", delay: 10000 },
+      removeOnComplete: true,
+    },
+  });
+
+  mediaWorker = new Worker(
+    NAMES.MEDIA,
+    async (job) => {
+      // Upgraded to a switch statement for clean scalability as you add more media tasks
+      switch (job.name) {
+        case JOBS.DELETE_AVATAR: {
+          const { publicId } = job.data;
+          logger.info(`🗑️ Deleting old media ${publicId} from Cloudinary...`);
+          await cloudinary.uploader.destroy(publicId);
+          break;
+        }
+        
+        // Future cases (e.g., case "upload_chat_image": ...) will go here
+        
+        default:
+          logger.warn(`⚠️ Unrecognized media job: ${job.name}`);
+          break;
+      }
+    },
+    // Concurrency is set to 3. If heavy video uploads crash the server later, drop this to 1 or 2.
+    { connection, concurrency: 3 },
+  );
+
+  mediaWorker.on("completed", (job) =>
+    logger.info(`✅ Media job ${job.id} completed.`),
+  );
+  mediaWorker.on("failed", (job, err) =>
+    logger.error(`❌ Media job ${job.id} failed: ${err.message}`),
+  );
+
+  // 🔥 THE FIX FOR THE CRASH: Catch network connection drops gracefully instead of shutting down Node
+  mediaWorker.on("error", (err) => logger.error(`⚠️ MediaWorker Redis Error: ${err.message}`));
+  mediaQueue.on("error", (err) => logger.error(`⚠️ MediaQueue Redis Error: ${err.message}`));
+
+} else {
+  // 🔥 THE MOCK QUEUE: Redundant startup warning removed to keep the console clean
+  mediaQueue = {
+    add: async (jobName, data) => {
+      logger.info(`[MOCK QUEUE] Intercepted media job: ${jobName}. Executing immediately...`);
+      try {
+        if (jobName === JOBS.DELETE_AVATAR) {
+          // Runs your exact working logic directly
+          const { publicId } = data;
+          logger.info(`🗑️ [MOCK QUEUE] Deleting old media ${publicId} from Cloudinary...`);
+          await cloudinary.uploader.destroy(publicId);
+          logger.info(`✅ [MOCK QUEUE] Media job completed.`);
+        } else {
+          logger.warn(`⚠️ [MOCK QUEUE] Unrecognized media job: ${jobName}`);
+        }
+      } catch (error) {
+        logger.error(`❌ [MOCK QUEUE] Failed media job: ${error.message}`);
+      }
     }
-  },
-  { connection, concurrency: 3 },
-);
-
-mediaWorker.on("completed", (job) =>
-  logger.info(`✅ Media job ${job.id} completed.`),
-);
-mediaWorker.on("failed", (job, err) =>
-  logger.error(`❌ Media job ${job.id} failed: ${err.message}`),
-);
+  };
+}
 
 module.exports = { mediaQueue };
