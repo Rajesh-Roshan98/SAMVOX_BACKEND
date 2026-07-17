@@ -1,7 +1,10 @@
 const multer = require('multer');
 const { CloudinaryStorage } = require('multer-storage-cloudinary');
 const cloudinary = require('../config/cloudinaryConfig'); 
-const APP_CONSTANTS = require('../constants/appConstants'); // 🔥 IMPORT: Single Source of Truth
+const { APP_CONSTANTS, STATUS_CODES, ERROR_CODES } = require('../constants');
+
+// 🔥 NEW: Import your error class
+const ApiError = require("../utils/ApiError");
 
 // ==========================================
 // 1. Avatar Configuration (Existing)
@@ -28,7 +31,8 @@ const uploadAvatar = multer({
     if (APP_CONSTANTS.SUPPORTED_IMAGE_TYPES.includes(file.mimetype)) {
       cb(null, true);
     } else {
-      cb(new Error('Invalid file type. Only JPG, PNG, WebP, and GIF are allowed.'), false);
+      // 🔥 FIXED: Throws a 415 Unsupported Media Type with your custom FILE_002 code!
+      cb(new ApiError(STATUS_CODES.UNSUPPORTED_MEDIA_TYPE, 'Invalid file type. Only JPG, PNG, WebP, and GIF are allowed.', [], ERROR_CODES.FILE_002), false);
     }
   }
 });
@@ -41,7 +45,7 @@ const chatMediaStorage = new CloudinaryStorage({
   params: {
     folder: 'chat_attachments',
     resource_type: 'auto', // Allows images, pdfs, etc.
-    transformation: [{ quality: 'auto' }], // 🔥 NEW: Vacuum-seals the media to save storage costs
+    transformation: [{ quality: 'auto' }], // Vacuum-seals the media to save storage costs
     public_id: (req, file) => `media-${req.user?._id || 'guest'}-${Date.now()}`
   }
 });
@@ -52,7 +56,7 @@ const uploadChatMedia = multer({
     fileSize: APP_CONSTANTS.MAX_CHAT_IMAGE_SIZE,  
     files: 1 
   },
-  // 🔥 NEW: The strict Bouncer blocking malicious files (.exe, .bat, etc.)
+  // The strict Bouncer blocking malicious files (.exe, .bat, etc.)
   fileFilter: (req, file, cb) => {
     const allowedTypes = [
       ...APP_CONSTANTS.SUPPORTED_IMAGE_TYPES,
@@ -61,7 +65,7 @@ const uploadChatMedia = multer({
       ...APP_CONSTANTS.SUPPORTED_AUDIO_TYPES
     ];
     if (allowedTypes.includes(file.mimetype)) cb(null, true);
-    else cb(new Error('Invalid media type. File format not supported.'), false);
+    else cb(new ApiError(STATUS_CODES.UNSUPPORTED_MEDIA_TYPE, 'Invalid media type. File format not supported.', [], ERROR_CODES.FILE_002), false);
   }
 });
 
@@ -80,10 +84,10 @@ const coverStorage = new CloudinaryStorage({
 
 const uploadCover = multer({
   storage: coverStorage,
-  limits: { fileSize: APP_CONSTANTS.MAX_COVER_SIZE, files: 1 }, // 🔥 UPDATED: Now uses the new 8MB limit!
+  limits: { fileSize: APP_CONSTANTS.MAX_COVER_SIZE, files: 1 }, 
   fileFilter: (req, file, cb) => {
     if (APP_CONSTANTS.SUPPORTED_IMAGE_TYPES.includes(file.mimetype)) cb(null, true);
-    else cb(new Error('Invalid file type for cover image.'), false);
+    else cb(new ApiError(STATUS_CODES.UNSUPPORTED_MEDIA_TYPE, 'Invalid file type for cover image.', [], ERROR_CODES.FILE_002), false);
   }
 });
 
@@ -104,7 +108,7 @@ const uploadVoice = multer({
   limits: { fileSize: APP_CONSTANTS.MAX_VOICE_SIZE, files: 1 },
   fileFilter: (req, file, cb) => {
     if (APP_CONSTANTS.SUPPORTED_AUDIO_TYPES.includes(file.mimetype)) cb(null, true);
-    else cb(new Error('Invalid audio type. Only MP3, WAV, OGG, and M4A are allowed.'), false);
+    else cb(new ApiError(STATUS_CODES.UNSUPPORTED_MEDIA_TYPE, 'Invalid audio type. Only MP3, WAV, OGG, and M4A are allowed.', [], ERROR_CODES.FILE_002), false);
   }
 });
 
@@ -126,7 +130,7 @@ const uploadGroupIcon = multer({
   limits: { fileSize: APP_CONSTANTS.MAX_AVATAR_SIZE, files: 1 },
   fileFilter: (req, file, cb) => {
     if (APP_CONSTANTS.SUPPORTED_IMAGE_TYPES.includes(file.mimetype)) cb(null, true);
-    else cb(new Error('Invalid file type for group icon.'), false);
+    else cb(new ApiError(STATUS_CODES.UNSUPPORTED_MEDIA_TYPE, 'Invalid file type for group icon.', [], ERROR_CODES.FILE_002), false);
   }
 });
 
@@ -147,7 +151,7 @@ const uploadAttachment = multer({
   limits: { fileSize: APP_CONSTANTS.MAX_DOCUMENT_SIZE, files: 1 },
   fileFilter: (req, file, cb) => {
     if (APP_CONSTANTS.SUPPORTED_DOCUMENT_TYPES.includes(file.mimetype)) cb(null, true);
-    else cb(new Error('Invalid document type.'), false);
+    else cb(new ApiError(STATUS_CODES.UNSUPPORTED_MEDIA_TYPE, 'Invalid document type.', [], ERROR_CODES.FILE_002), false);
   }
 });
 
@@ -159,7 +163,7 @@ const multipleMediaStorage = new CloudinaryStorage({
   params: {
     folder: 'chat_attachments', 
     resource_type: 'auto', 
-    transformation: [{ quality: 'auto' }], // 🔥 NEW: Vacuum-seals the media
+    transformation: [{ quality: 'auto' }], 
     public_id: (req, file) => `bulk-${req.user?._id || 'guest'}-${Date.now()}-${Math.round(Math.random() * 10000)}`
   }
 });
@@ -170,7 +174,6 @@ const uploadMultipleMedia = multer({
     fileSize: APP_CONSTANTS.MAX_CHAT_IMAGE_SIZE, 
     files: APP_CONSTANTS.MAX_MULTIPLE_FILES_COUNT 
   },
-  // 🔥 NEW: Same strict Bouncer applied to bulk uploads
   fileFilter: (req, file, cb) => {
     const allowedTypes = [
       ...APP_CONSTANTS.SUPPORTED_IMAGE_TYPES,
@@ -179,7 +182,7 @@ const uploadMultipleMedia = multer({
       ...APP_CONSTANTS.SUPPORTED_AUDIO_TYPES
     ];
     if (allowedTypes.includes(file.mimetype)) cb(null, true);
-    else cb(new Error('Invalid media type in bulk upload.'), false);
+    else cb(new ApiError(STATUS_CODES.UNSUPPORTED_MEDIA_TYPE, 'Invalid media type in bulk upload.', [], ERROR_CODES.FILE_002), false);
   }
 });
 

@@ -7,11 +7,20 @@ const uploadController = require("../controllers/uploadController");
 // 2. Gatekeepers (Multer Storage)
 const uploadMiddleware = require("../middleware/uploadMiddleware");
 
-// 3. Security (Joi Schemas & Auth)
+// 3. Security (Joi Schemas, Auth & Rate Limiting)
 const uploadValidation = require("../validations/uploadValidation");
-const authMiddleware = require("../middleware/authMiddleware"); // Assuming you have a standard auth middleware
-const validate = require("../middleware/validateMiddleware"); // Assuming you have a standard Joi validation wrapper
-const APP_CONSTANTS = require("../constants/appConstants");
+const authMiddleware = require("../middleware/authMiddleware"); 
+const validate = require("../middleware/validateMiddleware"); 
+const {APP_CONSTANTS, STATUS_CODES, ERROR_CODES} = require("../constants");
+
+// 🔥 NEW: Import your error utilities for the Feature Guard
+const ApiError = require("../utils/ApiError");
+
+// Import the rate limiter we just created
+const { uploadLimiter } = require("../middleware/rateLimitMiddleware"); 
+
+// Import your features configuration
+const features = require("../config/features");
 
 /**
  * ==========================================
@@ -22,6 +31,24 @@ const APP_CONSTANTS = require("../constants/appConstants");
 
 // Apply authentication to all upload routes
 router.use(authMiddleware);
+
+// Apply the 50-per-hour upload limit to ALL routes in this file
+// This intercepts spam before it ever reaches Multer or Cloudinary!
+router.use(uploadLimiter);
+
+// 🔥 THE FEATURE GUARD: Intercepts the request BEFORE Multer runs!
+router.use((req, res, next) => {
+  if (!features.enableMediaUploads) {
+    // 🔥 FIXED: Standardized to use your custom ApiError and constants!
+    return next(new ApiError(
+      STATUS_CODES.SERVICE_UNAVAILABLE, 
+      "Media uploads are currently disabled because Cloudinary is not configured.", 
+      [], 
+      ERROR_CODES.SYS_001
+    ));
+  }
+  next(); // If true, allow the request to proceed to Multer
+});
 
 // ==========================================
 // 1. User Avatar (Profile Picture)

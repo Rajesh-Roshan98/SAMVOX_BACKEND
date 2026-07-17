@@ -1,48 +1,58 @@
 const logger = require("../config/loggerConfig");
 
+// 🔥 NEW: Import your global constants
+const { STATUS_CODES, API_MESSAGES, ERROR_CODES } = require("../constants");
+
 /**
  * Global Error Handler Middleware
  * Catches all unhandled errors, formats them, and sends a clean JSON response.
  */
 const errorHandler = (err, req, res, next) => {
-  let statusCode = err.statusCode || 500;
-  let message = err.message || "Internal Server Error";
+  // 🔥 FIXED: Defaults map to our constants
+  let statusCode = err.statusCode || STATUS_CODES.INTERNAL_SERVER_ERROR;
+  let message = err.message || API_MESSAGES.SERVER_ERROR;
   
-  // 🔥 FIX: Extract the 'errors' array from your custom ApiError class
   let errors = err.errors || []; 
+  
+  // 🔥 CRITICAL ADDITION: Extract the custom errorCode from ApiError (or assign a default system failure code)
+  let errorCode = err.errorCode || ERROR_CODES.SYS_000; 
 
   // 1. Mongoose Bad ObjectId (e.g., searching for a user with an invalid ID format)
   if (err.name === "CastError") {
-    statusCode = 400;
+    statusCode = STATUS_CODES.BAD_REQUEST;
     message = `Resource not found. Invalid: ${err.path}`;
+    errorCode = ERROR_CODES.SYS_003; // 🔥 Automatically tags raw database errors
   }
 
   // 2. Mongoose Duplicate Key (e.g., registering with an email that already exists)
   if (err.code === 11000) {
-    statusCode = 409; // Conflict
+    statusCode = STATUS_CODES.CONFLICT;
     const field = Object.keys(err.keyValue)[0];
     message = `An account with that ${field} already exists.`;
+    errorCode = ERROR_CODES.SYS_004;
   }
 
   // 3. Mongoose Validation Error (e.g., missing a required field)
   if (err.name === "ValidationError") {
-    statusCode = 400;
+    statusCode = STATUS_CODES.BAD_REQUEST;
     message = Object.values(err.errors).map((val) => val.message).join(", ");
-    // Optional enhancement: pass the detailed mongoose errors into our array
     errors = Object.values(err.errors).map((val) => val.message);
+    errorCode = ERROR_CODES.SYS_005;
   }
 
   // 4. Log the error for your internal debugging
+  // 🔥 IMPROVED LOGGING: Now includes the specific errorCode in your terminal
   logger.error(
-    `[${req.method}] ${req.originalUrl} >> Status: ${statusCode}, Message: ${message}, IP: ${req.ip}`
+    `[${req.method}] ${req.originalUrl} >> Status: ${statusCode}, Code: ${errorCode}, Message: ${message}, IP: ${req.ip}`
   );
 
   // 5. Send the sanitized response to the frontend
   res.status(statusCode).json({
     success: false,
     message,
-    errors, // 🔥 Added so the frontend can receive detailed validation lists!
-    // 🔥 SECURITY: Never expose the stack trace in production!
+    errorCode, // 🔥 THE BRIDGE: This is how your React frontend finally receives AUTH_001 or FILE_002!
+    errors, 
+    // SECURITY: Never expose the stack trace in production!
     stack: process.env.NODE_ENV === "production" ? undefined : err.stack,
   });
 };

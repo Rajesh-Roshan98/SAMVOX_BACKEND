@@ -1,28 +1,36 @@
+// 🔥 NEW: Import your error class and constants
+const ApiError = require("../utils/ApiError");
+const {STATUS_CODES, API_MESSAGES} = require("../constants");
+
 /**
  * Generic middleware to validate request bodies against a Joi schema.
  * @param {Object} schema - The Joi validation schema
  */
 const validateRequest = (schema) => {
   return (req, res, next) => {
-    // 🔥 NEW: Bypasses the .min(1) "Empty Box" error for pure file uploads.
-    // If Multer successfully attached a file(s), but the user didn't send any extra text fields,
-    // req.body is {}. We skip body validation here so the valid file upload isn't accidentally blocked!
+    // Bypasses the "Empty Box" error for pure file uploads.
+    // If Multer successfully attached a file, but no text fields were sent,
+    // we skip body validation so the valid file upload isn't accidentally blocked!
     if ((req.file || (req.files && req.files.length > 0)) && Object.keys(req.body).length === 0) {
       return next();
     }
 
-    // abortEarly: false ensures we return ALL errors at once, not just the first one it finds
+    // abortEarly: false ensures we return ALL errors at once
     const { error } = schema.validate(req.body, { abortEarly: false });
 
     if (error) {
-      // Extract the clean messages and format them into a single string or array
-      const errorMessage = error.details.map((detail) => detail.message.replace(/"/g, "")).join(", ");
+      // 🔥 Extract the clean messages into a neat array
+      const errorDetails = error.details.map((detail) => detail.message.replace(/"/g, ""));
       
-      return res.status(400).json({
-        success: false,
-        message: "Validation Error",
-        errors: errorMessage,
-      });
+      // 🔥 Send the error down the waterfall to your Global Error Handler!
+      // Notice we pass `errorDetails` as the 3rd parameter (the `errors` array in ApiError)
+      return next(
+        new ApiError(
+          STATUS_CODES.BAD_REQUEST, 
+          API_MESSAGES.VALIDATION_ERROR, 
+          errorDetails
+        )
+      );
     }
 
     next();

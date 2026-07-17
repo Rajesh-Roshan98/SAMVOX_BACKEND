@@ -3,6 +3,9 @@ const RedisStore = require('rate-limit-redis').default;
 const { redisClient } = require('../cache/redisClient'); 
 const rateLimitConfig = require('../config/rateLimitConfig'); // Import your rules
 
+// 🔥 NEW: Import your global constants
+const { STATUS_CODES, ERROR_CODES } = require("../constants");
+
 /**
  * Dynamically generates a Redis store for the rate limiter.
  * Falls back to memory-based limiting if Redis is down.
@@ -34,9 +37,11 @@ const authKeyGenerator = (req) => req.body?.email?.toLowerCase() || req.ip;
  * Returns a 429 Too Many Requests response with a retry timer.
  */
 const createRateLimitHandler = (message) => (req, res, next, options) => {
-  res.status(options?.statusCode || 429).json({
+  // 🔥 FIXED: Replaced raw 429 with constant and added standard errorCode mapping
+  res.status(options?.statusCode || STATUS_CODES.TOO_MANY_REQUESTS).json({
     success: false,
     message: message,
+    errorCode: ERROR_CODES.SYS_002, // 🔥 NEW: Tells frontend a rate limit was hit
     retryAfter: res.getHeader('Retry-After') || Math.ceil(options.windowMs / 1000)
   });
 };
@@ -86,4 +91,52 @@ exports.authLimiter = (req, res, next) => {
     });
   }
   return _authLimiter(req, res, next);
+};
+
+// ==========================================
+// 🔥 NEW RATE LIMITERS
+// ==========================================
+
+let _uploadLimiter;
+/**
+ * Upload Rate Limiter
+ * Prevents spamming Cloudinary and exhausting server bandwidth.
+ */
+exports.uploadLimiter = (req, res, next) => {
+  if (!_uploadLimiter) {
+    _uploadLimiter = rateLimit({
+      windowMs: rateLimitConfig.upload.windowMs,
+      max: rateLimitConfig.upload.max,
+      standardHeaders: true,
+      legacyHeaders: false,
+      validate: false, 
+      store: getLimiterStore('upload'), 
+      // Uses hybrid so we can limit by authenticated userId first, then IP
+      keyGenerator: hybridKeyGenerator, 
+      handler: createRateLimitHandler(rateLimitConfig.upload.message)
+    });
+  }
+  return _uploadLimiter(req, res, next);
+};
+
+let _otpLimiter;
+/**
+ * OTP Rate Limiter
+ * Prevents draining SMTP limits and email spam.
+ */
+exports.otpLimiter = (req, res, next) => {
+  if (!_otpLimiter) {
+    _otpLimiter = rateLimit({
+      windowMs: rateLimitConfig.otp.windowMs,
+      max: rateLimitConfig.otp.max,
+      standardHeaders: true,
+      legacyHeaders: false,
+      validate: false, 
+      store: getLimiterStore('otp'), 
+      // Uses authKeyGenerator because OTPs are usually requested via an email body payload
+      keyGenerator: authKeyGenerator, 
+      handler: createRateLimitHandler(rateLimitConfig.otp.message)
+    });
+  }
+  return _otpLimiter(req, res, next);
 };
