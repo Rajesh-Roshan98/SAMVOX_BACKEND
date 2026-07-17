@@ -1,11 +1,13 @@
 const mongoose = require("mongoose");
 const logger = require("./loggerConfig"); // 🔥 Integrated your custom Winston logger
+const envConfig = require("./envConfig");
+
 
 // Set strictQuery to true to prepare for Mongoose 7 changes
 mongoose.set("strictQuery", true);
 
 const connectWithRetry = async (retries = 5, delay = 3000) => {
-  const DB_URL = process.env.DB_URL; // Using your DB_URL variable
+  const DB_URL = envConfig.dbUrl; // Using your DB_URL variable
   if (!DB_URL) {
     logger.error("❌ DB_URL is not defined in environment variables!");
     throw new Error("DB_URL missing"); // 🔥 FIX 1: Fatal throw if no URL

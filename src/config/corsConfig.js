@@ -21,6 +21,11 @@ const corsOptions = {
   credentials: true, // Crucial for sending cookies (Refresh Tokens)
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+  
+  // 🔥 PERF UPGRADE: Cache preflight responses for 24 hours (in seconds)
+  // Stops the browser from sending an OPTIONS request before every API call
+  maxAge: 86400,
+  optionsSuccessStatus: 200 // Some legacy browsers (IE11, various SmartTVs) choke on 204
 };
 
 module.exports = corsOptions;

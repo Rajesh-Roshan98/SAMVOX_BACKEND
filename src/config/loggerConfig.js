@@ -36,3 +36,8 @@ if (envConfig.nodeEnv !== "production") {
 }
 
 module.exports = logger;
+
+// A Quick "Phase 2" Thought (No action needed right now)
+// This file is completely perfect for Phase 1. When your app goes fully live and you have thousands of users chatting, combined.log will grow to be gigabytes in size. In Phase 2, you might want to install a package called winston-daily-rotate-file. It automatically creates a new log file every day (e.g., combined-2026-07-08.log) and deletes logs older than 14 days so your server's hard drive doesn't fill up.
+
+// You absolutely do not need to do this right now, but it's a good architectural note to keep in your back pocket!
