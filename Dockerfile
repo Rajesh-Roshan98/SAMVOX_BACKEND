@@ -17,4 +17,4 @@ COPY . .
 EXPOSE 5000
 
 # Start the application
-CMD ["node", "src/index.js"]
+CMD ["node", "src/server.js"]

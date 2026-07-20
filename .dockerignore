@@ -1,11 +1,45 @@
-node_modules
-npm-debug.log
-.dockerignore
-Dockerfile
-docker-compose.yml
+# Dependencies
+node_modules/
+
+# Git
 .git
 .gitignore
+
+# Environment
 .env
-README.md
+.env.*
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Testing
+tests/
 coverage/
-public/uploads/
+.nyc_output/
+
+# Documentation
+docs/
+
+# IDE
+.vscode/
+.idea/
+
+# Uploads
+uploads/
+
+# Build Cache
+.cache/
+.tmp/
+temp/
+
+# OS Files
+.DS_Store
+Thumbs.db
+
+# Local Config
+nodemon.json
+
+# Misc
+README.md
