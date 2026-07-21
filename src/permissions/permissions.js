@@ -15,6 +15,7 @@ const PERMISSIONS = Object.freeze({
   REMOVE_MEMBERS: "remove_members",
   PROMOTE_ADMINS: "promote_admins",
   DELETE_GROUP: "delete_group",
+  PIN_MESSAGE: "pin_message",             // 🔥 ADDED: Phase 2 Message Pinning
 });
 
 module.exports = PERMISSIONS;

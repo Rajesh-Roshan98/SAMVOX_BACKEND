@@ -1,9 +1,9 @@
 const groupRooms = {
   joinGroup: (socket, groupId) => {
-    socket.join(`group_${groupId}`);
+    socket.join(groupId.toString());
   },
   leaveGroup: (socket, groupId) => {
-    socket.leave(`group_${groupId}`);
+    socket.leave(groupId.toString());
   }
 };
 

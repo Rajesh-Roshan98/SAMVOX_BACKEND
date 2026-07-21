@@ -1,20 +1,46 @@
-const EMITTERS = require("../utils/emitters");
+// 🔥 NEW: Imported standard logger and centralized constants
+const logger = require("../../config/loggerConfig");
+const { SOCKET_EVENTS } = require("../../constants");
 
+/**
+ * Dedicated handler for real-time Typing Indicators.
+ */
 const typingHandler = (io, socket) => {
   // Listen for the client telling us they are typing
-  socket.on(EMITTERS.TYPING_START, ({ targetId, targetModel }) => {
-    const userId = socket.user.userId;
-    const room = targetModel === "Group" ? `group_${targetId}` : `chat_${targetId}`;
-    
-    // Broadcast to everyone in the room EXCEPT the person typing
-    socket.to(room).emit(EMITTERS.TYPING_START, { userId, targetId });
+  socket.on(SOCKET_EVENTS.TYPING_START, (payload) => {
+    try {
+      const { targetId, targetModel } = payload;
+      
+      // Safely extract userId from the socket session
+      const userId = socket.user?.userId;
+      if (!userId || !targetId) return;
+
+      // 🔥 ARCHITECTURE FIX: Standardized global room naming using the raw ObjectId
+      const room = targetId.toString();
+      
+      // Broadcast to everyone in the room EXCEPT the person typing
+      socket.to(room).emit(SOCKET_EVENTS.TYPING_START, { userId, targetId });
+      
+    } catch (error) {
+      logger.error(`❌ Socket Typing Start Error: ${error.message}`);
+    }
   });
 
-  socket.on(EMITTERS.TYPING_STOP, ({ targetId, targetModel }) => {
-    const userId = socket.user.userId;
-    const room = targetModel === "Group" ? `group_${targetId}` : `chat_${targetId}`;
-    
-    socket.to(room).emit(EMITTERS.TYPING_STOP, { userId, targetId });
+  socket.on(SOCKET_EVENTS.TYPING_STOP, (payload) => {
+    try {
+      const { targetId, targetModel } = payload;
+      
+      const userId = socket.user?.userId;
+      if (!userId || !targetId) return;
+
+      // 🔥 ARCHITECTURE FIX: Standardized global room naming using the raw ObjectId
+      const room = targetId.toString();
+      
+      socket.to(room).emit(SOCKET_EVENTS.TYPING_STOP, { userId, targetId });
+      
+    } catch (error) {
+      logger.error(`❌ Socket Typing Stop Error: ${error.message}`);
+    }
   });
 };
 

@@ -52,27 +52,37 @@ const startCleanupJob = () => {
       });
       if (sessionResult.deletedCount > 0) logger.info(`✅ [CRON] Purged ${sessionResult.deletedCount} expired Sessions.`);
 
-      // 🔥 NEW: Purge Disappearing Messages
+      // 🔥 NEW: Purge Disappearing Messages (Phase 3)
       const messageResult = await Message.deleteMany({
         isDisappearing: true,
         expiresAt: { $lt: new Date() }
       });
       if (messageResult.deletedCount > 0) logger.info(`✅ [CRON] Purged ${messageResult.deletedCount} expired disappearing messages.`);
 
-      // 🔥 NEW: Clean up local temporary uploads (stuck files)
+      // ==========================================
+      // 🔥 OPTIMIZATION: Non-Blocking File Cleanup 
+      // ==========================================
+      // Uses fs.promises to prevent I/O blocking when handling thousands of files
       const tempDir = path.join(__dirname, "../../uploads/temp");
       if (fs.existsSync(tempDir)) {
-        const files = fs.readdirSync(tempDir);
+        // Asynchronously read the directory
+        const files = await fs.promises.readdir(tempDir);
         let deletedFiles = 0;
-        files.forEach(file => {
+        
+        // Swapped to for...of loop to correctly await the async file operations
+        for (const file of files) {
           const filePath = path.join(tempDir, file);
-          const stats = fs.statSync(filePath);
+          
+          // Asynchronously check file stats
+          const stats = await fs.promises.stat(filePath);
+          
           // Delete files older than 24 hours
           if (Date.now() - stats.mtimeMs > 24 * 60 * 60 * 1000) {
-            fs.unlinkSync(filePath);
+            // Asynchronously delete the file
+            await fs.promises.unlink(filePath);
             deletedFiles++;
           }
-        });
+        }
         if (deletedFiles > 0) logger.info(`✅ [CRON] Purged ${deletedFiles} orphaned temporary files.`);
       }
 
@@ -97,6 +107,18 @@ const startCleanupJob = () => {
       });
       if (notificationResult.deletedCount > 0) {
         logger.info(`✅ [CRON] Purged ${notificationResult.deletedCount} old read notifications.`);
+      }
+
+      // ==========================================
+      // 🔥 NEW: Phase 1 Soft-Delete Cleanup
+      // ==========================================
+      // Hard-delete messages that were "Deleted for Everyone" more than 30 days ago
+      const softDeletedResult = await Message.deleteMany({
+        deletedForEveryone: true,
+        updatedAt: { $lt: thirtyDaysAgo }
+      });
+      if (softDeletedResult.deletedCount > 0) {
+        logger.info(`✅ [CRON] Purged ${softDeletedResult.deletedCount} permanently deleted messages (older than 30 days).`);
       }
 
       // Note for future implementation:

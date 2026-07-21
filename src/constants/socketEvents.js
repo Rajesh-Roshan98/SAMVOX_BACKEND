@@ -16,12 +16,20 @@ const SOCKET_EVENTS = Object.freeze({
   JOIN_ROOM: "room:join",
   LEAVE_ROOM: "room:leave",
   
-  SEND_MESSAGE: "message:send",
-  RECEIVE_MESSAGE: "message:receive",
   MESSAGE_DELIVERED: "message:delivered",
   MESSAGE_SEEN: "message:seen",
   MESSAGE_DELETED: "message:deleted",
   MESSAGE_EDITED: "message:edited",
+  
+  // 🔥 NEW: Message Module Events (All Phases integrated)
+  MESSAGE_SEND: "message:send",
+  MESSAGE_RECEIVED: "message:receive",
+  MESSAGE_REACTION: "message:reaction",
+  MESSAGE_REACTION_REMOVED: "message:reaction_removed", // 🔥 NEW
+  MESSAGE_MENTION: "message:mention",
+  MESSAGE_POLL: "message:poll",
+  MESSAGE_STARRED: "message:starred", // 🔥 NEW (Useful if syncing across multiple devices for the same user)
+  MESSAGE_PINNED: "message:pinned", // 🔥 ADD THIS LINE
   
   // Typing Indicators
   TYPING_START: "typing:start",

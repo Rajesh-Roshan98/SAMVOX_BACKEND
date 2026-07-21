@@ -7,47 +7,54 @@ const EVENT_CONSTANTS = Object.freeze({
   // Auth & User Events
   // ==========================================
   AUTH: {
-    REGISTERED: "auth:registered",
-    PASSWORD_RESET_REQUESTED: "auth:password_reset_requested",
-    LOGGED_IN: "auth:logged_in",
-    LOGGED_OUT: "auth:logged_out",
-    PROFILE_UPDATED: "auth:profile_updated",
+    REGISTERED: "internal:auth:registered",
+    PASSWORD_RESET_REQUESTED: "internal:auth:password_reset_requested",
+    LOGGED_IN: "internal:auth:logged_in",
+    LOGGED_OUT: "internal:auth:logged_out",
+    PROFILE_UPDATED: "internal:auth:profile_updated",
   },
 
   // ==========================================
   // Chat & Message Events
   // ==========================================
   MESSAGE: {
-    NEW: "message:new",
-    DELIVERED: "message:delivered",
-    READ: "message:read",
-    DELETED: "message:deleted",
+    NEW: "internal:message:new",
+    DELIVERED: "internal:message:delivered",
+    READ: "internal:message:read",
+    DELETED: "internal:message:deleted",
+    EDITED: "internal:message:edited",
+    REACTION: "internal:message:reaction",
+    MENTION: "internal:message:mention",
+    // 🔥 NEW: Added for Phase 1 & 2 Controller upgrades
+    SEEN: "internal:message:seen",
+    REACTION_REMOVED: "internal:message:reaction_removed",
+    STARRED: "internal:message:starred",
   },
 
   // ==========================================
   // Group Events
   // ==========================================
   GROUP: {
-    CREATED: "group:created",
-    MEMBER_ADDED: "group:member_added",
-    MEMBER_REMOVED: "group:member_removed",
-    ICON_UPDATED: "group:icon_updated",
+    CREATED: "internal:group:created",
+    MEMBER_ADDED: "internal:group:member_added",
+    MEMBER_REMOVED: "internal:group:member_removed",
+    ICON_UPDATED: "internal:group:icon_updated",
   },
 
   // ==========================================
   // Notification Events
   // ==========================================
   NOTIFICATION: {
-    CREATE: "notification:create",
-    READ: "notification:read",
-    CLEARED: "notification:cleared",
+    CREATE: "internal:notification:create",
+    READ: "internal:notification:read",
+    CLEARED: "internal:notification:cleared",
   },
 
   // ==========================================
   // Internal System/Socket Events
   // ==========================================
   SYSTEM: {
-    ERROR: "system:error",
+    ERROR: "internal:system:error",
   }
 });
 

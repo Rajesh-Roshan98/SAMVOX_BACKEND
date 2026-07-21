@@ -49,6 +49,16 @@ if (envConfig.redisEnabled) {
           break;
         }
 
+        // 🔥 ADDED: Handles the new @mention notifications we added in Phase 2
+        case JOBS.PUSH_MENTION: {
+          const { targetId } = job.data;
+          
+          // Future integration: Send a high-priority push bypassing standard mute settings
+          
+          logger.info(`🔔 Processed mention push notification for chat: ${targetId}`);
+          break;
+        }
+
         default:
           logger.warn(`⚠️ Unrecognized notification job: ${job.name}`);
           break;

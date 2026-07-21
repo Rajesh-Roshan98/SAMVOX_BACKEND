@@ -155,6 +155,52 @@ const seedDatabase = async () => {
             size: 512000,
             duration: 45 
           }
+        },
+        // ==========================================
+        // 🔥 NEW: SEEDING PHASE 1, 2, AND 3 FEATURES
+        // ==========================================
+        {
+          // Phase 1: Reactions, Status Tracking, SeenBy
+          targetId: directChat._id,
+          targetModel: "Chat",
+          sender: users[0]._id, 
+          type: MESSAGE_TYPES.TEXT || "text",
+          content: "Just to clarify on the Isolation Forest: I have not used z-scores and iqr values in my project yet.",
+          status: { sent: true, delivered: true, seen: true },
+          reactions: [{ userId: users[3]._id, emoji: "✅" }],
+          seenBy: [{ userId: users[3]._id, seenAt: new Date() }]
+        },
+        {
+          // Phase 2 & 3: Mentions, Pinned, and Poll
+          targetId: projectGroup._id,
+          targetModel: "Group",
+          sender: users[0]._id,
+          type: MESSAGE_TYPES.POLL || "poll",
+          content: "When should we schedule the next UBA platform review? Note: the role-based admin and user logic is already defined.",
+          poll: {
+            question: "When should we schedule the next UBA platform review?",
+            options: [
+              { option: "Monday 10 AM", votes: [users[1]._id] },
+              { option: "Wednesday 2 PM", votes: [] }
+            ]
+          },
+          mentions: [users[1]._id, users[2]._id], 
+          pinned: true 
+        },
+        {
+          // Phase 3: Location and Disappearing Messages
+          targetId: directChat._id,
+          targetModel: "Chat",
+          sender: users[3]._id,
+          type: MESSAGE_TYPES.LOCATION || "location",
+          content: "Let's meet at the campus to discuss.",
+          location: {
+            lat: 19.0526,
+            lng: 83.8211,
+            address: "GIET University Campus"
+          },
+          isDisappearing: true,
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) // Expires in 24 hours
         }
       ]);
 
@@ -165,7 +211,7 @@ const seedDatabase = async () => {
       projectGroup.lastMessage = messages[2]._id;
       await projectGroup.save();
       
-      console.log("✉️ Seeded messages with new mediaDetails metadata.");
+      console.log("✉️ Seeded messages with new mediaDetails metadata and Phase 1-3 features.");
     }
 
     console.log("🎉 Seeding completed successfully!");

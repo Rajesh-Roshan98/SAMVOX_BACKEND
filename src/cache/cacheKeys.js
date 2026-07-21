@@ -4,21 +4,36 @@
  */
 
 const cacheKeys = {
-  // User related keys
+  // ==========================================
+  // Auth, User & Profile Keys
+  // ==========================================
   USER_PROFILE: (userId) => `user:profile:${userId}`,
   USER_SETTINGS: (userId) => `user:settings:${userId}`,
-  USER_STATUS: (userId) => `user:status:${userId}`, // e.g., online/offline/away
+  USER_STATUS: (userId) => `user:status:${userId}`, 
   
-  // Auth & Session keys
+  // 🔥 FIX: Added the missing keys that cacheService.js is looking for!
+  getPrivateProfileKey: (userId) => `profile:private:${userId}`,
+  getPublicProfileKey: (username) => `profile:public:${username}`,
+  
   USER_SESSIONS: (userId) => `auth:sessions:${userId}`,
   REFRESH_TOKEN: (token) => `auth:refresh:${token}`,
   OTP_CODE: (email) => `auth:otp:${email}`,
 
-  // Chat & Group keys
+  // ==========================================
+  // Chat & Group Metadata Keys
+  // ==========================================
   CHAT_METADATA: (chatId) => `chat:meta:${chatId}`,
   GROUP_DETAILS: (groupId) => `group:details:${groupId}`,
   
-  // Rate Limiting (if using Redis for rate limiting)
+  // ==========================================
+  // 🔥 NEW: Message Module Cache Keys
+  // ==========================================
+  getChatMessageKey: (targetId, page, limit) => `chat:${targetId}:messages:page:${page}:limit:${limit}`,
+  getChatPatternKey: (targetId) => `chat:${targetId}:messages:*`,
+  
+  // ==========================================
+  // Rate Limiting
+  // ==========================================
   RATE_LIMIT: (ip, route) => `ratelimit:${route}:${ip}`,
 };
 

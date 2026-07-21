@@ -26,6 +26,22 @@ const NotificationService = {
     await NotificationRepository.markAllAsRead(userId);
     return { success: true };
   },
+
+  // ==========================================
+  // 🔥 NEW: Enterprise Optimization (Solves N+1 Problem)
+  // ==========================================
+  
+  /**
+   * Gets unread notification counts for multiple users in a SINGLE query using aggregation.
+   * Replaces the need to call Notification.countDocuments() inside a for-loop.
+   */
+  getUnreadCountsBatch: async (userIds) => {
+    if (!userIds || userIds.length === 0) return {};
+    
+    // Delegates to the repository where the $match and $group aggregation will run
+    const counts = await NotificationRepository.getUnreadCountsBatch(userIds);
+    return counts;
+  }
 };
 
 module.exports = NotificationService;

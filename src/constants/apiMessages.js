@@ -29,6 +29,22 @@ const API_MESSAGES = Object.freeze({
   GROUP_ICON_UPLOADED: "Group icon uploaded successfully.",
   ATTACHMENT_UPLOADED: "Attachment uploaded successfully.",
   MULTIPLE_FILES_UPLOADED: "Multiple files uploaded successfully.",
+
+  // Message Module
+  SENT: "Message sent successfully",
+  FETCHED: "Messages fetched successfully",
+  FETCHED_SINGLE: "Message fetched successfully",
+  EDITED: "Message edited successfully",
+  MESSAGE_DELETED: "Message deleted successfully",
+  REACTION_ADDED: "Reaction applied successfully",
+  REACTION_REMOVED: "Reaction removed successfully",
+  PINNED: "Message pinned successfully",
+  UNPINNED: "Message unpinned successfully",
+  STARRED: "Message starred successfully",
+  UNSTARRED: "Message unstarred successfully",
+  MARKED_SEEN: "Message marked as seen",
+  SEARCH_SUCCESS: "Search completed successfully",
+  HARD_DELETED: "Message permanently deleted from database",
   
   // General Errors
   SERVER_ERROR: "An internal server error occurred.",

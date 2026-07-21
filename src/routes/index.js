@@ -13,9 +13,9 @@ const profileRoutes = require("./profileRoutes");
 const chatRoutes = require("./chatRoutes");
 const groupRoutes = require("./groupRoutes");
 const uploadRoutes = require("./uploadRoutes");
+const messageRoutes = require("./messageRoutes");
 
 // 🚀 Pre-configured imports for your other files
-// const messageRoutes = require("./messageRoutes");
 // const notificationRoutes = require("./notificationRoutes");
 // const sessionRoutes = require("./sessionRoutes");
 // const settingsRoutes = require("./settingsRoutes");
@@ -37,7 +37,7 @@ router.use("/profile", requireMaintenanceCheck('profile'), profileRoutes);
 // router.use("/groups", requireMaintenanceCheck('groups'), groupRoutes);    
 
 // 🚀 Pre-configured mount points
-// router.use("/messages", requireMaintenanceCheck('messages'), messageRoutes);
+router.use("/messages", requireMaintenanceCheck('messages'), messageRoutes);
 // router.use("/notifications", requireMaintenanceCheck('notifications'), notificationRoutes);
 // router.use("/sessions", requireMaintenanceCheck('sessions'), sessionRoutes);
 // router.use("/settings", requireMaintenanceCheck('settings'), settingsRoutes);

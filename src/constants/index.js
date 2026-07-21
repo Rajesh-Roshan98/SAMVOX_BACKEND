@@ -8,6 +8,8 @@ const QUEUE_CONSTANTS = require("./queueConstants");
 const ROLES = require("./roles");
 const SOCKET_EVENTS = require("./socketEvents");
 const STATUS_CODES = require("./statusCodes");
+const MESSAGE_STATUS = require("./messageStatus");
+const MESSAGE_PERMISSIONS = require("./messagePermissions");
 
 module.exports = {
   APP_CONSTANTS,
@@ -15,6 +17,8 @@ module.exports = {
   ERROR_CODES,
   EVENT_CONSTANTS,
   MESSAGE_TYPES,
+  MESSAGE_STATUS,
+  MESSAGE_PERMISSIONS,
   NOTIFICATION_TYPES,
   ...QUEUE_CONSTANTS, // Using spread operator so NAMES, JOBS, and REDIS_STATUS are destructurable
   ROLES,

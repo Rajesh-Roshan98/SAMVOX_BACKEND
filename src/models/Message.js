@@ -3,6 +3,9 @@ const { APP_CONSTANTS, MESSAGE_TYPES } = require("../constants");
 
 const messageSchema = new mongoose.Schema(
   {
+    // ==========================================
+    // EXISTING LOGIC (DO NOT TOUCH)
+    // ==========================================
     // 🔥 DYNAMIC REFERENCE: Message can belong to EITHER a Chat or a Group
     targetId: { 
       type: mongoose.Schema.Types.ObjectId, 
@@ -14,13 +17,11 @@ const messageSchema = new mongoose.Schema(
       required: true, 
       enum: ["Chat", "Group"] 
     },
-    
     sender: { 
       type: mongoose.Schema.Types.ObjectId, 
       ref: "User", 
       required: true 
     },
-    
     type: { 
       type: String, 
       enum: Object.values(MESSAGE_TYPES), 
@@ -34,24 +35,95 @@ const messageSchema = new mongoose.Schema(
       type: String,
       maxLength: APP_CONSTANTS.VALIDATION.ATTACHMENT_URL_MAX_LENGTH // 🔥 Secures the Cloudinary URL 
     }, 
-
-    // 🔥 NEW: The Backpack to hold the Upload Module's extra data!
     mediaDetails: {
       fileName: { type: String },
       mimeType: { type: String },
       size: { type: Number },
       duration: { type: Number } // Used specifically for voice notes
     },
-    
     readBy: { 
-      type: [{ type: mongoose.Schema.Types.ObjectId, 
-        ref: "User" }], 
-        default: undefined 
-      },
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }], 
+      default: undefined 
+    },
     isEdited: { 
       type: Boolean, 
       default: false 
     },
+
+    // ==========================================
+    // 🔥 NEW: Teacher's Schema Specifications (All Phases)
+    // ==========================================
+
+    // --- Phase 2: Multiple Attachments Support ---
+    attachments: [
+      {
+        url: { type: String, maxLength: APP_CONSTANTS.VALIDATION.ATTACHMENT_URL_MAX_LENGTH },
+        fileName: { type: String },
+        mimeType: { type: String },
+        size: { type: Number }
+      }
+    ],
+
+    // --- Phase 1: Replies & Forwarding ---
+    replyTo: { type: mongoose.Schema.Types.ObjectId, ref: "Message", default: null },
+    forwardedFrom: { type: mongoose.Schema.Types.ObjectId, ref: "Message", default: null },
+
+    // --- Phase 1 & 2: Reactions & Mentions ---
+    reactions: [
+      {
+        userId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        emoji: { type: String }
+      }
+    ],
+    mentions: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+
+    // --- Phase 1: Message Status Tracking ---
+    status: {
+      sent: { type: Boolean, default: true },
+      delivered: { type: Boolean, default: false },
+      seen: { type: Boolean, default: false }
+    },
+    deliveredTo: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    seenBy: [
+      {
+        userId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        seenAt: { type: Date, default: Date.now }
+      }
+    ],
+
+    // --- Phase 1: Editing & Soft Deletes ---
+    editedAt: { type: Date },
+    deletedForEveryone: { type: Boolean, default: false },
+    deletedForUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+
+    // --- Phase 2: Pinning & Starring ---
+    pinned: { type: Boolean, default: false },
+    starredBy: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+
+    // --- Phase 3: Expiry & Self-Destruct (Connects to your cleanup cron job!) ---
+    isDisappearing: { type: Boolean, default: false },
+    expiresAt: { type: Date },
+
+    // --- Phase 3: Rich Payloads (Location, Contacts, Polls) ---
+    location: {
+      lat: { type: Number },
+      lng: { type: Number },
+      address: { type: String }
+    },
+    contact: {
+      name: { type: String },
+      phone: { type: String },
+      vcard: { type: String }
+    },
+    poll: {
+      question: { type: String },
+      options: [
+        {
+          option: { type: String },
+          votes: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }]
+        }
+      ]
+    }
   },
   { 
     timestamps: true, 
@@ -60,7 +132,13 @@ const messageSchema = new mongoose.Schema(
   }
 );
 
-// Compound index to quickly load messages for ANY specific chat or group, sorted by time
+// ==========================================
+// 🔥 UPGRADE: Enterprise Database Indexes
+// ==========================================
+// 1. Performance Index: Dramatically speeds up fetching messages for a chat
 messageSchema.index({ targetId: 1, createdAt: -1 });
+
+// 2. TTL (Time-To-Live) Index: Automatically deletes messages when Phase 3 'expiresAt' time is reached!
+messageSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 module.exports = mongoose.model("Message", messageSchema);

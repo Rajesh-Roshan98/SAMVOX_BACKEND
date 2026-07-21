@@ -53,6 +53,7 @@ const APP_CONSTANTS = Object.freeze({
 
   // Caching (in Seconds)
   PROFILE_CACHE_TTL: 3600, // 1 hour
+  MESSAGE_CACHE_TTL: 1800, // 🔥 NEW: 30 minutes for chat history
 
   VALIDATION: {
     NAME_MIN_LENGTH: 2,
@@ -60,6 +61,12 @@ const APP_CONSTANTS = Object.freeze({
     USERNAME_MIN_LENGTH: 3,
     USERNAME_MAX_LENGTH: 30,
     BIO_MAX_LENGTH: 150,
+    // 🔥 NEW: Message Module Limits
+    MESSAGE_MAX_LENGTH: 5000,
+    POLL_MIN_OPTIONS: 2,
+    POLL_MAX_OPTIONS: 10,
+    // 🔥 NEW: Allowed expiration times in HOURS (24 hours, 168 hours = 7 days, 2160 hours = 90 days)
+    ALLOWED_EXPIRATIONS_HOURS: [24, 168, 2160],
     // 🔥 Added dynamic limits for Cloudinary URLs to remove magic numbers
     AVATAR_URL_MAX_LENGTH: 500,
     COVER_IMAGE_URL_MAX_LENGTH: 500,

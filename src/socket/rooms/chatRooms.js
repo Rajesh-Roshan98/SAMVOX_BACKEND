@@ -1,9 +1,9 @@
 const chatRooms = {
   joinDirectChat: (socket, chatId) => {
-    socket.join(`chat_${chatId}`);
+    socket.join(chatId.toString());
   },
   leaveDirectChat: (socket, chatId) => {
-    socket.leave(`chat_${chatId}`);
+    socket.leave(chatId.toString());
   }
 };
 

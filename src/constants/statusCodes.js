@@ -15,6 +15,7 @@ const STATUS_CODES = Object.freeze({
   NOT_FOUND: 404,
   NOT_ACCEPTABLE: 406, 
   CONFLICT: 409,
+  GONE: 410,                 // Phase 3: Expired/Disappearing messages
   PAYLOAD_TOO_LARGE: 413,    // 🔥 NEW: Crucial for Multer file size limits
   UNSUPPORTED_MEDIA_TYPE: 415, // 🔥 NEW: Crucial for rejecting .exe or bad file types
   UNPROCESSABLE_ENTITY: 422,

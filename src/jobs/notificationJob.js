@@ -22,22 +22,47 @@ const startNotificationJob = () => {
         lastSeen: { $lt: oneHourAgo },
       }).select("_id email firstName");
 
+      if (offlineUsers.length === 0) return;
+
+      // ==========================================
+      // 🔥 ENTERPRISE OPTIMIZATION: BATCH FETCHING
+      // ==========================================
+      const offlineUserIds = offlineUsers.map(user => user._id);
+
+      // 1. Fetch all settings in ONE query
+      const settingsBatch = await Settings.find({ user: { $in: offlineUserIds } });
+      const settingsMap = new Map(settingsBatch.map(s => [s.user.toString(), s]));
+
+      // 2. Fetch all unread counts in ONE query using Aggregation
+      const unreadCountsBatch = await Notification.aggregate([
+        { 
+          $match: { 
+            recipient: { $in: offlineUserIds }, 
+            isRead: false, 
+            isEmailed: { $ne: true } 
+          } 
+        },
+        { 
+          $group: { _id: "$recipient", count: { $sum: 1 } } 
+        }
+      ]);
+      const countsMap = new Map(unreadCountsBatch.map(c => [c._id.toString(), c.count]));
+
       let emailsQueued = 0;
 
       for (const user of offlineUsers) {
+        const userIdStr = user._id.toString();
+
         // 🔥 NEW: Check if the user actually wants digest emails. 
-        // If they opted out, skip to the next user immediately.
-        const userSettings = await Settings.findOne({ user: user._id });
+        // Solved N+1: Using memory map instead of database lookup
+        const userSettings = settingsMap.get(userIdStr);
         if (userSettings && userSettings.emailNotifications === false) {
           continue; 
         }
 
         // Check if this specific user has unread notifications
-        const unreadCount = await Notification.countDocuments({
-          recipient: user._id,
-          isRead: false,
-          isEmailed: { $ne: true } // 🔥 NEW: Exclude alerts we've already emailed them about
-        });
+        // Solved N+1: Using memory map instead of database lookup
+        const unreadCount = countsMap.get(userIdStr) || 0;
 
         if (unreadCount > 0) {
           // 🔥 UNCOMMENTED: Push to your Redis BullMQ email queue

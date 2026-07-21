@@ -8,6 +8,8 @@ const QUEUE_CONSTANTS = Object.freeze({
     EMAIL: "EmailQueue",
     MEDIA: "MediaQueue",
     NOTIFICATION: "NotificationQueue",
+    // 🔥 ADDED: A queue for automated background maintenance
+    SYSTEM: "SystemQueue",
   },
   
   // 2. Specific Job Names (Used in switch statements & interceptors)
@@ -23,6 +25,9 @@ const QUEUE_CONSTANTS = Object.freeze({
     // Notification Jobs
     PUSH_DIRECT: "send_direct_push",
     PUSH_GROUP: "send_group_push",
+    PUSH_MENTION: "send_mention_push", // 🔥 ADDED THIS LINE
+    // 🔥 ADDED: System Cleanup Jobs (For our soft-delete feature)
+    CLEANUP_DELETED_MESSAGES: "cleanup_soft_deleted_messages",
   },
 
   // 3. Redis Connection States

@@ -1,5 +1,6 @@
 const { SYSTEM_ROLE_PERMISSIONS, GROUP_ROLE_PERMISSIONS } = require("./roles");
-const {ROLES} = require("../constants");
+const { ROLES } = require("../constants");
+const PERMISSIONS = require("./permissions"); // 🔥 NEW: Imported permissions dictionary
 
 /**
  * Core Access Control Utility
@@ -23,14 +24,16 @@ const AccessControl = {
   getGroupRole: (group, userId) => {
     const targetId = userId.toString();
 
-    if (group.creator.toString() === targetId) return ROLES.GROUP.CREATOR;
+    // 🔥 SAFEGUARD: Handle populated creator object or raw ObjectId
+    const creatorId = group.creator._id ? group.creator._id.toString() : group.creator.toString();
+    if (creatorId === targetId) return ROLES.GROUP.CREATOR;
     
     // Safety check in case admins array is undefined (Extreme Lean DB optimization)
-    if (group.admins && group.admins.some(id => id.toString() === targetId)) {
+    if (group.admins && group.admins.some(id => (id._id ? id._id.toString() : id.toString()) === targetId)) {
       return ROLES.GROUP.ADMIN;
     }
     
-    if (group.members && group.members.some(id => id.toString() === targetId)) {
+    if (group.members && group.members.some(id => (id._id ? id._id.toString() : id.toString()) === targetId)) {
       return ROLES.GROUP.MEMBER;
     }
 
@@ -53,10 +56,43 @@ const AccessControl = {
    * (They must be the sender OR a System Admin)
    */
   canModifyMessage: (message, currentUser) => {
-    const isSender = message.sender.toString() === currentUser.userId.toString();
-    const isSystemAdmin = AccessControl.hasSystemPermission(currentUser.role, "delete_any_message");
+    // 🔥 SAFEGUARD: Safely extract sender ID whether it is populated or not
+    const senderId = message.sender._id ? message.sender._id.toString() : message.sender.toString();
+    
+    // 🔥 SAFEGUARD: Safely extract current user ID whether your JWT uses _id or userId
+    const currentUserId = currentUser._id ? currentUser._id.toString() : currentUser.userId.toString();
+
+    const isSender = senderId === currentUserId;
+    
+    // 🔥 UPDATED: Replaced magic string with official constant
+    const isSystemAdmin = AccessControl.hasSystemPermission(currentUser.role, PERMISSIONS.DELETE_ANY_MESSAGE);
     
     return isSender || isSystemAdmin;
+  },
+
+  // ==========================================
+  // 🔥 NEW: Teacher's Security Requirement
+  // ==========================================
+  /**
+   * Entity-level check: Can this user pin a message in this chat/group?
+   * Groups: Requires Creator or Admin role.
+   * Chats: Requires being a participant.
+   */
+  canPinMessage: (target, targetModel, currentUser) => {
+    // Safely extract current user ID
+    const currentUserId = currentUser._id ? currentUser._id.toString() : currentUser.userId.toString();
+
+    if (targetModel === "Group") {
+      const role = AccessControl.getGroupRole(target, currentUserId);
+      // Only Creators and Admins can pin messages in a Group
+      return role === ROLES.GROUP.CREATOR || role === ROLES.GROUP.ADMIN;
+    } else if (targetModel === "Chat") {
+      // In a 1-on-1 Chat, any participant can pin a message
+      if (!target.participants) return false;
+      return target.participants.some(p => (p._id ? p._id.toString() : p.toString()) === currentUserId);
+    }
+
+    return false; // Failsafe fallback
   }
 };
 

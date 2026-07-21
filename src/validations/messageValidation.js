@@ -1,21 +1,140 @@
 const Joi = require("joi");
+
+// 🔥 NEW: Imported your central constants so we don't use magic strings/numbers
+const { APP_CONSTANTS, MESSAGE_TYPES } = require("../constants");
+
 const objectId = Joi.string().regex(/^[0-9a-fA-F]{24}$/).message("Invalid ID format");
+
+// 🔥 NEW: Dynamically grab all valid message types
+const validMessageTypes = Object.values(MESSAGE_TYPES);
 
 const messageValidation = {
   sendMessageSchema: Joi.object({
     targetId: objectId.required(),
     targetModel: Joi.string().valid("Chat", "Group").required(),
-    type: Joi.string().valid("text", "image", "video", "file").default("text"),
+    
+    // 🔥 UPDATED: Dynamically uses your MESSAGE_TYPES (No more hardcoded strings)
+    type: Joi.string().valid(...validMessageTypes).default(MESSAGE_TYPES.TEXT),
     
     // Content is required ONLY if the type is "text"
-    content: Joi.string().when("type", {
-      is: "text",
+    // 🔥 UPDATED: Replaced 5000 with the central constant
+    content: Joi.string().max(APP_CONSTANTS.VALIDATION.MESSAGE_MAX_LENGTH).when("type", {
+      is: MESSAGE_TYPES.TEXT,
       then: Joi.required().messages({ "string.empty": "Message cannot be empty" }),
       otherwise: Joi.optional().allow(""),
     }),
     
-    mediaUrl: Joi.string().uri().optional(),
+    // 🔥 UPDATED: Added Cloudinary URL length limits from constants
+    mediaUrl: Joi.string().uri().max(APP_CONSTANTS.VALIDATION.ATTACHMENT_URL_MAX_LENGTH).optional(),
+
+    // ==========================================
+    // 🔥 NEW: Phase 1, 2, & 3 Fields
+    // ==========================================
+    replyTo: objectId.optional(),
+    forwardedFrom: objectId.optional(),
+    
+    // Mentions (Phase 2)
+    mentions: Joi.array().items(objectId).optional(),
+    
+    // Multiple Attachments (Phase 2 requirement)
+    // 🔥 UPDATED: Replaced 10 with central constant
+    attachments: Joi.array().items(
+      Joi.object({
+        url: Joi.string().uri().max(APP_CONSTANTS.VALIDATION.ATTACHMENT_URL_MAX_LENGTH).required(),
+        fileName: Joi.string().required(),
+        mimeType: Joi.string().required(),
+        size: Joi.number().required()
+      })
+    ).max(APP_CONSTANTS.MAX_MULTIPLE_FILES_COUNT).optional(),
+
+    // Media details for single files (preserves backward compatibility with your DB seeding)
+    mediaDetails: Joi.object({
+      fileName: Joi.string(),
+      mimeType: Joi.string(),
+      size: Joi.number(),
+      duration: Joi.number()
+    }).optional(),
+
+    // Location (Phase 3 requirement)
+    location: Joi.object({
+      lat: Joi.number().required(),
+      lng: Joi.number().required(),
+      address: Joi.string().optional()
+    }).when("type", { is: MESSAGE_TYPES.LOCATION, then: Joi.required() }),
+
+    // Poll (Phase 3 requirement)
+    // 🔥 UPDATED: Replaced 2 and 10 with central constants
+    poll: Joi.object({
+      question: Joi.string().required(),
+      options: Joi.array().items(Joi.string().required())
+        .min(APP_CONSTANTS.VALIDATION.POLL_MIN_OPTIONS)
+        .max(APP_CONSTANTS.VALIDATION.POLL_MAX_OPTIONS)
+        .required()
+    }).when("type", { is: MESSAGE_TYPES.POLL, then: Joi.required() }),
+
+    // Self Destruct Message Toggle (Phase 3)
+    isDisappearing: Joi.boolean().default(false),
+    // 🔥 NEW: Dynamic expiration validation
+    expiresIn: Joi.number()
+      .valid(...APP_CONSTANTS.VALIDATION.ALLOWED_EXPIRATIONS_HOURS)
+      .when("isDisappearing", { 
+        is: true, 
+        then: Joi.required().messages({
+          "any.required": "expiresIn is required when isDisappearing is true",
+          "any.only": "expiresIn must be 24, 168, or 2160 hours"
+        }),
+        otherwise: Joi.forbidden() 
+      }),
   }),
+
+  // ==========================================
+  // 🔥 NEW: Additional Schemas (Teacher's Spec)
+  // ==========================================
+  
+  editMessageSchema: Joi.object({
+    // 🔥 UPDATED: Replaced 5000 with the central constant
+    content: Joi.string().max(APP_CONSTANTS.VALIDATION.MESSAGE_MAX_LENGTH).required().messages({
+      "string.empty": "Message content cannot be empty when editing"
+    })
+  }),
+
+  deleteMessageSchema: Joi.object({
+    deletedForEveryone: Joi.boolean().default(false)
+  }),
+
+  reactionSchema: Joi.object({
+    emoji: Joi.string().required().messages({
+      "string.empty": "Emoji character is required"
+    })
+  }),
+
+  searchMessageSchema: Joi.object({
+    query: Joi.string().required(),
+    targetId: objectId.optional(), // Optional: if provided, limits search to a specific chat
+    // 🔥 UPDATED: Replaced raw numbers with central constants
+    page: Joi.number().min(1).default(APP_CONSTANTS.DEFAULT_PAGE),
+    limit: Joi.number().min(1).max(APP_CONSTANTS.MAX_LIMIT).default(APP_CONSTANTS.DEFAULT_LIMIT)
+  }),
+
+  pinMessageSchema: Joi.object({
+    pinned: Joi.boolean().required()
+  }),
+
+  // ==========================================
+  // 🔥 ADDED: Validation for New Controller Routes
+  // ==========================================
+
+  starMessageSchema: Joi.object({
+    starred: Joi.boolean().required().messages({
+      "any.required": "Starred status (true/false) is required"
+    })
+  }),
+
+  removeReactionSchema: Joi.object({
+    emoji: Joi.string().required().messages({
+      "string.empty": "Emoji character is required to remove it"
+    })
+  })
 };
 
 module.exports = messageValidation;

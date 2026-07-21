@@ -26,6 +26,27 @@ const ERROR_CODES = Object.freeze({
   PROFILE_002: "USERNAME_ALREADY_TAKEN",
   PROFILE_003: "INVALID_PROFILE_DATA",
   PROFILE_004: "NO_AVATAR_TO_DELETE", // 🔥 NEW
+
+  // ==========================================
+  // 🔥 Message Module Specific Error Codes
+  // ==========================================
+  
+  // General & Phase 1
+  MESSAGE_001: "MESSAGE_NOT_FOUND",          // The message or chat target does not exist in DB
+  MESSAGE_002: "UNAUTHORIZED_CHAT_ACCESS",   // "Sneaky Sender" / User not in group participants
+  MESSAGE_003: "UNAUTHORIZED_MODIFICATION",  // User trying to edit/delete a message they don't own
+  MESSAGE_004: "MESSAGE_ALREADY_DELETED",    // Cannot edit or react to a soft-deleted message
+  MESSAGE_005: "EDIT_WINDOW_EXPIRED",        // Enterprise feature: Can only edit within a time limit (e.g., 15 mins)
+  
+  // Phase 2: Reactions, Pins & Search
+  MESSAGE_006: "INVALID_REACTION",           // Attempted to react with an unsupported emoji or payload
+  MESSAGE_007: "PIN_LIMIT_REACHED",          // Group chat has reached its maximum allowed pinned messages
+  MESSAGE_008: "ALREADY_PINNED",             // Trying to pin a message that is already pinned
+  MESSAGE_009: "INVALID_SEARCH_QUERY",       // Search query is empty or contains forbidden characters
+  
+  // Phase 3: Expiration & Advanced
+  MESSAGE_010: "MESSAGE_EXPIRED",            // (410 GONE) Disappearing message TTL expired
+  MESSAGE_011: "RATE_LIMIT_EXCEEDED",        // Spamming messages too fast
   
   // Chat/Group Errors
   CHAT_001: "CHAT_NOT_FOUND",

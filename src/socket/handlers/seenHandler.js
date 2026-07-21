@@ -1,20 +1,61 @@
-const EMITTERS = require("../utils/emitters");
+// 🔥 NEW: Imported standard logger and centralized constants
+const logger = require("../../config/loggerConfig");
+const { SOCKET_EVENTS } = require("../../constants");
 const MessageService = require("../../services/messageService");
 
+/**
+ * Dedicated handler for Read Receipts (Blue Ticks).
+ * Processes both bulk chat reads and single message read acknowledgments.
+ */
 const seenHandler = (io, socket) => {
-  socket.on(EMITTERS.MESSAGE_SEEN, async ({ targetId, targetModel }) => {
+  // 🔥 UPDATED: Now uses your official SOCKET_EVENTS.MESSAGE_SEEN constant
+  socket.on(SOCKET_EVENTS.MESSAGE_SEEN, async (payload) => {
     try {
-      const userId = socket.user.userId;
+      // Safely extract data depending on if it's a single message or a full chat update
+      const { targetId, targetModel, messageId } = payload;
       
-      // Update DB
-      await MessageService.markAsRead(targetId, userId);
+      // Extract userId securely from the socket session, or fallback to the payload
+      const userId = socket.user?.userId || payload.currentUser?._id;
+      
+      if (!userId) {
+        logger.warn("⚠️ Seen Handler: No user ID found to mark messages as seen.");
+        return;
+      }
 
-      // Broadcast to the room that messages were read
-      const room = targetModel === "Group" ? `group_${targetId}` : `chat_${targetId}`;
-      socket.to(room).emit(EMITTERS.MESSAGE_SEEN, { userId, targetId });
+      // ==========================================
+      // 🔥 DATABASE UPDATES (All Phases Supported)
+      // ==========================================
+      
+      if (messageId) {
+        // NEW LOGIC: Single message marked as seen (Matches our new Controller)
+        await MessageService.markSeen(messageId, { _id: userId });
+      } else if (targetId) {
+        // EXISTING LOGIC PRESERVED: Bulk update all messages in a chat/group
+        await MessageService.markAsRead(targetId, userId);
+      }
+
+      // ==========================================
+      // 🔥 REAL-TIME BROADCAST
+      // ==========================================
+      
+      // 🔥 SAFEGUARD: Prevent crash if targetId is missing from the socket payload
+      if (!targetId) return; 
+
+      // 🔥 ARCHITECTURE FIX: Standardized global room naming using the raw ObjectId
+      const room = targetId.toString();
+
+      // Broadcast to the room that the message(s) were read
+      socket.to(room).emit(SOCKET_EVENTS.MESSAGE_SEEN, { 
+        userId, 
+        targetId, 
+        messageId 
+      });
+
+      logger.info(`👀 User ${userId} marked messages as seen in room ${room}`);
 
     } catch (error) {
-      console.error("Seen Handler Error:", error.message);
+      // 🔥 UPDATED: Now routes errors to your central logger instead of the console
+      logger.error(`❌ Seen Handler Error: ${error.message || String(error)}`);
     }
   });
 };

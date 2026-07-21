@@ -1,86 +1,446 @@
+const Message = require("../models/Message"); // 🔥 NEW: Imported Message model for the bulk update query
 const MessageRepository = require("../repositories/messageRepository");
 const ChatRepository = require("../repositories/chatRepository");
 const GroupRepository = require("../repositories/groupRepository");
 const AccessControl = require("../permissions/accessControl");
 const eventBus = require("../events/eventBus");
 
+// 🔥 NEW IMPORTS: Bringing in the enterprise layers you just perfected!
+const CacheService = require("./cacheService");
+const cacheKeys = require("../cache/cacheKeys");
+const MessageMapper = require("../mappers/messageMapper");
+
+// 🔥 UPGRADE: Imported robust error handling tools AND ERROR_CODES
+const ApiError = require("../utils/ApiError");
+const { EVENT_CONSTANTS, APP_CONSTANTS, STATUS_CODES, ERROR_CODES } = require("../constants");
+
 const MessageService = {
+  // ==========================================
+  // EXISTING LOGIC (PRESERVED & ENHANCED)
+  // ==========================================
+
   sendMessage: async (messageData) => {
     // 1. Validate Target Exists
     let target;
     if (messageData.targetModel === "Chat") {
+      // 🔥 ARCHITECTURE FIX: Clearly separate User ID from Chat ID
+      // At this stage, the incoming targetId is actually the receiver's User ID
+      const receiverId = messageData.targetId; 
+      let chatId;
+
       target = await ChatRepository.findChatByParticipants(
         messageData.sender,
-        messageData.targetId,
+        receiverId,
       );
       // Auto-create 1-on-1 chat if it doesn't exist yet
       if (!target) {
         target = await ChatRepository.createChat([
           messageData.sender,
-          messageData.targetId,
+          receiverId,
         ]);
-        messageData.targetId = target._id;
       }
 
+      // Explicitly define the Chat ID
+      chatId = target._id;
+
       // ==========================================
-      // 🔥 SUGGESTION 8: THE "SNEAKY SENDER" CHECK 
-      // (Commented out to preserve existing logic)
+      // 🔥 ACTIVATED SUGGESTION 8: THE "SNEAKY SENDER" CHECK 
       // ==========================================
-      /*
-      // If the chat already exists, verify the sender is actually in the participants array.
+      // Verify the sender is actually in the participants array.
       // This prevents a hacker from sending an attachment URL to a private chat they aren't part of!
-      if (target && !target.participants.includes(messageData.sender)) {
-        throw { 
-          statusCode: 403, 
-          message: "Unauthorized: You do not belong to this chat room" 
-        };
+      if (target && !target.participants.map(p => p.toString()).includes(messageData.sender.toString())) {
+        // 🔥 UPGRADED: Added MESSAGE_002
+        throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You do not belong to this chat room", [], ERROR_CODES.MESSAGE_002);
       }
-      */
+
+      // Finally, ensure the DB payload strictly uses the Chat ID
+      messageData.targetId = chatId;
 
     } else {
       target = await GroupRepository.findById(messageData.targetId);
-      if (!target) throw { statusCode: 404, message: "Group not found" };
+      if (!target) {
+        // 🔥 UPGRADED: Added MESSAGE_001
+        throw new ApiError(STATUS_CODES.NOT_FOUND, "Group not found", [], ERROR_CODES.MESSAGE_001);
+      }
 
       // Ensure sender is actually a member of the group
       if (!AccessControl.getGroupRole(target, messageData.sender)) {
-        throw {
-          statusCode: 403,
-          message: "You are not a member of this group",
-        };
+        // 🔥 UPGRADED: Added MESSAGE_002
+        throw new ApiError(STATUS_CODES.FORBIDDEN, "You are not a member of this group", [], ERROR_CODES.MESSAGE_002);
       }
     }
 
     // 2. Save Message to DB
     const newMessage = await MessageRepository.createMessage(messageData);
 
-    // 3. Fire Background Events (Updates lastMessage, triggers Sockets and Push Notifications)
-    eventBus.emit("message:new", newMessage);
+    // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
+    await CacheService.clearChatCacheO1(newMessage.targetId);
 
-    return newMessage;
+    // 3. Fire Background Events (Updates lastMessage, triggers Sockets and Push Notifications)
+    // 🔥 UPDATED: Replaced magic string with your official EVENT_CONSTANTS
+    eventBus.emit(EVENT_CONSTANTS.MESSAGE.NEW, newMessage);
+
+    // Return the mapped response to ensure no sensitive DB info leaks
+    return MessageMapper.toMessageResponse(newMessage);
   },
 
   deleteMessage: async (messageId, currentUser) => {
-    const message = await MessageRepository.findById(messageId);
-    if (!message) throw { statusCode: 404, message: "Message not found" };
+    // 🔥 UPDATED: Changed findById to getMessageById to match the Repository we built
+    const message = await MessageRepository.getMessageById(messageId);
+    if (!message) {
+      // 🔥 UPGRADED: Added MESSAGE_001
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+    }
 
     // Entity-level check: Are they the sender or a System Admin?
     if (!AccessControl.canModifyMessage(message, currentUser)) {
-      throw {
-        statusCode: 403,
-        message: "You do not have permission to delete this message",
-      };
+      // 🔥 UPGRADED: Added MESSAGE_003
+      throw new ApiError(STATUS_CODES.FORBIDDEN, "You do not have permission to delete this message", [], ERROR_CODES.MESSAGE_003);
     }
 
     await MessageRepository.deleteMessage(messageId);
 
+    // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
+    await CacheService.clearChatCacheO1(message.targetId);
+
     // Tell connected clients to remove the bubble from the screen
-    eventBus.emit("socket:message_deleted", {
+    // 🔥 UPDATED: Replaced magic string with EVENT_CONSTANTS
+    eventBus.emit(EVENT_CONSTANTS.MESSAGE.DELETED, {
       messageId,
       targetId: message.targetId,
+      deletedForEveryone: true
     });
 
     return true;
   },
+
+  // ==========================================
+  // 🔥 NEW: Message Module Upgrades (Phases 1, 2, & 3)
+  // ==========================================
+
+  // --- Phase 1: High-Performance Paginated Fetching ---
+  getMessages: async (targetId, page = 1, limit = 50) => {
+    // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
+    // 1. Try to get it from Redis first (Lightning fast ⚡)
+    const cachedMessages = await CacheService.getChatMessageCache(targetId, page, limit);
+    if (cachedMessages) {
+      return cachedMessages;
+    }
+
+    // 2. If not in cache, hit the Database (Uses your optimized indexes)
+    const messages = await MessageRepository.getMessagesByTarget(targetId, page, limit);
+    const formattedMessages = messages.map(msg => MessageMapper.toMessageResponse(msg));
+
+    // 3. Save to cache for the next time
+    await CacheService.setChatMessageCache(targetId, page, limit, formattedMessages);
+
+    return formattedMessages;
+  },
+
+  // 🔥 NEW: Fetch Single Message (Controller Requirement)
+  getMessageById: async (messageId, currentUser) => {
+    const message = await MessageRepository.getMessageById(messageId);
+    if (!message) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+    }
+
+    // 🔥 SECURITY FIX (ISSUE 2): IDOR Validation
+    let target;
+    if (message.targetModel === "Group") {
+      target = await GroupRepository.findById(message.targetId);
+      if (!target || !AccessControl.getGroupRole(target, currentUser._id)) {
+        throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You are not a member of this group", [], ERROR_CODES.MESSAGE_002);
+      }
+    } else if (message.targetModel === "Chat") {
+      target = await ChatRepository.findById(message.targetId);
+      if (!target || !target.participants.map(p => p.toString()).includes(currentUser._id.toString())) {
+        throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You do not belong to this chat", [], ERROR_CODES.MESSAGE_002);
+      }
+    }
+
+    return MessageMapper.toMessageResponse(message);
+  },
+
+  // --- Phase 1: Editing & Soft Deletes ---
+  editMessage: async (messageId, content, currentUser) => {
+    const message = await MessageRepository.getMessageById(messageId);
+    if (!message) {
+      // 🔥 UPGRADED: Added MESSAGE_001
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+    }
+
+    // 🔥 NEW SECURITY: Cannot edit a message that has already been deleted
+    if (message.isDeleted) {
+      throw new ApiError(STATUS_CODES.CONFLICT, "Cannot edit a deleted message", [], ERROR_CODES.MESSAGE_004);
+    }
+
+    // Only the exact sender can edit their own message
+    if (message.sender._id.toString() !== currentUser._id.toString()) {
+      // 🔥 UPGRADED: Added MESSAGE_003
+      throw new ApiError(STATUS_CODES.FORBIDDEN, "You can only edit your own messages", [], ERROR_CODES.MESSAGE_003);
+    }
+
+    const updatedMessage = await MessageRepository.updateMessageContent(messageId, content, new Date());
+    
+    // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
+    await CacheService.clearChatCacheO1(message.targetId);
+
+    // Triggers Sockets to update the UI globally
+    eventBus.emit(EVENT_CONSTANTS.MESSAGE.EDITED, {
+      messageId,
+      targetId: message.targetId,
+      content,
+      editedAt: updatedMessage.editedAt
+    });
+
+    return MessageMapper.toMessageResponse(updatedMessage);
+  },
+
+  softDeleteMessage: async (messageId, deletedForEveryone, currentUser) => {
+    const message = await MessageRepository.getMessageById(messageId);
+    if (!message) {
+      // 🔥 UPGRADED: Added MESSAGE_001
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+    }
+
+    if (deletedForEveryone && message.sender._id.toString() !== currentUser._id.toString()) {
+      // 🔥 UPGRADED: Added MESSAGE_003
+      throw new ApiError(STATUS_CODES.FORBIDDEN, "You can only delete your own messages for everyone", [], ERROR_CODES.MESSAGE_003);
+    }
+
+    const updatedMessage = await MessageRepository.softDeleteMessage(messageId, deletedForEveryone, currentUser._id);
+    
+    // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
+    await CacheService.clearChatCacheO1(message.targetId);
+
+    eventBus.emit(EVENT_CONSTANTS.MESSAGE.DELETED, {
+      messageId,
+      targetId: message.targetId,
+      deletedForEveryone
+    });
+
+    return MessageMapper.toMessageResponse(updatedMessage);
+  },
+
+  // 🔥 NEW: Mark Message as Seen (Controller Requirement)
+  markSeen: async (messageId, currentUser) => {
+    const message = await MessageRepository.getMessageById(messageId);
+    if (!message) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+    }
+
+    // 🔥 SECURITY FIX (ISSUE 3): IDOR Validation
+    let target;
+    if (message.targetModel === "Group") {
+      target = await GroupRepository.findById(message.targetId);
+      if (!target || !AccessControl.getGroupRole(target, currentUser._id)) {
+        throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You are not a member of this group", [], ERROR_CODES.MESSAGE_002);
+      }
+    } else if (message.targetModel === "Chat") {
+      target = await ChatRepository.findById(message.targetId);
+      if (!target || !target.participants.map(p => p.toString()).includes(currentUser._id.toString())) {
+        throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You do not belong to this chat", [], ERROR_CODES.MESSAGE_002);
+      }
+    }
+
+    const updatedMessage = await MessageRepository.markMessageAsSeen(messageId, currentUser._id);
+    
+    // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
+    await CacheService.clearChatCacheO1(message.targetId);
+
+    eventBus.emit(EVENT_CONSTANTS.MESSAGE.SEEN, {
+      messageId,
+      targetId: message.targetId,
+      userId: currentUser._id,
+      seenAt: new Date()
+    });
+
+    return MessageMapper.toMessageResponse(updatedMessage);
+  },
+
+  // 🔥 NEW: Bulk Mark as Read (Fixes the seenHandler crash)
+  markAsRead: async (targetId, userId) => {
+    try {
+      // 🔥 SECURITY FIX (ISSUE 4): Validate Target ID exists and user belongs to it
+      let isAuthorized = false;
+      
+      const chat = await ChatRepository.findById(targetId);
+      if (chat && chat.participants.map(p => p.toString()).includes(userId.toString())) {
+        isAuthorized = true;
+      } else {
+        const group = await GroupRepository.findById(targetId);
+        if (group && AccessControl.getGroupRole(group, userId)) {
+          isAuthorized = true;
+        }
+      }
+
+      if (!isAuthorized) {
+        throw new Error("Unauthorized: You do not have permission to mark messages as read in this chat");
+      }
+
+      // Find all messages in this chat where the user is NOT the sender,
+      // and the user hasn't already been added to the seenBy array.
+      const result = await Message.updateMany(
+        {
+          targetId: targetId,
+          sender: { $ne: userId },
+          "seenBy.userId": { $ne: userId } // 🔥 Matches Phase 1 schema exactly
+        },
+        {
+          $addToSet: { 
+            readBy: userId, // Keeps your existing logic happy
+            seenBy: { userId: userId, seenAt: new Date() } // Powers the Phase 1 UI
+          },
+          $set: {
+            "status.seen": true // Updates the boolean tracker
+          }
+        }
+      );
+
+      return result;
+    } catch (error) {
+      throw new Error(`Failed to bulk mark messages as read: ${error.message}`);
+    }
+  },
+
+  // --- Phase 2: Reactions & Pinning ---
+  reactToMessage: async (messageId, emoji, currentUser) => {
+    const message = await MessageRepository.getMessageById(messageId);
+    if (!message) {
+      // 🔥 UPGRADED: Added MESSAGE_001
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+    }
+
+    // 🔥 NEW SECURITY: Cannot react to a message that has already been deleted
+    if (message.isDeleted) {
+      throw new ApiError(STATUS_CODES.CONFLICT, "Cannot react to a deleted message", [], ERROR_CODES.MESSAGE_004);
+    }
+
+    const updatedMessage = await MessageRepository.addReaction(messageId, currentUser._id, emoji);
+    
+    // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
+    await CacheService.clearChatCacheO1(message.targetId);
+
+    eventBus.emit(EVENT_CONSTANTS.MESSAGE.REACTION, {
+      messageId,
+      targetId: message.targetId,
+      userId: currentUser._id,
+      emoji
+    });
+
+    return MessageMapper.toMessageResponse(updatedMessage);
+  },
+
+  // 🔥 NEW: Remove Reaction (Controller Requirement)
+  removeReaction: async (messageId, emoji, currentUser) => {
+    const message = await MessageRepository.getMessageById(messageId);
+    if (!message) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+    }
+
+    const updatedMessage = await MessageRepository.removeReaction(messageId, currentUser._id, emoji);
+    
+    // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
+    await CacheService.clearChatCacheO1(message.targetId);
+
+    eventBus.emit(EVENT_CONSTANTS.MESSAGE.REACTION_REMOVED, {
+      messageId,
+      targetId: message.targetId,
+      userId: currentUser._id,
+      emoji
+    });
+
+    return MessageMapper.toMessageResponse(updatedMessage);
+  },
+
+  pinMessage: async (messageId, pinned, currentUser) => {
+    const message = await MessageRepository.getMessageById(messageId);
+    if (!message) {
+      // 🔥 UPGRADED: Added MESSAGE_001
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+    }
+
+    // 🔥 ARCHITECTURE FIX: Secure Pinning Validation
+    let target;
+    if (message.targetModel === "Group") {
+      target = await GroupRepository.findById(message.targetId);
+    } else if (message.targetModel === "Chat") {
+      target = await ChatRepository.findById(message.targetId);
+    }
+
+    if (!target || !AccessControl.canPinMessage(target, message.targetModel, currentUser)) {
+      // 🔥 UPGRADED: Added MESSAGE_003 (Forbidden)
+      throw new ApiError(STATUS_CODES.FORBIDDEN, "You do not have permission to pin messages in this chat/group", [], ERROR_CODES.MESSAGE_003);
+    }
+
+    // You could add Group Admin validation here in the future
+    const updatedMessage = await MessageRepository.updatePinStatus(messageId, pinned);
+    
+    // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
+    await CacheService.clearChatCacheO1(message.targetId);
+
+    return MessageMapper.toMessageResponse(updatedMessage);
+  },
+
+  // 🔥 NEW: Star Message (Controller Requirement)
+  starMessage: async (messageId, starred, currentUser) => {
+    const message = await MessageRepository.getMessageById(messageId);
+    if (!message) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+    }
+
+    const updatedMessage = await MessageRepository.starMessage(messageId, starred, currentUser._id);
+    
+    // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
+    await CacheService.clearChatCacheO1(message.targetId);
+
+    eventBus.emit(EVENT_CONSTANTS.MESSAGE.STARRED, {
+      messageId,
+      targetId: message.targetId,
+      userId: currentUser._id,
+      starred
+    });
+
+    return MessageMapper.toMessageResponse(updatedMessage);
+  },
+
+  // --- Phase 2 & 3: Advanced Search ---
+  // 🔥 ARCHITECTURE FIX: Added targetModel and currentUser to validate access
+  searchMessages: async (query, targetId, targetModel, currentUser, page = 1, limit = 20) => {
+    
+    // ==========================================
+    // 1. SECURITY VALIDATION (IDOR PROTECTION)
+    // ==========================================
+    if (targetModel === "Chat") {
+      const chat = await ChatRepository.findById(targetId);
+      if (!chat) {
+        throw new ApiError(STATUS_CODES.NOT_FOUND, "Chat not found", [], ERROR_CODES.MESSAGE_001);
+      }
+      
+      // Verify the user is actually in this 1-on-1 chat
+      if (!chat.participants.map(p => p.toString()).includes(currentUser._id.toString())) {
+        throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You cannot search a chat you are not a part of", [], ERROR_CODES.MESSAGE_002);
+      }
+
+    } else if (targetModel === "Group") {
+      const group = await GroupRepository.findById(targetId);
+      if (!group) {
+        throw new ApiError(STATUS_CODES.NOT_FOUND, "Group not found", [], ERROR_CODES.MESSAGE_001);
+      }
+
+      // Verify the user is currently a member of the group
+      if (!AccessControl.getGroupRole(group, currentUser._id)) {
+        throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You cannot search a group you are not a member of", [], ERROR_CODES.MESSAGE_002);
+      }
+    }
+
+    // ==========================================
+    // 2. EXISTING LOGIC PRESERVED
+    // ==========================================
+    // Note: Search results are strictly NOT cached because queries are highly variable
+    const messages = await MessageRepository.searchMessages(query, targetId, page, limit);
+    return messages.map(msg => MessageMapper.toMessageResponse(msg));
+  }
 };
 
 module.exports = MessageService;
