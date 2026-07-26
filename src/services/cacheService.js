@@ -1,5 +1,7 @@
 // 🔥 Now using your perfectly generic tools instead of raw Redis
 const { getCache, setCache, deleteCache, deleteCachePattern } = require("../cache/cacheHelpers");
+const { redisClient } = require("../cache/redisClient"); // 🔥 NEW: Imported for raw Redis increments
+const logger = require("../config/loggerConfig"); // 🔥 NEW: Imported for error logging
 
 // Brought in dependencies for domain-specific cache refreshing
 const cacheKeys = require("../cache/cacheKeys");
@@ -127,6 +129,38 @@ const CacheService = {
       
     console.log(`🧹 Invalidating user groups list cache for user: ${userId}`);
     await CacheService.delete(key);
+  },
+
+  // ==========================================
+  // 🔥 SOCKET RATE LIMITING (TCP/WS LAYER)
+  // ==========================================
+  /**
+   * Checks if a user has exceeded their socket message limit.
+   * Keeps the socket handler clean by abstracting Redis logic.
+   * @param {string} userId - The user's ID
+   * @returns {Promise<boolean>} - True if allowed, false if blocked
+   */
+  checkSocketMessageLimit: async (userId) => {
+    try {
+      // Fail open if Redis is down so we don't break the chat
+      if (!redisClient || !redisClient.isReady) return true; 
+
+      const rateLimitKey = `chat_rate_limit:socket_msg:${userId}`;
+      
+      // Increment the counter. If the key doesn't exist, it creates it and sets it to 1.
+      const currentRequests = await redisClient.incr(rateLimitKey);
+      
+      // If this is their first message in this window, set the expiry to 60 seconds
+      if (currentRequests === 1) {
+        await redisClient.expire(rateLimitKey, 60);
+      }
+
+      // Max 60 messages per minute
+      return currentRequests <= 60; 
+    } catch (error) {
+      logger.error(`❌ CacheService Socket Rate Limit Error: ${error.message}`);
+      return true; // Fail open to prevent dropping messages on a cache error
+    }
   }
 };
 

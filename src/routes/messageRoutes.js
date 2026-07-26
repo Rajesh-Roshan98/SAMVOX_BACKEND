@@ -5,6 +5,7 @@ const router = express.Router();
 const messageController = require("../controllers/messageController");
 const authMiddleware = require("../middleware/authMiddleware");
 const validateRequest = require("../middleware/validateMiddleware");
+const { messageLimiter } = require("../middleware/rateLimitMiddleware");
 
 // Validations
 const messageValidation = require("../validations/messageValidation");
@@ -33,6 +34,7 @@ router.get(
 // POST /api/v1/messages
 router.post(
   "/",
+  messageLimiter,
   validateRequest(messageValidation.sendMessageSchema),
   messageController.sendMessage
 );
@@ -55,6 +57,7 @@ router.get(
 // PATCH /api/v1/messages/:messageId/edit
 router.patch(
   "/:messageId/edit",
+  messageLimiter,
   validateRequest(messageValidation.editMessageSchema),
   messageController.editMessage
 );
@@ -82,6 +85,7 @@ router.patch(
 // POST /api/v1/messages/:messageId/react
 router.post(
   "/:messageId/react",
+  messageLimiter,
   validateRequest(messageValidation.reactionSchema),
   messageController.reactToMessage
 );

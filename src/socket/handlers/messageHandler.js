@@ -1,6 +1,7 @@
 const chatRooms = require("../rooms/chatRooms");
 const groupRooms = require("../rooms/groupRooms");
 const MessageService = require("../../services/messageService");
+const CacheService = require("../../services/cacheService"); // 🔥 ADDED: Imported CacheService for rate limiting
 const { SOCKET_EVENTS } = require("../../constants");
 const logger = require("../../config/loggerConfig");
 
@@ -70,6 +71,22 @@ const messageHandler = (io, socket) => {
     try {
       if (payload && payload.content) {
         
+        const userId = socket.user._id || socket.user.userId;
+
+        // ==========================================
+        // 🔥 CLEAN ARCHITECTURE: RATE LIMIT CHECK
+        // ==========================================
+        const isAllowed = await CacheService.checkSocketMessageLimit(userId);
+        
+        if (!isAllowed) {
+          logger.warn(`🛑 Rate limit blocked socket message from user: ${userId}`);
+          socket.emit("message:error", { 
+            error: "You are sending messages too quickly. Please slow down.", 
+            errorCode: "SYS_002" 
+          });
+          return; // ⛔ STOP EXECUTION HERE to prevent DB spam
+        }
+
         // ==========================================
         // 🔥 TEACHER'S FIX: PREVENT SENDER IMPERSONATION
         // ==========================================
@@ -77,7 +94,7 @@ const messageHandler = (io, socket) => {
         // Instead, we inject the verified ID from the authenticated socket middleware.
         const securePayload = {
           ...payload,
-          sender: socket.user._id || socket.user.userId 
+          sender: userId 
         };
 
         // Passes the SECURE payload straight into the MessageService we just perfected

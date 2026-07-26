@@ -16,6 +16,13 @@ const rateLimitConfig = Object.freeze({
     message: "Too many login attempts. Account locked for 15 minutes.",
   }),
 
+  // 🔥 NEW: Message Rate Limit (Prevents chat spam and DB crashes)
+  message: Object.freeze({
+    windowMs: 60 * 1000, // 1 minute
+    max: 60,             // Max 60 messages/edits/reactions per minute per user
+    message: "You are sending messages too quickly. Please slow down.",
+  }),
+
   // 🔥 NEW: Critical for Chat Apps (Prevents Cloudinary Spam & Bandwidth Drain)
   upload: Object.freeze({
     windowMs: 60 * 60 * 1000, // 1 hour

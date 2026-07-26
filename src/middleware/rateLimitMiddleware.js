@@ -140,3 +140,26 @@ exports.otpLimiter = (req, res, next) => {
   }
   return _otpLimiter(req, res, next);
 };
+
+
+let _messageLimiter;
+/**
+ * Message Rate Limiter
+ * Applied to messaging routes (Send, Edit, React) to prevent spamming the database.
+ */
+exports.messageLimiter = (req, res, next) => {
+  if (!_messageLimiter) {
+    _messageLimiter = rateLimit({
+      windowMs: rateLimitConfig.message.windowMs,
+      max: rateLimitConfig.message.max,
+      standardHeaders: true,
+      legacyHeaders: false,
+      validate: false, 
+      store: getLimiterStore('message'), 
+      // 🔥 Uses hybridKeyGenerator to target the specific logged-in user's ID
+      keyGenerator: hybridKeyGenerator, 
+      handler: createRateLimitHandler(rateLimitConfig.message.message)
+    });
+  }
+  return _messageLimiter(req, res, next);
+};
