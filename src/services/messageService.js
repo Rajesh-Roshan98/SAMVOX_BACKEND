@@ -9,10 +9,12 @@ const eventBus = require("../events/eventBus");
 const CacheService = require("./cacheService");
 const cacheKeys = require("../cache/cacheKeys");
 const MessageMapper = require("../mappers/messageMapper");
+const MessageDTO = require("../dto/message.dto");
+const logger = require("../config/loggerConfig");
 
 // 🔥 UPGRADE: Imported robust error handling tools AND ERROR_CODES
 const ApiError = require("../utils/ApiError");
-const { EVENT_CONSTANTS, APP_CONSTANTS, STATUS_CODES, ERROR_CODES } = require("../constants");
+const { EVENT_CONSTANTS, APP_CONSTANTS, STATUS_CODES, ERROR_CODES, MESSAGE_PERMISSIONS, MESSAGE_STATUS } = require("../constants");
 
 const MessageService = {
   // ==========================================
@@ -70,11 +72,19 @@ const MessageService = {
       }
     }
 
-    // 2. Save Message to DB
-    const newMessage = await MessageRepository.createMessage(messageData);
+    // ==========================================
+    // 🔥 DTO WIRED IN: Sanitize the raw payload before saving to DB
+    // ==========================================
+    const securePayload = MessageDTO.toSendMessage(messageData, messageData.sender);
+
+    // 2. Save Message to DB using the sanitized payload
+    const newMessage = await MessageRepository.createMessage(securePayload);
 
     // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
     await CacheService.clearChatCacheO1(newMessage.targetId);
+
+    // 🔥 CONSTANTS WIRED IN: Log the clean status
+    logger.info(`[MessageService] Message ${newMessage._id} processed and marked as ${MESSAGE_STATUS.SENT}`);
 
     // 3. Fire Background Events (Updates lastMessage, triggers Sockets and Push Notifications)
     // 🔥 UPDATED: Replaced magic string with your official EVENT_CONSTANTS
@@ -94,14 +104,21 @@ const MessageService = {
 
     // Entity-level check: Are they the sender or a System Admin?
     if (!AccessControl.canModifyMessage(message, currentUser)) {
-      // 🔥 UPGRADED: Added MESSAGE_003
-      throw new ApiError(STATUS_CODES.FORBIDDEN, "You do not have permission to delete this message", [], ERROR_CODES.MESSAGE_003);
+      // 🔥 CONSTANTS WIRED IN
+      throw new ApiError(
+        STATUS_CODES.FORBIDDEN, 
+        `Missing permission: ${MESSAGE_PERMISSIONS.ACTIONS.DELETE_FOR_ALL}`, 
+        [], 
+        ERROR_CODES.MESSAGE_003
+      );
     }
 
     await MessageRepository.deleteMessage(messageId);
 
     // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
     await CacheService.clearChatCacheO1(message.targetId);
+    
+    logger.info(`[MessageService] Message ${messageId} permanently deleted from DB`);
 
     // Tell connected clients to remove the bubble from the screen
     // 🔥 UPDATED: Replaced magic string with EVENT_CONSTANTS
@@ -176,20 +193,31 @@ const MessageService = {
 
     // Only the exact sender can edit their own message
     if (message.sender._id.toString() !== currentUser._id.toString()) {
-      // 🔥 UPGRADED: Added MESSAGE_003
-      throw new ApiError(STATUS_CODES.FORBIDDEN, "You can only edit your own messages", [], ERROR_CODES.MESSAGE_003);
+      // 🔥 CONSTANTS WIRED IN
+      throw new ApiError(
+        STATUS_CODES.FORBIDDEN, 
+        `Missing permission: ${MESSAGE_PERMISSIONS.ACTIONS.EDIT}`, 
+        [], 
+        ERROR_CODES.MESSAGE_003
+      );
     }
 
-    const updatedMessage = await MessageRepository.updateMessageContent(messageId, content, new Date());
+    // 🔥 DTO WIRED IN
+    const sanitizedEdit = MessageDTO.toEditMessage({ content });
+
+    const updatedMessage = await MessageRepository.updateMessageContent(messageId, sanitizedEdit.content, sanitizedEdit.editedAt);
     
     // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
     await CacheService.clearChatCacheO1(message.targetId);
+
+    // 🔥 CONSTANTS WIRED IN
+    logger.info(`[MessageService] Message ${messageId} marked as ${MESSAGE_STATUS.EDITED}`);
 
     // Triggers Sockets to update the UI globally
     eventBus.emit(EVENT_CONSTANTS.MESSAGE.EDITED, {
       messageId,
       targetId: message.targetId,
-      content,
+      content: sanitizedEdit.content,
       editedAt: updatedMessage.editedAt
     });
 
@@ -203,20 +231,31 @@ const MessageService = {
       throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
     }
 
-    if (deletedForEveryone && message.sender._id.toString() !== currentUser._id.toString()) {
-      // 🔥 UPGRADED: Added MESSAGE_003
-      throw new ApiError(STATUS_CODES.FORBIDDEN, "You can only delete your own messages for everyone", [], ERROR_CODES.MESSAGE_003);
+    // 🔥 DTO WIRED IN
+    const sanitizedDelete = MessageDTO.toDeleteMessage({ deletedForEveryone });
+
+    if (sanitizedDelete.deletedForEveryone && message.sender._id.toString() !== currentUser._id.toString()) {
+      // 🔥 CONSTANTS WIRED IN
+      throw new ApiError(
+        STATUS_CODES.FORBIDDEN, 
+        `Missing permission: ${MESSAGE_PERMISSIONS.ACTIONS.DELETE_FOR_ALL}`, 
+        [], 
+        ERROR_CODES.MESSAGE_003
+      );
     }
 
-    const updatedMessage = await MessageRepository.softDeleteMessage(messageId, deletedForEveryone, currentUser._id);
+    const updatedMessage = await MessageRepository.softDeleteMessage(messageId, sanitizedDelete.deletedForEveryone, currentUser._id);
     
     // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
     await CacheService.clearChatCacheO1(message.targetId);
 
+    // 🔥 CONSTANTS WIRED IN
+    logger.info(`[MessageService] Message ${messageId} marked as ${MESSAGE_STATUS.DELETED}`);
+
     eventBus.emit(EVENT_CONSTANTS.MESSAGE.DELETED, {
       messageId,
       targetId: message.targetId,
-      deletedForEveryone
+      deletedForEveryone: sanitizedDelete.deletedForEveryone
     });
 
     return MessageMapper.toMessageResponse(updatedMessage);
@@ -247,6 +286,9 @@ const MessageService = {
     
     // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
     await CacheService.clearChatCacheO1(message.targetId);
+
+    // 🔥 CONSTANTS WIRED IN
+    logger.info(`[MessageService] Message ${messageId} marked as ${MESSAGE_STATUS.READ} by user ${currentUser._id}`);
 
     eventBus.emit(EVENT_CONSTANTS.MESSAGE.SEEN, {
       messageId,
@@ -296,6 +338,9 @@ const MessageService = {
           }
         }
       );
+      
+      // 🔥 CONSTANTS WIRED IN
+      logger.info(`[MessageService] Bulk messages in chat ${targetId} marked as ${MESSAGE_STATUS.READ} by user ${userId}`);
 
       return result;
     } catch (error) {
@@ -316,7 +361,10 @@ const MessageService = {
       throw new ApiError(STATUS_CODES.CONFLICT, "Cannot react to a deleted message", [], ERROR_CODES.MESSAGE_004);
     }
 
-    const updatedMessage = await MessageRepository.addReaction(messageId, currentUser._id, emoji);
+    // 🔥 DTO WIRED IN
+    const sanitizedReact = MessageDTO.toReactMessage({ emoji });
+
+    const updatedMessage = await MessageRepository.addReaction(messageId, currentUser._id, sanitizedReact.emoji);
     
     // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
     await CacheService.clearChatCacheO1(message.targetId);
@@ -325,7 +373,7 @@ const MessageService = {
       messageId,
       targetId: message.targetId,
       userId: currentUser._id,
-      emoji
+      emoji: sanitizedReact.emoji
     });
 
     return MessageMapper.toMessageResponse(updatedMessage);
@@ -338,7 +386,10 @@ const MessageService = {
       throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
     }
 
-    const updatedMessage = await MessageRepository.removeReaction(messageId, currentUser._id, emoji);
+    // 🔥 DTO WIRED IN
+    const sanitizedData = MessageDTO.toRemoveReaction({ emoji });
+
+    const updatedMessage = await MessageRepository.removeReaction(messageId, currentUser._id, sanitizedData.emoji);
     
     // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
     await CacheService.clearChatCacheO1(message.targetId);
@@ -347,7 +398,7 @@ const MessageService = {
       messageId,
       targetId: message.targetId,
       userId: currentUser._id,
-      emoji
+      emoji: sanitizedData.emoji
     });
 
     return MessageMapper.toMessageResponse(updatedMessage);
@@ -369,12 +420,19 @@ const MessageService = {
     }
 
     if (!target || !AccessControl.canPinMessage(target, message.targetModel, currentUser)) {
-      // 🔥 UPGRADED: Added MESSAGE_003 (Forbidden)
-      throw new ApiError(STATUS_CODES.FORBIDDEN, "You do not have permission to pin messages in this chat/group", [], ERROR_CODES.MESSAGE_003);
+      // 🔥 CONSTANTS WIRED IN: Explicitly require PIN permission
+      throw new ApiError(
+        STATUS_CODES.FORBIDDEN, 
+        `Missing permission: ${MESSAGE_PERMISSIONS.ACTIONS.PIN}`, 
+        [], 
+        ERROR_CODES.MESSAGE_003
+      );
     }
 
-    // You could add Group Admin validation here in the future
-    const updatedMessage = await MessageRepository.updatePinStatus(messageId, pinned);
+    // 🔥 DTO WIRED IN
+    const sanitizedPin = MessageDTO.toPinMessage({ pinned });
+
+    const updatedMessage = await MessageRepository.updatePinStatus(messageId, sanitizedPin.pinned);
     
     // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
     await CacheService.clearChatCacheO1(message.targetId);
@@ -389,7 +447,10 @@ const MessageService = {
       throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
     }
 
-    const updatedMessage = await MessageRepository.starMessage(messageId, starred, currentUser._id);
+    // 🔥 DTO WIRED IN
+    const sanitizedStar = MessageDTO.toStarMessage({ starred });
+
+    const updatedMessage = await MessageRepository.starMessage(messageId, sanitizedStar.starred, currentUser._id);
     
     // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
     await CacheService.clearChatCacheO1(message.targetId);
@@ -398,7 +459,7 @@ const MessageService = {
       messageId,
       targetId: message.targetId,
       userId: currentUser._id,
-      starred
+      starred: sanitizedStar.starred
     });
 
     return MessageMapper.toMessageResponse(updatedMessage);

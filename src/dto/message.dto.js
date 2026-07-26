@@ -1,3 +1,5 @@
+const { MESSAGE_TYPES } = require("../constants");
+
 /**
  * DTO for handling dynamic messages (Chat OR Group).
  * Safely extracts only the permitted fields from the request body.
@@ -13,7 +15,7 @@ const MessageDTO = {
     targetId: body.targetId,
     targetModel: body.targetModel, // Must strictly be "Chat" or "Group"
     
-    type: body.type || "text",
+    type: body.type || MESSAGE_TYPES.TEXT,
     content: body.content,
     mediaUrl: body.mediaUrl,
 
