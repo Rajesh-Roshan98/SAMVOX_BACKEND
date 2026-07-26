@@ -65,3 +65,5 @@ dump.rdb
 *.tgz
 *.swp
 *.swo
+
+docs/
