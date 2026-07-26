@@ -17,17 +17,29 @@ const QUEUE_CONSTANTS = Object.freeze({
     // 🔥 ADD THESE: Email Jobs
     WELCOME_EMAIL: "send_welcome_email",
     PASSWORD_RESET_EMAIL: "send_password_reset_email",
+    GROUP_INVITE_EMAIL: "send_group_invite_email", // 🔥 NEW: For groupInviteTemplate.js
 
     // Media Jobs
     DELETE_AVATAR: "delete_old_avatar",
     PROCESS_THUMBNAIL: "process_video_thumbnail",
+    DELETE_GROUP_AVATAR: "delete_group_avatar", // 🔥 NEW: Cleanup when group is deleted or avatar changed
     
     // Notification Jobs
     PUSH_DIRECT: "send_direct_push",
     PUSH_GROUP: "send_group_push",
     PUSH_MENTION: "send_mention_push", // 🔥 ADDED THIS LINE
+    GROUP_ACTIVITY_PUSH: "send_group_activity_push", // 🔥 NEW: For admin promotions, kicks, and join approvals
+    
+    // 🔥 NEW: Exactly matching the names used in groupEvents.js & notificationQueue.js
+    PUSH_GROUP_INVITE: "send_group_invite_push",
+    PUSH_GROUP_ROLE_CHANGE: "send_group_role_change_push",
+    PUSH_GROUP_JOIN_REQUEST: "send_group_join_request_push",
+    PUSH_GROUP_REQUEST_APPROVED: "send_group_request_approved_push",
+
     // 🔥 ADDED: System Cleanup Jobs (For our soft-delete feature)
     CLEANUP_DELETED_MESSAGES: "cleanup_soft_deleted_messages",
+    CLEANUP_DELETED_GROUPS: "cleanup_deleted_groups", 
+    CLEANUP_EXPIRED_INVITES: "cleanup_expired_invites", // 🔥 NEW: Sweeps and deletes old pending group requests/invites
   },
 
   // 3. Redis Connection States

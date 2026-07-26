@@ -1,17 +1,42 @@
+// 🔥 NEW: Imported ROLES to properly assign default roles on creation
+const { ROLES } = require("../constants"); 
+
 /**
  * DTO for multi-user groups.
  */
 const GroupDTO = {
-  toCreateGroup: (body, currentUserId) => ({
-    name: body.name,
-    description: body.description,
-    avatar: body.avatar,
-    creator: currentUserId,
+  toCreateGroup: (body, currentUserId) => {
     // Use a Set to prevent adding the creator twice if they included themselves in the body
-    members: [...new Set([currentUserId, ...(body.members || [])])],
-    isPublic: body.isPublic || false,
-  }),
+    const uniqueUserIds = [...new Set([currentUserId.toString(), ...(body.members || [])])];
+    
+    return {
+      name: body.name,
+      description: body.description,
+      avatar: body.avatar,
+      creator: currentUserId,
+      
+      // 🔥 FIX: Make the creator an admin from day one
+      admins: [currentUserId], 
+      
+      // 🔥 FIX: Map the flat IDs into the exact Object structure the Schema expects
+      members: uniqueUserIds.map(id => ({
+        user: id,
+        role: id === currentUserId.toString() ? ROLES.GROUP.CREATOR : ROLES.GROUP.MEMBER
+      })),
+      
+      isPublic: body.isPublic || false,
+      
+      // ==========================================
+      // 🔥 NEW: Group Settings (Teacher's Strategy)
+      // ==========================================
+      allowMemberAdd: body.allowMemberAdd,
+      allowMemberInvite: body.allowMemberInvite,
+      allowMemberEditInfo: body.allowMemberEditInfo,
+      allowMemberSendMessages: body.allowMemberSendMessages,
+    };
+  },
 
+  // 🔥 UPDATED: Only maps standard metadata
   toUpdateGroup: (body) => {
     const data = {};
     
@@ -22,9 +47,31 @@ const GroupDTO = {
     
     return data;
   },
+
+  // ==========================================
+  // 🔥 NEW: Dedicated Settings DTO mapping
+  // ==========================================
+  toUpdateGroupSettings: (body) => {
+    const data = {};
+    
+    if (body.allowMemberAdd !== undefined) data.allowMemberAdd = body.allowMemberAdd;
+    if (body.allowMemberInvite !== undefined) data.allowMemberInvite = body.allowMemberInvite;
+    if (body.allowMemberEditInfo !== undefined) data.allowMemberEditInfo = body.allowMemberEditInfo;
+    if (body.allowMemberSendMessages !== undefined) data.allowMemberSendMessages = body.allowMemberSendMessages;
+    
+    return data;
+  },
   
   toManageMembers: (body) => ({
     userIds: body.userIds || [], // Array of users to add/remove
+  }),
+
+  // ==========================================
+  // 🔥 NEW: Role Management DTO
+  // ==========================================
+  toUpdateRole: (body) => ({
+    userId: body.userId,
+    role: body.role, // "member" or "admin"
   })
 };
 

@@ -33,7 +33,12 @@ const AccessControl = {
       return ROLES.GROUP.ADMIN;
     }
     
-    if (group.members && group.members.some(id => (id._id ? id._id.toString() : id.toString()) === targetId)) {
+    // 🔥 UPDATED: Matches new Group schema where members is an array of objects [{ user: ObjectId }]
+    if (group.members && group.members.some(member => {
+      if (!member || !member.user) return false;
+      const memberId = member.user._id ? member.user._id.toString() : member.user.toString();
+      return memberId === targetId;
+    })) {
       return ROLES.GROUP.MEMBER;
     }
 
@@ -47,8 +52,26 @@ const AccessControl = {
     const role = AccessControl.getGroupRole(group, userId);
     if (!role) return false;
 
+    // 1. Check strict baseline permissions from the matrix
     const permissions = GROUP_ROLE_PERMISSIONS[role] || [];
-    return permissions.includes(requiredPermission);
+    let hasPerm = permissions.includes(requiredPermission);
+
+    // ==========================================
+    // 🔥 NEW: Dynamic Group Settings (Teacher's Strategy)
+    // ==========================================
+    // 2. If the user is a standard member, check the database toggles
+    if (role === ROLES.GROUP.MEMBER) {
+      if (requiredPermission === PERMISSIONS.ADD_MEMBERS && group.allowMemberAdd) return true;
+      if (requiredPermission === PERMISSIONS.EDIT_GROUP_INFO && group.allowMemberEditInfo) return true;
+      if (requiredPermission === PERMISSIONS.MANAGE_INVITE_LINKS && group.allowMemberInvite) return true;
+      
+      // Override: Muting members (If standard members are blocked from sending messages)
+      if (requiredPermission === PERMISSIONS.SEND_MESSAGES && group.allowMemberSendMessages === false) {
+        return false;
+      }
+    }
+
+    return hasPerm;
   },
 
   /**
@@ -93,6 +116,42 @@ const AccessControl = {
     }
 
     return false; // Failsafe fallback
+  },
+
+  // ==========================================
+  // 🔥 NEW: Explicit Permission Checks (Teacher's Strategy)
+  // ==========================================
+  
+  canAddMember: (group, currentUser) => {
+    const userId = currentUser._id ? currentUser._id.toString() : currentUser.userId.toString();
+    return AccessControl.hasGroupPermission(group, userId, PERMISSIONS.ADD_MEMBERS);
+  },
+  
+  canRemoveMember: (group, currentUser) => {
+    const userId = currentUser._id ? currentUser._id.toString() : currentUser.userId.toString();
+    return AccessControl.hasGroupPermission(group, userId, PERMISSIONS.REMOVE_MEMBERS);
+  },
+  
+  canEditGroup: (group, currentUser) => {
+    const userId = currentUser._id ? currentUser._id.toString() : currentUser.userId.toString();
+    return AccessControl.hasGroupPermission(group, userId, PERMISSIONS.EDIT_GROUP_INFO);
+  },
+  
+  canTransferOwnership: (group, currentUser) => {
+    const userId = currentUser._id ? currentUser._id.toString() : currentUser.userId.toString();
+    return AccessControl.hasGroupPermission(group, userId, PERMISSIONS.TRANSFER_OWNERSHIP);
+  },
+  
+  canDeleteGroup: (group, currentUser) => {
+    const userId = currentUser._id ? currentUser._id.toString() : currentUser.userId.toString();
+    return AccessControl.hasGroupPermission(group, userId, PERMISSIONS.DELETE_GROUP);
+  },
+
+  canManageGroup: (group, currentUser) => {
+    const userId = currentUser._id ? currentUser._id.toString() : currentUser.userId.toString();
+    const role = AccessControl.getGroupRole(group, userId);
+    // Usually, managing group settings is restricted to Creators and Admins
+    return role === ROLES.GROUP.CREATOR || role === ROLES.GROUP.ADMIN;
   }
 };
 

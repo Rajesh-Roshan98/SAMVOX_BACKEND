@@ -81,6 +81,52 @@ const CacheService = {
     // 🔥 Instant O(1) deletion! Kills the base key, instantly wiping out all pages at once.
     const baseKey = `chat:${targetId}:messages`;
     await deleteCache(baseKey);
+  }, // 🔥 ADDED MISSING COMMA HERE
+
+  // ==========================================
+  // 🔥 NEW: Group Module Cache Helpers
+  // ==========================================
+
+  /**
+   * 1. GROUP DETAILS CACHE
+   * Invalidates ONLY the core metadata (name, description, avatar, rules).
+   * Call this when a group is updated.
+   */
+  invalidateGroupDetailsCache: async (groupId) => {
+    const key = typeof cacheKeys.getGroupDetailsKey === 'function' 
+      ? cacheKeys.getGroupDetailsKey(groupId) 
+      : `group:${groupId}:details`;
+      
+    console.log(`🧹 Invalidating GROUP DETAILS cache for group: ${groupId}`);
+    await CacheService.delete(key);
+  },
+
+  /**
+   * 2. GROUP MEMBER LIST CACHE
+   * Invalidates ONLY the member array/list. 
+   * Call this when someone is added, kicked, promoted, or leaves.
+   */
+  invalidateGroupMembersCache: async (groupId) => {
+    // Using deletePattern in case the frontend paginates the member list (e.g., page 1, page 2)
+    const pattern = typeof cacheKeys.getGroupMembersPattern === 'function'
+      ? cacheKeys.getGroupMembersPattern(groupId)
+      : `group:${groupId}:members*`;
+      
+    console.log(`🧹 Invalidating GROUP MEMBER LIST cache for group: ${groupId}`);
+    await CacheService.deletePattern(pattern);
+  },
+
+  /**
+   * 3. USER'S GROUP LIST CACHE
+   * Invalidates the specific user's sidebar list of joined groups.
+   */
+  invalidateUserGroupsCache: async (userId) => {
+    const key = typeof cacheKeys.getUserGroupsKey === 'function'
+      ? cacheKeys.getUserGroupsKey(userId)
+      : `user:${userId}:groups`;
+      
+    console.log(`🧹 Invalidating user groups list cache for user: ${userId}`);
+    await CacheService.delete(key);
   }
 };
 

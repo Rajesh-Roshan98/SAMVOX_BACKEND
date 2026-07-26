@@ -116,7 +116,12 @@ const seedDatabase = async () => {
         description: "Detecting and Preventing Data Exfiltration in Cloud",
         creator: users[0]._id,
         admins: [users[0]._id],
-        members: [users[0]._id, users[1]._id, users[2]._id], 
+        // 🔥 UPDATED: Perfectly matches your new Group schema (Array of Objects with Roles)
+        members: [
+          { user: users[0]._id, role: ROLES.GROUP.CREATOR || "creator" },
+          { user: users[1]._id, role: ROLES.GROUP.MEMBER || "member" },
+          { user: users[2]._id, role: ROLES.GROUP.MEMBER || "member" }
+        ], 
         isPublic: false
       });
 

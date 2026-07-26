@@ -26,6 +26,13 @@ const cacheKeys = {
   GROUP_DETAILS: (groupId) => `group:details:${groupId}`,
   
   // ==========================================
+  // 🔥 NEW: Group Module Cache Keys (For cacheService.js)
+  // ==========================================
+  getGroupDetailsKey: (groupId) => `group:${groupId}:details`,
+  getGroupMembersPattern: (groupId) => `group:${groupId}:members*`,
+  getUserGroupsKey: (userId) => `user:${userId}:groups`,
+  
+  // ==========================================
   // 🔥 NEW: Message Module Cache Keys
   // ==========================================
   getChatMessageKey: (targetId, page, limit) => `chat:${targetId}:messages:page:${page}:limit:${limit}`,

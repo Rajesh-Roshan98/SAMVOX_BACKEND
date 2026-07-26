@@ -52,6 +52,25 @@ const ERROR_CODES = Object.freeze({
   CHAT_001: "CHAT_NOT_FOUND",
   CHAT_002: "NOT_A_MEMBER",
   CHAT_003: "MESSAGE_NOT_FOUND",
+
+  // Group Errors
+  GROUP_001: "GROUP_NOT_FOUND",
+  GROUP_002: "GROUP_FULL",
+  GROUP_003: "ALREADY_MEMBER",
+  GROUP_004: "NOT_A_MEMBER",
+  GROUP_005: "JOIN_REQUEST_PENDING",
+  GROUP_006: "JOIN_REQUEST_NOT_FOUND",
+  GROUP_007: "INVITE_INVALID",
+  GROUP_008: "INVITE_EXPIRED",
+  GROUP_009: "INSUFFICIENT_GROUP_PERMISSIONS",
+  GROUP_010: "CANNOT_REMOVE_CREATOR",
+  GROUP_011: "CANNOT_LEAVE_AS_CREATOR",
+  GROUP_012: "USER_ALREADY_ADMIN",
+  GROUP_013: "USER_NOT_ADMIN",
+  // 🔥 Added from Strategy edge cases:
+  GROUP_014: "CANNOT_DEMOTE_CREATOR", // Explicitly required by your Security rules
+  GROUP_015: "GROUP_ARCHIVED",        // Required for your isArchived boolean state
+  GROUP_016: "JOIN_NOT_ALLOWED",      // Required for your allowMemberAdd/isPublic settings
   
   // File Errors
   FILE_001: "FILE_TOO_LARGE",

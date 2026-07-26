@@ -5,6 +5,8 @@ const eventBus = require("./eventBus");
 const registerAuthEvents = require("./authEvents");
 const registerMessageEvents = require("./messageEvents");
 const registerNotificationEvents = require("./notificationEvents");
+const registerGroupEvents = require("./groupEvents");
+
 
 /**
  * Bootstraps the Event-Driven Architecture.
@@ -19,6 +21,7 @@ const initializeEvents = () => {
     registerAuthEvents(eventBus);
     registerMessageEvents(eventBus);
     registerNotificationEvents(eventBus);
+    registerGroupEvents(eventBus);
 
     logger.info("✅ All Event Listeners registered successfully.");
   } catch (error) {

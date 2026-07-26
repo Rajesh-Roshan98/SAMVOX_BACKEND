@@ -1,10 +1,12 @@
 const { Server } = require("socket.io");
+const envConfig = require("../config/envConfig");
 const socketAuthMiddleware = require("./middleware/socketAuthMiddleware");
 const connectionHandler = require("./handlers/connectionHandler");
 const disconnectHandler = require("./handlers/disconnectHandler");
 const typingHandler = require("./handlers/typingHandler");
 const seenHandler = require("./handlers/seenHandler");
 const messageHandler = require("./handlers/messageHandler");
+const groupHandler = require("./handlers/groupHandler");
 const logger = require("../config/loggerConfig");
 
 let io;
@@ -12,11 +14,12 @@ let io;
 const initializeSocketServer = (httpServer) => {
   io = new Server(httpServer, {
     cors: {
-      origin: process.env.CLIENT_URL || "http://localhost:3000",
+      origin: envConfig.clientUrl || "http://localhost:3000",
       methods: ["GET", "POST"],
       credentials: true,
     },
     pingTimeout: 60000, // Wait 60s before considering a dead connection closed
+    transports: ["websocket", "polling"],
   });
 
   // 1. Attach Authentication Middleware
@@ -33,6 +36,7 @@ const initializeSocketServer = (httpServer) => {
     typingHandler(io, socket);
     seenHandler(io, socket);
     messageHandler(io, socket);
+    groupHandler(io, socket);
     
     // Handle Disconnects safely
     socket.on("disconnect", () => {

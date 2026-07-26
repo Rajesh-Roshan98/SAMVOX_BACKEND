@@ -39,6 +39,19 @@ const EVENT_CONSTANTS = Object.freeze({
     MEMBER_ADDED: "internal:group:member_added",
     MEMBER_REMOVED: "internal:group:member_removed",
     ICON_UPDATED: "internal:group:icon_updated",
+    MEMBER_LEFT: "internal:group:member_left",
+    UPDATED: "internal:group:updated",
+    DELETED: "internal:group:deleted",
+    OWNER_TRANSFERRED: "internal:group:owner_transferred",
+    ADMIN_PROMOTED: "internal:group:admin_promoted",
+    ADMIN_DEMOTED: "internal:group:admin_demoted",
+    // 🔥 NEW: Join Requests & Invites (Required for your EventBus to trigger notifications)
+    JOIN_REQUEST_RECEIVED: "internal:group:join_request_received",
+    JOIN_REQUEST_APPROVED: "internal:group:join_request_approved",
+    JOIN_REQUEST_REJECTED: "internal:group:join_request_rejected",
+    INVITE_SENT: "internal:group:invite_sent",
+    INVITE_ACCEPTED: "internal:group:invite_accepted",
+    INVITE_REJECTED: "internal:group:invite_rejected",
   },
 
   // ==========================================

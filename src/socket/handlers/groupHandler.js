@@ -1,0 +1,192 @@
+const groupRooms = require("../rooms/groupRooms");
+const GroupService = require("../../services/groupService");
+const { SOCKET_EVENTS } = require("../../constants");
+const logger = require("../../config/loggerConfig");
+
+/**
+ * Handles incoming Socket.io events from the frontend specifically for groups.
+ * Note: Heavy mutations (Kick, Promote, Transfer Ownership) are routed through the REST API
+ * for strict role validation, which then broadcasts the results via eventBus and groupEmitters.
+ * This file handles dynamic room joining, fast-path safe actions, and non-destructive UI relays.
+ */
+const groupHandler = (io, socket) => {
+  
+  // ==========================================
+  // 🔥 PHASE 1: DYNAMIC ROOM MANAGEMENT
+  // ==========================================
+  
+  /**
+   * Frontend emits this when a user is dynamically added to a group while online,
+   * or when they explicitly open a specific group chat screen.
+   */
+  socket.on(SOCKET_EVENTS.JOIN_ROOM, (groupId) => {
+    try {
+      if (groupId) {
+        groupRooms.joinGroup(socket, groupId);
+        logger.info(`🔌 Socket ${socket.id} dynamically joined group room: ${groupId}`);
+      }
+    } catch (error) {
+      logger.error(`❌ Socket Group Join Room Error: ${error.message}`);
+    }
+  });
+
+  /**
+   * Frontend emits this when a user leaves the group screen to save memory,
+   * or dynamically when they receive a socket event that they were kicked.
+   */
+  socket.on(SOCKET_EVENTS.LEAVE_ROOM, (groupId) => {
+    try {
+      if (groupId) {
+        socket.leave(groupId.toString());
+        logger.info(`🔌 Socket ${socket.id} dynamically left group room: ${groupId}`);
+      }
+    } catch (error) {
+      logger.error(`❌ Socket Group Leave Room Error: ${error.message}`);
+    }
+  });
+
+  // ==========================================
+  // 🔥 PHASE 2: FAST-PATH SECURE ACTIONS
+  // ==========================================
+  
+  /**
+   * Fast-path for a user voluntarily leaving a group.
+   * Matches the fast-path MESSAGE_SEND logic from your messageHandler.
+   */
+  socket.on(SOCKET_EVENTS.GROUP_MEMBER_LEFT, async (payload) => {
+    try {
+      if (payload && payload.groupId) {
+        
+        // ==========================================
+        // 🔥 TEACHER'S FIX: PREVENT IMPERSONATION
+        // ==========================================
+        // We completely ignore any userId sent from the frontend.
+        // Instead, we inject the verified ID from the authenticated socket middleware.
+        const securePayload = {
+          groupId: payload.groupId,
+          userId: socket.user._id || socket.user.userId 
+        };
+
+        // Passes the SECURE payload straight into the GroupService
+        await GroupService.leaveGroup(securePayload);
+        // The Service handles the DB update and eventBus emission automatically!
+      }
+    } catch (error) {
+      logger.error(`❌ Socket Group Leave Action Error: ${error.message}`);
+      // 🔥 FIX: Replaced magic string with SOCKET_EVENTS.GROUP_ERROR
+      socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: "Failed to leave group via socket" });
+    }
+  });
+
+  /**
+   * Fast-path for requesting to join a private group.
+   */
+  socket.on(SOCKET_EVENTS.GROUP_JOIN_REQUEST, async (payload) => {
+    try {
+      if (payload && payload.groupId) {
+        const securePayload = {
+          groupId: payload.groupId,
+          userId: socket.user._id || socket.user.userId
+        };
+        
+        // Let the service handle the logic and trigger the eventBus
+        await GroupService.requestToJoinGroup(securePayload);
+      }
+    } catch (error) {
+      logger.error(`❌ Socket Group Join Request Error: ${error.message}`);
+      // 🔥 FIX: Replaced magic string with SOCKET_EVENTS.GROUP_ERROR
+      socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: "Failed to send join request via socket" });
+    }
+  });
+
+  /**
+   * Fast-Path: GROUP UPDATES
+   * Allows updating group details (name, description, etc.) directly via WebSockets.
+   * Matches the teacher's "group updates" responsibility requirement.
+   */
+  // 🔥 FIX: Changed listener to GROUP_UPDATE_REQUEST to prevent event loops
+  socket.on(SOCKET_EVENTS.GROUP_UPDATE_REQUEST, async (payload) => {
+    try {
+      if (payload && payload.groupId) {
+        // 🔥 Anti-Impersonation Fix
+        const securePayload = {
+          ...payload,
+          updatedBy: socket.user._id || socket.user.userId
+        };
+
+        // Pass to Service layer to handle DB update and EventBus emission
+        await GroupService.updateGroup(securePayload);
+      }
+    } catch (error) {
+      logger.error(`❌ Socket Group Update Action Error: ${error.message}`);
+      // 🔥 FIX: Replaced magic string with SOCKET_EVENTS.GROUP_ERROR
+      socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: "Failed to update group via socket" });
+    }
+  });
+
+  /**
+   * Fast-Path: MEMBER UPDATES
+   * Allows kicking, promoting, or demoting members directly via WebSockets.
+   * Matches the teacher's "member updates" responsibility requirement.
+   */
+  // 🔥 FIX: Changed listener to GROUP_MEMBER_UPDATE_REQUEST to prevent event loops
+  socket.on(SOCKET_EVENTS.GROUP_MEMBER_UPDATE_REQUEST, async (payload) => {
+    try {
+      if (payload && payload.groupId && payload.targetUserId) {
+        // 🔥 Anti-Impersonation Fix
+        const securePayload = {
+          ...payload,
+          actionBy: socket.user._id || socket.user.userId 
+        };
+
+        // Pass to Service layer to handle DB update and EventBus emission
+        await GroupService.updateGroupMember(securePayload);
+      }
+    } catch (error) {
+      logger.error(`❌ Socket Member Update Action Error: ${error.message}`);
+      // 🔥 FIX: Replaced magic string with SOCKET_EVENTS.GROUP_ERROR
+      socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: "Failed to update member via socket" });
+    }
+  });
+
+  // ==========================================
+  // 🔥 PHASE 3: NON-DESTRUCTIVE UI RELAYS
+  // ==========================================
+
+  /**
+   * UI Relay: Emitted when an Admin is modifying group settings.
+   * Broadcasts to the group so users see a visual indicator (e.g., "Admin is editing group info...")
+   */
+  socket.on(SOCKET_EVENTS.GROUP_SETTINGS_EDITING, (payload) => {
+    try {
+      if (payload && payload.groupId) {
+        socket.to(payload.groupId.toString()).emit(SOCKET_EVENTS.GROUP_SETTINGS_EDITING, {
+          groupId: payload.groupId,
+          adminId: socket.user._id || socket.user.userId
+        });
+      }
+    } catch (error) {
+      logger.error(`❌ Socket Group Editing Relay Error: ${error.message}`);
+    }
+  });
+
+  /**
+   * UI Relay: Emitted when an Admin closes the settings modal or stops editing.
+   * Broadcasts to the group so users know to remove the visual indicator.
+   */
+  socket.on(SOCKET_EVENTS.GROUP_SETTINGS_EDITING_STOPPED, (payload) => {
+    try {
+      if (payload && payload.groupId) {
+        socket.to(payload.groupId.toString()).emit(SOCKET_EVENTS.GROUP_SETTINGS_EDITING_STOPPED, {
+          groupId: payload.groupId,
+          adminId: socket.user._id || socket.user.userId
+        });
+      }
+    } catch (error) {
+      logger.error(`❌ Socket Group Editing Stopped Relay Error: ${error.message}`);
+    }
+  });
+
+};
+
+module.exports = groupHandler;

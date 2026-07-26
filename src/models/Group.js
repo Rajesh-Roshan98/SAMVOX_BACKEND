@@ -1,60 +1,158 @@
 const mongoose = require("mongoose");
-const { APP_CONSTANTS } = require("../constants");
+const { APP_CONSTANTS, ROLES } = require("../constants"); 
 
 const groupSchema = new mongoose.Schema(
   {
     name: { 
       type: String, 
       required: true, 
-      trim: true, 
-      maxLength: 100 
+      trim: true,
+      minLength: APP_CONSTANTS.GROUP.MIN_NAME_LENGTH, // 🔥 ADD THIS LINE 
+      maxLength: APP_CONSTANTS.GROUP.MAX_NAME_LENGTH 
     },
     description: { 
       type: String, 
       trim: true, 
-      maxLength: 255 
+      maxLength: APP_CONSTANTS.GROUP.MAX_DESCRIPTION_LENGTH 
     },
     avatar: { 
       type: String, 
       default: "",
-      maxLength: APP_CONSTANTS.VALIDATION.AVATAR_URL_MAX_LENGTH // 🔥 Secures the group icon URL 
-    }, // URL to Cloudinary
+      maxLength: APP_CONSTANTS.VALIDATION.GROUP_ICON_URL_MAX_LENGTH 
+    }, 
+    
+    avatarPublicId: {
+      type: String,
+      default: ""
+    },
     
     // Role management
-    creator: { 
+    creator: { // Reverted to 'creator' per your application-wide standard
       type: mongoose.Schema.Types.ObjectId, 
       ref: "User", 
       required: true 
     },
     admins: { 
       type: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }], 
-      default: undefined 
+      default: undefined,
+      validate: [
+        function (val) { return val.length <= APP_CONSTANTS.GROUP.MAX_ADMINS; },
+        `Admin limit of ${APP_CONSTANTS.GROUP.MAX_ADMINS} exceeded`
+      ]
     },
-    members: [{ 
-      type: mongoose.Schema.Types.ObjectId, 
-      ref: "User" 
-    }],
+    members: {
+      type: [
+        { 
+          user: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+          joinedAt: { type: Date, default: Date.now },
+          role: {
+            type: String,
+            enum: Object.values(ROLES.GROUP),
+            default: ROLES.GROUP.MEMBER
+          }
+        }
+      ],
+      validate: [
+        function (val) { return val.length <= APP_CONSTANTS.GROUP.MAX_MEMBERS; },
+        `Group capacity of ${APP_CONSTANTS.GROUP.MAX_MEMBERS} reached`
+      ]
+    },
     
-    // Quick reference for the inbox view
+    maxMembers: { 
+      type: Number, 
+      default: APP_CONSTANTS.GROUP.MAX_MEMBERS 
+    },
+
     lastMessage: { 
       type: mongoose.Schema.Types.ObjectId, 
       ref: "Message" 
+    },
+    lastActivity: { 
+      type: Date,
+      default: Date.now
     },
     
     // Settings
     isPublic: { 
       type: Boolean, 
       default: false 
-    }, // If true, anyone can join via link
+    }, 
+
+    messageExpirationHours: {
+      type: Number,
+      default: null,
+      enum: APP_CONSTANTS.VALIDATION.ALLOWED_EXPIRATIONS_HOURS
+    },
+
+    // Invite System
+    inviteCode: {
+      type: String,
+      trim: true,
+      unique: true,
+      sparse: true 
+    },
+    inviteLink: { 
+      type: String
+    },
+    inviteCodeExpiresAt: {
+      type: Date
+    },
+
+    isArchived: { 
+      type: Boolean, 
+      default: false 
+    }, 
+    
+    // Settings Toggles 
+    allowMemberAdd: { 
+      type: Boolean, 
+      default: true 
+    }, 
+    allowMemberEditInfo: {
+      type: Boolean,
+      default: false
+    },
+    allowMemberSendMessages: {
+      type: Boolean,
+      default: true
+    },
+    allowMemberInvite: {
+      type: Boolean,
+      default: false
+    },
+    
+    pendingRequests: { 
+      type: [
+        {
+          user: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+          requestedAt: { type: Date, default: Date.now }
+        }
+      ],
+      default: undefined
+    }, 
+    
+    pinnedMessages: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Message" }],
+      default: undefined
+    }, 
+    
+    // System (Soft-Delete)
+    isDeleted: {
+      type: Boolean,
+      default: false
+    },
+    deletedAt: {
+      type: Date,
+      default: null
+    }
   },
   { 
     timestamps: true, 
-    versionKey: false, // Saves bytes per document
-    minimize: true     // Drops empty objects automatically
+    versionKey: false, 
+    minimize: true     
   }
 );
 
-// Optional: Index for quickly finding all groups a user is part of
-groupSchema.index({ members: 1 });
+groupSchema.index({ "members.user": 1 });
 
 module.exports = mongoose.model("Group", groupSchema);

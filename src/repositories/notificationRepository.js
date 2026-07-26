@@ -29,6 +29,41 @@ const NotificationRepository = {
       { recipient: userId, isRead: false },
       { isRead: true }
     );
+  },
+
+  // ==========================================
+  // 🔥 NEW: Enterprise Optimization (Solves N+1 Problem)
+  // ==========================================
+  
+  /**
+   * Fetches unread notification counts for multiple users in a single query.
+   * This is critical for group chats where you might need to check 50 users at once.
+   */
+  getUnreadCountsBatch: async (userIds) => {
+    // 1. Run the aggregation pipeline
+    const counts = await Notification.aggregate([
+      {
+        $match: {
+          recipient: { $in: userIds },
+          isRead: false
+        }
+      },
+      {
+        $group: {
+          _id: "$recipient", // Group by the recipient ID
+          count: { $sum: 1 } // Count how many unread notifications they have
+        }
+      }
+    ]);
+
+    // 2. Format it nicely into an object like { "userId1": 5, "userId2": 0 } 
+    // so the service can easily read it.
+    const countMap = {};
+    counts.forEach(item => {
+      countMap[item._id.toString()] = item.count;
+    });
+    
+    return countMap;
   }
 };
 

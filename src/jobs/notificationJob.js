@@ -6,6 +6,9 @@ const logger = require("../config/loggerConfig");
 // 🔥 NEW: Import Settings to respect user privacy preferences
 const Settings = require("../models/Settings");
 
+// 🔥 NEW: Imported centralized queue constants
+const { JOBS } = require("../constants"); // Adjust path if needed
+
 // 🔥 UNCOMMENTED: The BullMQ queue is now officially active
 const { emailQueue } = require("../queues/emailQueue"); 
 
@@ -53,7 +56,7 @@ const startNotificationJob = () => {
       for (const user of offlineUsers) {
         const userIdStr = user._id.toString();
 
-        // 🔥 NEW: Check if the user actually wants digest emails. 
+        // 🔥 Check if the user actually wants digest emails. 
         // Solved N+1: Using memory map instead of database lookup
         const userSettings = settingsMap.get(userIdStr);
         if (userSettings && userSettings.emailNotifications === false) {
@@ -65,14 +68,14 @@ const startNotificationJob = () => {
         const unreadCount = countsMap.get(userIdStr) || 0;
 
         if (unreadCount > 0) {
-          // 🔥 UNCOMMENTED: Push to your Redis BullMQ email queue
-          emailQueue.add("sendDigest", {
+          // 🔥 UPDATED: Pushes to your Redis BullMQ email queue using centralized JOB constant
+          emailQueue.add(JOBS.SEND_EMAIL_DIGEST || "sendDigest", {
             email: user.email,
             name: user.firstName,
             count: unreadCount
           });
 
-          // 🔥 NEW: Mark these specific notifications as 'emailed' so we don't spam them again tomorrow
+          // 🔥 Mark these specific notifications as 'emailed' so we don't spam them again tomorrow
           await Notification.updateMany(
             { recipient: user._id, isRead: false, isEmailed: { $ne: true } },
             { $set: { isEmailed: true } }

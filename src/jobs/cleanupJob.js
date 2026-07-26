@@ -121,6 +121,15 @@ const startCleanupJob = () => {
         logger.info(`✅ [CRON] Purged ${softDeletedResult.deletedCount} permanently deleted messages (older than 30 days).`);
       }
 
+      // 🔥 NEW: Hard-delete Groups that were soft-deleted more than 30 days ago
+      const deletedGroupsResult = await Group.deleteMany({
+        isDeleted: true, // Targets the soft-delete flag set by your groupRepository
+        updatedAt: { $lt: thirtyDaysAgo }
+      });
+      if (deletedGroupsResult.deletedCount > 0) {
+        logger.info(`✅ [CRON] Purged ${deletedGroupsResult.deletedCount} permanently deleted groups (older than 30 days).`);
+      }
+
       // Note for future implementation:
       // 1. Query your MongoDB (Users, Groups, Messages) for all active Cloudinary URLs.
       // 2. Use `cloudinary.api.resources()` to fetch all files currently stored in your Cloudinary bucket.

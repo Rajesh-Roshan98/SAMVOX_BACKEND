@@ -22,13 +22,13 @@ const APP_CONSTANTS = Object.freeze({
   
   // 🔥 NEW: Extended Supported Types for Phase 1 Documents
   SUPPORTED_DOCUMENT_TYPES: [
-    "application/pdf",                                                            // .pdf
-    "application/msword",                                                         // .doc
+    "application/pdf",                                                          // .pdf
+    "application/msword",                                                       // .doc
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",    // .docx
-    "application/vnd.ms-powerpoint",                                              // .ppt
+    "application/vnd.ms-powerpoint",                                            // .ppt
     "application/vnd.openxmlformats-officedocument.presentationml.presentation",  // .pptx
-    "application/zip",                                                            // .zip
-    "text/plain"                                                                  // .txt
+    "application/zip",                                                          // .zip
+    "text/plain"                                                                // .txt
   ],
 
   // 🔥 Added: Supported Audio Types for Voice Messages
@@ -55,6 +55,21 @@ const APP_CONSTANTS = Object.freeze({
   PROFILE_CACHE_TTL: 3600, // 1 hour
   MESSAGE_CACHE_TTL: 1800, // 🔥 NEW: 30 minutes for chat history
 
+  // ========================
+  // GROUP MODULE CONSTANTS
+  // ========================
+  GROUP: {
+    MAX_MEMBERS: 256, // Standard WhatsApp/Telegram style limit
+    MIN_NAME_LENGTH: 3,
+    MAX_NAME_LENGTH: 100,
+    MAX_ADMINS: 10,   // 🔥 NEW: Limit the number of admins per group
+    MAX_DESCRIPTION_LENGTH: 500,
+    INVITE_EXPIRY_HOURS: 72, // 🔥 NEW: Invites expire after 3 days (used by cleanup worker)
+    MAX_BULK_ADD: 50,
+    MAX_SEARCH_LENGTH: 50,
+    INVITE_CODE_LENGTH: 16,
+  },
+
   VALIDATION: {
     NAME_MIN_LENGTH: 2,
     NAME_MAX_LENGTH: 50,
@@ -70,6 +85,7 @@ const APP_CONSTANTS = Object.freeze({
     // 🔥 Added dynamic limits for Cloudinary URLs to remove magic numbers
     AVATAR_URL_MAX_LENGTH: 500,
     COVER_IMAGE_URL_MAX_LENGTH: 500,
+    GROUP_ICON_URL_MAX_LENGTH: 500, // 🔥 NEW: Security for group avatars
     // 🔥 NEW: Added constraints for chat attachments
     ATTACHMENT_URL_MAX_LENGTH: 500,
     VOICE_URL_MAX_LENGTH: 500, // 🔥 NEW: Security for voice notes

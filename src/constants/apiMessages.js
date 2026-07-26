@@ -45,6 +45,39 @@ const API_MESSAGES = Object.freeze({
   MARKED_SEEN: "Message marked as seen",
   SEARCH_SUCCESS: "Search completed successfully",
   HARD_DELETED: "Message permanently deleted from database",
+
+  // Group Module
+  // Core Operations
+  GROUP_CREATED: "Group created successfully.",
+  GROUP_FETCHED: "Group details retrieved successfully.",
+  GROUP_LIST_FETCHED: "Groups retrieved successfully.",
+  GROUP_UPDATED: "Group profile updated successfully.",
+  GROUP_DELETED: "Group deleted successfully.",
+  GROUP_ICON_UPDATED: "Group icon updated successfully.",
+  GROUP_ICON_REMOVED: "Group icon removed successfully.",
+  GROUP_SETTINGS_UPDATED: "Group settings updated successfully.",
+    
+  // Membership Management
+  GROUP_MEMBER_ADDED: "Member added to the group successfully.",
+  GROUP_MEMBER_REMOVED: "Member removed from the group successfully.",
+  GROUP_LEFT: "You have left the group successfully.",
+  
+  // Roles & Permissions
+  GROUP_ADMIN_PROMOTED: "Member promoted to admin successfully.",
+  GROUP_ADMIN_DEMOTED: "Admin demoted to member successfully.",
+  GROUP_OWNERSHIP_TRANSFERRED: "Group ownership transferred successfully.",
+  
+  // Invites & Requests
+  GROUP_JOIN_REQUEST_SENT: "Group join request sent successfully.",
+  GROUP_JOIN_REQUEST_APPROVED: "Join request approved successfully.",
+  GROUP_JOIN_REQUEST_REJECTED: "Join request rejected.",
+  GROUP_JOIN_REQUEST_CANCELED: "Join request canceled successfully.",
+  GROUP_INVITE_SENT: "Group invite sent successfully.",
+  GROUP_INVITE_ACCEPTED: "Group invite accepted successfully.",
+  GROUP_INVITE_DECLINED: "Group invite declined.",
+  GROUP_INVITE_LINK_GENERATED: "Invite link generated successfully.",
+  GROUP_INVITE_LINK_REVOKED: "Invite link revoked successfully.",
+  GROUP_JOINED_VIA_LINK: "Joined group via invite link successfully.",
   
   // General Errors
   SERVER_ERROR: "An internal server error occurred.",

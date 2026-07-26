@@ -3,8 +3,8 @@ const envConfig = require("../config/envConfig");
 const logger = require("../config/loggerConfig");
 const { sendEmail } = require("../email/mailer");
 
-// 🔥 Import the newly created queue constants
-const { NAMES } = require("../constants");
+// 🔥 NEW: Imported JOBS alongside NAMES
+const { NAMES, JOBS } = require("../constants");
 
 // Define variables in the outer scope so they can be exported at the bottom
 let emailQueue;
@@ -24,7 +24,7 @@ if (envConfig.redisEnabled) {
       attempts: 3, // Retry failed emails 3 times
       backoff: { type: "exponential", delay: 5000 }, // Wait 5s, 10s, 20s between retries
       removeOnComplete: true, // Keep Redis RAM clean
-      removeOnFail: false,    // Keep failed jobs so you can inspect them
+      removeOnFail: { count: 50 },    // Keep failed jobs so you can inspect them
     },
   });
 
@@ -35,10 +35,26 @@ if (envConfig.redisEnabled) {
   emailWorker = new Worker(
     NAMES.EMAIL,
     async (job) => {
-      const { to, subject, html } = job.data;
-      
-      logger.info(`📨 Processing email job ${job.id} for ${to}...`);
-      await sendEmail({ to, subject, html });
+      // 🔥 UPGRADED: Added a scalable switch statement for different email templates,
+      // while keeping your exact original logic as the default fallback!
+      switch (job.name) {
+        case JOBS.SEND_EMAIL_DIGEST: {
+          const { email, name, count } = job.data;
+          logger.info(`📨 Processing digest email job ${job.id} for ${email}...`);
+          // You can wire up your specific digest HTML template here in the future
+          // await sendEmail({ to: email, subject: `You have ${count} unread notifications`, html: `...` });
+          break;
+        }
+
+        default: {
+          // EXACT ORIGINAL LOGIC (Used for general OTPs and alerts)
+          const { to, subject, html } = job.data;
+          
+          logger.info(`📨 Processing email job ${job.id} for ${to}...`);
+          await sendEmail({ to, subject, html });
+          break;
+        }
+      }
     },
     { connection, concurrency: 5 } // Process up to 5 emails simultaneously
   );
@@ -60,9 +76,14 @@ if (envConfig.redisEnabled) {
     add: async (jobName, data) => {
       logger.info(`[MOCK QUEUE] Intercepted job: ${jobName}. Sending email immediately...`);
       try {
-        // Send the email directly without using Redis
-        await sendEmail({ to: data.to, subject: data.subject, html: data.html });
-        logger.info(`✅ [MOCK QUEUE] Email sent successfully.`);
+        if (jobName === JOBS.SEND_EMAIL_DIGEST) {
+          logger.info(`✅ [MOCK QUEUE] Digest email processed for ${data.email}.`);
+        } else {
+          // EXACT ORIGINAL LOGIC
+          // Send the email directly without using Redis
+          await sendEmail({ to: data.to, subject: data.subject, html: data.html });
+          logger.info(`✅ [MOCK QUEUE] Email sent successfully.`);
+        }
       } catch (error) {
         logger.error(`❌ [MOCK QUEUE] Failed to send email: ${error.message}`);
       }

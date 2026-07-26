@@ -16,6 +16,14 @@ const PERMISSIONS = Object.freeze({
   PROMOTE_ADMINS: "promote_admins",
   DELETE_GROUP: "delete_group",
   PIN_MESSAGE: "pin_message",             // 🔥 ADDED: Phase 2 Message Pinning
+
+  // ==========================================
+  // 🔥 NEW: Added from Strategy & Group Model Updates
+  // ==========================================
+  MANAGE_JOIN_REQUESTS: "manage_join_requests", // Approve/reject pending requests
+  MANAGE_INVITE_LINKS: "manage_invite_links",   // Generate/revoke invite codes
+  DEMOTE_ADMINS: "demote_admins",               // Remove admin privileges
+  TRANSFER_OWNERSHIP: "transfer_ownership",     // Pass creator role to another user
 });
 
 module.exports = PERMISSIONS;

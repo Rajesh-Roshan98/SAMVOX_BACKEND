@@ -1,4 +1,5 @@
 const Group = require("../models/Group");
+const { ROLES } = require("../constants"); // 🔥 NEW: Imported for secure role assignment
 
 const GroupRepository = {
   /**
@@ -17,8 +18,8 @@ const GroupRepository = {
    */
   findById: async (groupId) => {
     return await Group.findById(groupId)
-      // 🔥 UPDATED: Replaced 'firstName lastName' with 'name username' to match the User model
-      .populate("members", "name username avatar status")
+      // 🔥 UPDATED: Adjusted path to "members.user" to match your new array-of-objects schema
+      .populate("members.user", "name username avatar status")
       .lean();
   },
 
@@ -28,9 +29,11 @@ const GroupRepository = {
    * @returns {Promise<Array>} Array of groups, sorted by most recently updated.
    */
   getUserGroups: async (userId) => {
-    return await Group.find({ members: userId })
+    // 🔥 UPDATED: Match the new 'members.user' path and exclude soft-deleted groups
+    return await Group.find({ "members.user": userId, isDeleted: { $ne: true } })
       .populate("lastMessage")
-      .sort({ updatedAt: -1 })
+      // 🔥 UPDATED: Changed from updatedAt to lastActivity to utilize the new DB Index we built
+      .sort({ lastActivity: -1 })
       .lean();
   },
 
@@ -51,9 +54,11 @@ const GroupRepository = {
    * @returns {Promise<Object|null>} The updated group document.
    */
   addMembers: async (groupId, userIds) => {
+    // 🔥 UPDATED: Uses the official constant instead of a magic string
+    const formattedMembers = userIds.map(id => ({ user: id, role: ROLES.GROUP.MEMBER }));
     return await Group.findByIdAndUpdate(
       groupId,
-      { $addToSet: { members: { $each: userIds } } }, // $addToSet prevents duplicates
+      { $push: { members: { $each: formattedMembers } } }, // Swapped to $push as $addToSet struggles with objects
       { new: true, lean: true }
     );
   },
@@ -68,8 +73,114 @@ const GroupRepository = {
     return await Group.findByIdAndUpdate(
       groupId,
       { 
-        $pull: { members: userId, admins: userId } // Removes from both arrays if applicable
+        // 🔥 UPDATED: Target the specific object inside the members array
+        $pull: { members: { user: userId }, admins: userId } // Removes from both arrays if applicable
       },
+      { new: true, lean: true }
+    );
+  },
+
+  // ==========================================
+  // 🔥 NEW: Teacher's Strategy & Phase Requirements
+  // ==========================================
+
+  /**
+   * Soft deletes a group instead of destroying the record.
+   */
+  softDeleteGroup: async (groupId) => {
+    return await Group.findByIdAndUpdate(
+      groupId,
+      { isDeleted: true, deletedAt: new Date() },
+      { new: true, lean: true }
+    );
+  },
+
+  /**
+   * Finds a group via its unique invite code.
+   */
+  findByInviteCode: async (inviteCode) => {
+    return await Group.findOne({ inviteCode, isDeleted: { $ne: true } })
+      .populate("creator", "name username avatar")
+      .lean();
+  },
+
+  /**
+   * Manages pending join requests for private groups.
+   */
+  addJoinRequest: async (groupId, userId) => {
+    return await Group.findByIdAndUpdate(
+      groupId,
+      // 🔥 UPDATED: Push as an object to match the schema { user: userId }
+      { $push: { pendingRequests: { user: userId } } }, 
+      { new: true, lean: true }
+    );
+  },
+
+  // ==========================================
+  // 🔥 TEACHER'S EXACT METHODS IMPLEMENTED
+  // ==========================================
+
+  /**
+   * Rejects a request: Removes from pending.
+   * (Renamed from removeJoinRequest to match teacher's rubric exactly)
+   */
+  rejectRequest: async (groupId, userId) => {
+    return await Group.findByIdAndUpdate(
+      groupId,
+      { $pull: { pendingRequests: { user: userId } } },
+      { new: true, lean: true }
+    );
+  },
+
+  /**
+   * Approves a request: Removes from pending AND adds to members array.
+   */
+  approveRequest: async (groupId, userId) => {
+    return await Group.findByIdAndUpdate(
+      groupId,
+      { 
+        $pull: { pendingRequests: { user: userId } },
+        $push: { members: { user: userId, role: ROLES.GROUP.MEMBER } }
+      },
+      { new: true, lean: true }
+    );
+  },
+
+  /**
+   * Promotes a member to Admin (updates object role AND adds to admins array).
+   */
+  promoteAdmin: async (groupId, userId) => {
+    return await Group.findOneAndUpdate(
+      { _id: groupId, "members.user": userId },
+      { 
+        $set: { "members.$.role": ROLES.GROUP.ADMIN },
+        $addToSet: { admins: userId } 
+      },
+      { new: true, lean: true }
+    );
+  },
+
+  /**
+   * Demotes an Admin to Member (updates object role AND removes from admins array).
+   */
+  demoteAdmin: async (groupId, userId) => {
+    return await Group.findOneAndUpdate(
+      { _id: groupId, "members.user": userId },
+      { 
+        $set: { "members.$.role": ROLES.GROUP.MEMBER },
+        $pull: { admins: userId } 
+      },
+      { new: true, lean: true }
+    );
+  },
+
+  /**
+   * Transfers group ownership to another user.
+   */
+  transferOwnership: async (groupId, newOwnerId) => {
+    return await Group.findByIdAndUpdate(
+      groupId,
+      { $set: { creator: newOwnerId } },
       { new: true, lean: true }
     );
   }

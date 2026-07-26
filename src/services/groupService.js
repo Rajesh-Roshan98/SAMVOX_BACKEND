@@ -1,51 +1,488 @@
+const crypto = require("crypto");
 const GroupRepository = require("../repositories/groupRepository");
+const MessageRepository = require("../repositories/messageRepository"); // 🔥 NEW: Imported for message search
 const AccessControl = require("../permissions/accessControl");
 const PERMISSIONS = require("../permissions/permissions");
 
+// 🔥 NEW: Imported your DTO and Mapper for Skinny Controller architecture
+const GroupDTO = require("../dto/group.dto");
+const GroupMapper = require("../mappers/groupMapper");
+
+// 🔥 NEW: Imported your enterprise infrastructure
+const NotificationService = require("./notificationService");
+const PaginationService = require("./paginationService");
+const CacheService = require("./cacheService");
+const eventBus = require("../events/eventBus");
+const { 
+  EVENT_CONSTANTS, 
+  NOTIFICATION_TYPES, 
+  ERROR_CODES, 
+  ROLES, 
+  APP_CONSTANTS 
+} = require("../constants");
+
+// 🔥 NEW: Imported your beautiful centralized constants
+const STATUS_CODES = require("../constants/statusCodes"); // Adjust path if needed
+const API_MESSAGES = require("../constants/apiMessages"); // Adjust path if needed
+
 const GroupService = {
-  createGroup: async (groupData) => {
-    return await GroupRepository.createGroup(groupData);
+
+  // ==========================================
+  // Core Group Operations
+  // ==========================================
+
+  createGroup: async (body, currentUserId) => {
+    // 1. Transform raw body data using the DTO safely inside the service
+    const groupData = GroupDTO.toCreateGroup(body, currentUserId);
+    
+    // 2. Database Operation
+    const group = await GroupRepository.createGroup(groupData);
+    
+    // 3. Added EventBus trigger
+    eventBus.emit(EVENT_CONSTANTS.GROUP.CREATED, {
+      groupId: group._id,
+      groupData: group,
+      creatorId: currentUserId
+    });
+    
+    // 4. Return mapped response
+    return GroupMapper.toGroupDetailResponse(group, currentUserId);
   },
 
-  removeMember: async (groupId, requesterId, targetUserId) => {
+  getGroupById: async (groupId, userId) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: 404, message: "Group not found" };
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 || API_MESSAGES.NOT_FOUND };
+    
+    // Pass through the mapper to hide inviteCodes from non-admins
+    return GroupMapper.toGroupDetailResponse(group, userId); 
+  },
 
-    // 1. Is the requester trying to leave on their own? (Always allowed)
-    if (requesterId.toString() === targetUserId.toString()) {
-      return await GroupRepository.removeMember(groupId, targetUserId);
+  updateGroup: async ({ groupId, updatedBy, ...updateData }) => {
+    const group = await GroupRepository.findById(groupId);
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+
+    const canEdit = AccessControl.hasGroupPermission(group, updatedBy, PERMISSIONS.EDIT_GROUP_INFO);
+    if (!canEdit) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+
+    // Use DTO to sanitize incoming update data
+    const sanitizedData = GroupDTO.toUpdateGroup(updateData);
+    const updatedGroup = await GroupRepository.updateGroup(groupId, sanitizedData);
+
+    // 🔥 FIX: Figure out if the avatar changed so we can tell the event bus to delete the OLD one
+    const oldAvatarPublicId = (sanitizedData.avatar && group.avatarPublicId && sanitizedData.avatar !== group.avatar) 
+      ? group.avatarPublicId 
+      : null;
+
+    // 🔥 Cache Invalidation & Event Sync
+    await CacheService.invalidateGroupDetailsCache(groupId);
+    eventBus.emit(EVENT_CONSTANTS.GROUP.UPDATED, { groupId, updateData: sanitizedData, updatedBy, oldAvatarPublicId });
+
+    return updatedGroup;
+  },
+
+  // ==========================================
+  // 🔥 NEW: Dedicated Settings Logic
+  // ==========================================
+  updateGroupSettings: async ({ groupId, updatedBy, ...settingsData }) => {
+    const group = await GroupRepository.findById(groupId);
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+
+    // Strict Check: Managing settings is exclusively for Creators and Admins
+    if (!AccessControl.canManageGroup(group, updatedBy)) {
+      throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
     }
 
-    // 2. Is the requester trying to kick someone else? Check Permissions!
-    const canKick = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.REMOVE_MEMBERS);
-    if (!canKick) {
-      throw { statusCode: 403, message: "You do not have permission to remove members from this group" };
-    }
+    const sanitizedData = GroupDTO.toUpdateGroupSettings(settingsData);
+    const updatedGroup = await GroupRepository.updateGroup(groupId, sanitizedData);
 
-    // 3. Prevent kicking the Creator
-    if (group.creator.toString() === targetUserId.toString()) {
-      throw { statusCode: 403, message: "The group creator cannot be removed" };
-    }
+    await CacheService.invalidateGroupDetailsCache(groupId);
+    
+    eventBus.emit(EVENT_CONSTANTS.GROUP.UPDATED, { groupId, updateData: sanitizedData, updatedBy });
 
-    return await GroupRepository.removeMember(groupId, targetUserId);
+    return updatedGroup;
   },
 
   deleteGroup: async (groupId, requesterId) => {
+    // Exact original logic
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: 404, message: "Group not found" };
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: API_MESSAGES.NOT_FOUND };
 
     // Strict Permission Check: Only Creators can delete
     const canDelete = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.DELETE_GROUP);
     if (!canDelete) {
-      throw { statusCode: 403, message: "Only the group creator can delete this group" };
+      throw { statusCode: STATUS_CODES.FORBIDDEN, message: API_MESSAGES.FORBIDDEN };
     }
 
     // You would typically trigger an event here to delete all associated messages
-    // eventBus.emit("group:deleted", groupId);
+    eventBus.emit(EVENT_CONSTANTS.GROUP.DELETED, { groupId, deletedBy: requesterId, groupData: group });
 
     // For extreme lean, we might just mark it inactive or delete it entirely
-    await GroupRepository.updateGroup(groupId, { isPublic: false, members: [] });
+    // 🔥 Swapped to your new softDeleteGroup repository method
+    await GroupRepository.softDeleteGroup(groupId);
+    
+    // 🔥 Cache Cleanup
+    await CacheService.invalidateGroupDetailsCache(groupId);
+    await CacheService.invalidateGroupMembersCache(groupId);
+    
     return true;
+  },
+
+  // ==========================================
+  // Member Management
+  // ==========================================
+
+  addMembers: async (groupId, requesterId, userIdsToAdd) => {
+    const group = await GroupRepository.findById(groupId);
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+
+    const canAdd = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.ADD_MEMBERS);
+    if (!canAdd) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+
+    // ==========================================
+    // 🔥 NEW: Teacher's "Prevent Duplicate Members" Rule
+    // ==========================================
+    const existingMemberIds = group.members.map(m => m.user._id ? m.user._id.toString() : m.user.toString());
+    const uniqueUsersToAdd = userIdsToAdd.filter(id => !existingMemberIds.includes(id.toString()));
+
+    if (uniqueUsersToAdd.length === 0) {
+      throw { statusCode: STATUS_CODES.BAD_REQUEST, message: ERROR_CODES.GROUP_003 || "All users are already members of this group" };
+    }
+
+    // Check Capacity constraints against the UNIQUE list
+    if (group.members.length + uniqueUsersToAdd.length > (group.maxMembers || APP_CONSTANTS.GROUP.MAX_MEMBERS)) {
+      throw { statusCode: STATUS_CODES.BAD_REQUEST, message: ERROR_CODES.GROUP_002 };
+    }
+
+    // Pass only the unique users to the repository
+    const updatedGroup = await GroupRepository.addMembers(groupId, uniqueUsersToAdd);
+
+    // 🔥 Trigger infrastructure
+    await CacheService.invalidateGroupMembersCache(groupId);
+    eventBus.emit(EVENT_CONSTANTS.GROUP.MEMBER_ADDED, { groupId, addedUsersIds: uniqueUsersToAdd, addedBy: requesterId });
+
+    // 🔥 In-App Notification (Teacher's requirement)
+    for (const userId of uniqueUsersToAdd) {
+      await CacheService.invalidateUserGroupsCache(userId);
+      await NotificationService.triggerGroupNotification(
+        userId, requesterId, groupId, NOTIFICATION_TYPES.ADDED_TO_GROUP, `You were added to ${group.name}`
+      );
+    }
+
+    return updatedGroup;
+  },
+
+  removeMember: async (groupId, requesterId, targetUserId) => {
+    // EXACT original logic wrapping the repository call
+    const group = await GroupRepository.findById(groupId);
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: API_MESSAGES.NOT_FOUND };
+
+    let result;
+
+    // 1. Is the requester trying to leave on their own? (Always allowed)
+    if (requesterId.toString() === targetUserId.toString()) {
+      // Prevent Creator from leaving without transferring
+      if (group.creator.toString() === targetUserId.toString()) {
+        throw { statusCode: STATUS_CODES.BAD_REQUEST, message: ERROR_CODES.GROUP_011 || "Creator must transfer ownership before leaving" };
+      }
+      result = await GroupRepository.removeMember(groupId, targetUserId);
+      eventBus.emit(EVENT_CONSTANTS.GROUP.MEMBER_LEFT, { groupId, userId: targetUserId });
+    } 
+    else {
+      // 2. Is the requester trying to kick someone else? Check Permissions!
+      const canKick = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.REMOVE_MEMBERS);
+      if (!canKick) {
+        throw { statusCode: STATUS_CODES.FORBIDDEN, message: API_MESSAGES.FORBIDDEN };
+      }
+
+      // 3. Prevent kicking the Creator
+      if (group.creator.toString() === targetUserId.toString()) {
+        throw { statusCode: STATUS_CODES.FORBIDDEN, message: "The group creator cannot be removed" };
+      }
+
+      result = await GroupRepository.removeMember(groupId, targetUserId);
+      
+      // 🔥 Events & Notifications for Kicking
+      eventBus.emit(EVENT_CONSTANTS.GROUP.MEMBER_REMOVED, { groupId, removedUserId: targetUserId, removedBy: requesterId });
+      await NotificationService.triggerGroupNotification(
+        targetUserId, requesterId, groupId, NOTIFICATION_TYPES.REMOVED_FROM_GROUP, `You were removed from ${group.name}`
+      );
+    }
+
+    // Cache cleanups
+    await CacheService.invalidateGroupMembersCache(groupId);
+    await CacheService.invalidateUserGroupsCache(targetUserId);
+
+    return result;
+  },
+
+  leaveGroup: async ({ groupId, userId }) => {
+    // Fast-path alias that routes into the perfectly validated removeMember function
+    return await GroupService.removeMember(groupId, userId, userId);
+  },
+
+  // ==========================================
+  // Roles & Permissions
+  // ==========================================
+
+  promoteAdmin: async (groupId, requesterId, targetUserId) => {
+    const group = await GroupRepository.findById(groupId);
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+
+    const canPromote = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.PROMOTE_ADMINS);
+    if (!canPromote) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+
+    const updatedGroup = await GroupRepository.promoteAdmin(groupId, targetUserId);
+
+    await CacheService.invalidateGroupMembersCache(groupId);
+    eventBus.emit(EVENT_CONSTANTS.GROUP.ADMIN_PROMOTED, { groupId, targetUserId, promotedBy: requesterId });
+    
+    await NotificationService.triggerGroupNotification(
+      targetUserId, requesterId, groupId, NOTIFICATION_TYPES.GROUP_ROLE_UPDATED, `You are now an Admin of ${group.name}`
+    );
+
+    return updatedGroup;
+  },
+
+  demoteAdmin: async (groupId, requesterId, targetUserId) => {
+    const group = await GroupRepository.findById(groupId);
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+
+    const canDemote = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.DEMOTE_ADMINS);
+    if (!canDemote) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+
+    if (group.creator.toString() === targetUserId.toString()) {
+      throw { statusCode: STATUS_CODES.BAD_REQUEST, message: ERROR_CODES.GROUP_014 }; // Cannot demote creator
+    }
+
+    const updatedGroup = await GroupRepository.demoteAdmin(groupId, targetUserId);
+
+    await CacheService.invalidateGroupMembersCache(groupId);
+    eventBus.emit(EVENT_CONSTANTS.GROUP.ADMIN_DEMOTED, { groupId, targetUserId, demotedBy: requesterId });
+
+    return updatedGroup;
+  },
+
+  transferOwnership: async (groupId, requesterId, newOwnerId) => {
+    const group = await GroupRepository.findById(groupId);
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+
+    const canTransfer = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.TRANSFER_OWNERSHIP);
+    if (!canTransfer) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+
+    // Automatically ensure the new owner is an admin
+    await GroupRepository.promoteAdmin(groupId, newOwnerId);
+    const updatedGroup = await GroupRepository.transferOwnership(groupId, newOwnerId);
+
+    await CacheService.invalidateGroupDetailsCache(groupId);
+    await CacheService.invalidateGroupMembersCache(groupId);
+    
+    eventBus.emit(EVENT_CONSTANTS.GROUP.OWNER_TRANSFERRED, { groupId, previousOwnerId: requesterId, newOwnerId });
+    
+    await NotificationService.triggerGroupNotification(
+      newOwnerId, requesterId, groupId, NOTIFICATION_TYPES.GROUP_OWNERSHIP_TRANSFERRED, `You are now the Owner of ${group.name}`
+    );
+
+    return updatedGroup;
+  },
+
+  // ==========================================
+  // Invite System
+  // ==========================================
+
+  generateInviteLink: async (groupId, requesterId) => {
+    const group = await GroupRepository.findById(groupId);
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+
+    const canManageLinks = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.MANAGE_INVITE_LINKS);
+    if (!canManageLinks) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+
+    const inviteCode = crypto.randomBytes(8).toString("hex");
+    const updatedGroup = await GroupRepository.updateGroup(groupId, { inviteCode });
+    
+    await CacheService.invalidateGroupDetailsCache(groupId);
+    return updatedGroup.inviteCode;
+  },
+
+  revokeInviteLink: async (groupId, requesterId) => {
+    const group = await GroupRepository.findById(groupId);
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+
+    const canManageLinks = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.MANAGE_INVITE_LINKS);
+    if (!canManageLinks) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+
+    // $unset effectively removes the field, or set to null
+    await GroupRepository.updateGroup(groupId, { inviteCode: null });
+    await CacheService.invalidateGroupDetailsCache(groupId);
+    return true;
+  },
+
+  joinViaInvite: async (inviteCode, userId) => {
+    const group = await GroupRepository.findByInviteCode(inviteCode);
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_007 || "Invalid or expired invite code" };
+    if (!group.allowMemberAdd && !group.isPublic) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_016 };
+
+    // Check capacity & duplication
+    const isMember = group.members.some(m => m.user.toString() === userId.toString());
+    if (isMember) throw { statusCode: STATUS_CODES.BAD_REQUEST, message: ERROR_CODES.GROUP_003 };
+
+    if (group.members.length >= (group.maxMembers || APP_CONSTANTS.GROUP.MAX_MEMBERS)) {
+      throw { statusCode: STATUS_CODES.BAD_REQUEST, message: ERROR_CODES.GROUP_002 };
+    }
+
+    const updatedGroup = await GroupRepository.addMembers(group._id, [userId]);
+    
+    await CacheService.invalidateGroupMembersCache(group._id);
+    await CacheService.invalidateUserGroupsCache(userId);
+    eventBus.emit(EVENT_CONSTANTS.GROUP.MEMBER_ADDED, { groupId: group._id, addedUsersIds: [userId], addedBy: userId });
+
+    return updatedGroup;
+  },
+
+  // ==========================================
+  // Private Group Join Requests
+  // ==========================================
+
+  requestJoin: async ({ groupId, userId }) => {
+    const group = await GroupRepository.findById(groupId);
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+    
+    if (group.isPublic) {
+      // If it's public, just join them instantly instead of queueing a request
+      return await GroupService.joinViaInvite(group.inviteCode, userId); 
+    }
+
+    const isPending = group.pendingRequests?.some(r => r.user.toString() === userId.toString());
+    if (isPending) throw { statusCode: STATUS_CODES.BAD_REQUEST, message: ERROR_CODES.GROUP_005 };
+
+    await GroupRepository.addJoinRequest(groupId, userId);
+    
+    eventBus.emit(EVENT_CONSTANTS.GROUP.JOIN_REQUEST_RECEIVED, { 
+      groupId, 
+      userId, 
+      adminIds: group.admins 
+    });
+
+    return true;
+  },
+
+  approveRequest: async (groupId, requesterId, targetUserId) => {
+    const group = await GroupRepository.findById(groupId);
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+
+    const canApprove = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.MANAGE_JOIN_REQUESTS);
+    if (!canApprove) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+
+    if (group.members.length >= (group.maxMembers || APP_CONSTANTS.GROUP.MAX_MEMBERS)) {
+      throw { statusCode: STATUS_CODES.BAD_REQUEST, message: ERROR_CODES.GROUP_002 };
+    }
+
+    const updatedGroup = await GroupRepository.approveRequest(groupId, targetUserId);
+
+    await CacheService.invalidateGroupMembersCache(groupId);
+    await CacheService.invalidateUserGroupsCache(targetUserId);
+
+    eventBus.emit(EVENT_CONSTANTS.GROUP.JOIN_REQUEST_APPROVED, { groupId, userId: targetUserId, approvedBy: requesterId });
+    
+    // 🔥 Notification
+    await NotificationService.triggerGroupNotification(
+      targetUserId, requesterId, groupId, NOTIFICATION_TYPES.GROUP_REQUEST_APPROVED, `Your request to join ${group.name} was approved`
+    );
+
+    return updatedGroup;
+  },
+
+  rejectRequest: async (groupId, requesterId, targetUserId) => {
+    const group = await GroupRepository.findById(groupId);
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+
+    const canReject = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.MANAGE_JOIN_REQUESTS);
+    if (!canReject) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+
+    await GroupRepository.rejectRequest(groupId, targetUserId);
+    
+    eventBus.emit(EVENT_CONSTANTS.GROUP.JOIN_REQUEST_REJECTED, { groupId, userId: targetUserId, rejectedBy: requesterId });
+    
+    // 🔥 Notification
+    await NotificationService.triggerGroupNotification(
+      targetUserId, requesterId, groupId, NOTIFICATION_TYPES.GROUP_REQUEST_REJECTED, `Your request to join ${group.name} was denied`
+    );
+
+    return true;
+  },
+
+  // ==========================================
+  // Data Retrieval & Search
+  // ==========================================
+
+  getUserGroups: async (userId) => {
+    // 🔥 FIX: Correctly calls getUserGroups from the repository
+    const groups = await GroupRepository.getUserGroups(userId);
+    
+    // Instantly map the array for the inbox view
+    return groups.map(group => GroupMapper.toInboxResponse(group));
+  },
+
+  searchMembers: async (groupId, searchQuery, page, limit) => {
+    const group = await GroupRepository.findById(groupId);
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+
+    const lowerQuery = searchQuery.toLowerCase();
+    
+    // 🔥 FIX: Removed 'return' so we can capture the result in a variable
+    const filteredMembers = group.members.filter(m => {
+      const user = m.user;
+      return (
+        user.name?.toLowerCase().includes(lowerQuery) || 
+        user.username?.toLowerCase().includes(lowerQuery)
+      );
+    });
+
+    // 🔥 FIX: Now this line is reachable and 'filteredMembers' is defined!
+    return PaginationService.paginateArray(filteredMembers, page, limit);
+  },
+
+  searchGroupMessages: async (groupId, searchQuery, userId, page, limit) => {
+    const group = await GroupRepository.findById(groupId);
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+
+    // Verify user is a member before letting them search messages
+    const isMember = group.members.some(m => (m.user._id ? m.user._id.toString() : m.user.toString()) === userId.toString());
+    if (!isMember) throw { statusCode: STATUS_CODES.FORBIDDEN, message: API_MESSAGES.FORBIDDEN };
+
+    return await MessageRepository.searchMessagesInGroup(groupId, searchQuery, page, limit);
+  },
+
+  getGroupStats: async (groupId) => {
+    const group = await GroupRepository.findById(groupId);
+    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+
+    return {
+      totalMembers: group.members.length,
+      totalAdmins: group.admins?.length || 0,
+      pendingRequests: group.pendingRequests?.length || 0,
+      isPublic: group.isPublic,
+      capacity: `${group.members.length} / ${group.maxMembers || APP_CONSTANTS.GROUP.MAX_MEMBERS}`
+    };
+  },
+
+  // ==========================================
+  // 🔥 Socket Handler Compatibility Aliases
+  // ==========================================
+  
+  // Catches the exact function name called by groupHandler.js
+  requestToJoinGroup: async (payload) => {
+    return await GroupService.requestJoin(payload);
+  },
+
+  // Routes the generic socket payload to the specific role-based security methods
+  updateGroupMember: async (payload) => {
+    const { groupId, actionBy, targetUserId, action } = payload;
+    
+    if (action === "kick") return await GroupService.removeMember(groupId, actionBy, targetUserId);
+    if (action === "promote") return await GroupService.promoteAdmin(groupId, actionBy, targetUserId);
+    if (action === "demote") return await GroupService.demoteAdmin(groupId, actionBy, targetUserId);
+    
+    throw { statusCode: STATUS_CODES.BAD_REQUEST, message: "Invalid member update action provided by socket" };
   }
 };
 

@@ -28,7 +28,8 @@ if (envConfig.redisEnabled) {
     async (job) => {
       // Upgraded to a switch statement for clean scalability as you add more media tasks
       switch (job.name) {
-        case JOBS.DELETE_AVATAR: {
+        case JOBS.DELETE_AVATAR:
+        case JOBS.DELETE_GROUP_AVATAR: { // 🔥 NEW: Seamlessly handles group avatars using identical logic
           const { publicId } = job.data;
           logger.info(`🗑️ Deleting old media ${publicId} from Cloudinary...`);
           await cloudinary.uploader.destroy(publicId);
@@ -63,7 +64,8 @@ if (envConfig.redisEnabled) {
     add: async (jobName, data) => {
       logger.info(`[MOCK QUEUE] Intercepted media job: ${jobName}. Executing immediately...`);
       try {
-        if (jobName === JOBS.DELETE_AVATAR) {
+        // 🔥 NEW: Added group avatar support here too
+        if (jobName === JOBS.DELETE_AVATAR || jobName === JOBS.DELETE_GROUP_AVATAR) {
           // Runs your exact working logic directly
           const { publicId } = data;
           logger.info(`🗑️ [MOCK QUEUE] Deleting old media ${publicId} from Cloudinary...`);

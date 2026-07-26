@@ -49,13 +49,42 @@ if (envConfig.redisEnabled) {
           break;
         }
 
-        // 🔥 ADDED: Handles the new @mention notifications we added in Phase 2
+        // Handles the new @mention notifications we added in Phase 2
         case JOBS.PUSH_MENTION: {
           const { targetId } = job.data;
           
           // Future integration: Send a high-priority push bypassing standard mute settings
           
           logger.info(`🔔 Processed mention push notification for chat: ${targetId}`);
+          break;
+        }
+
+        // ==========================================
+        // 🔥 NEW: Added Group Event Job Handlers from groupEvents.js
+        // ==========================================
+        
+        case JOBS.PUSH_GROUP_INVITE: {
+          const { groupId, targetUsers, senderId } = job.data;
+          // Target users is an array, we handle sending pushes to all of them
+          logger.info(`🔔 Processed group invite push notification for ${targetUsers ? targetUsers.length : 0} users in group ${groupId}`);
+          break;
+        }
+
+        case JOBS.PUSH_GROUP_ROLE_CHANGE: {
+          const { groupId, targetUserId, newRole } = job.data;
+          logger.info(`🔔 Processed role change push notification for user ${targetUserId} to ${newRole}`);
+          break;
+        }
+
+        case JOBS.PUSH_GROUP_JOIN_REQUEST: {
+          const { groupId, requesterId, targetUsers } = job.data;
+          logger.info(`🔔 Processed join request push notification for admins in group ${groupId}`);
+          break;
+        }
+
+        case JOBS.PUSH_GROUP_REQUEST_APPROVED: {
+          const { groupId, userId, approvedBy } = job.data;
+          logger.info(`🔔 Processed request approved push notification for user ${userId} in group ${groupId}`);
           break;
         }
 
@@ -77,12 +106,12 @@ if (envConfig.redisEnabled) {
     logger.error(`❌ Notification job ${job.id} failed: ${err.message}`)
   );
 
-  // 🔥 THE FIX FOR THE CRASH: Catch network connection drops gracefully instead of shutting down Node
+  // THE FIX FOR THE CRASH: Catch network connection drops gracefully instead of shutting down Node
   notificationWorker.on("error", (err) => logger.error(`⚠️ NotificationWorker Redis Error: ${err.message}`));
   notificationQueue.on("error", (err) => logger.error(`⚠️ NotificationQueue Redis Error: ${err.message}`));
 
 } else {
-  // 🔥 THE MOCK QUEUE: Redundant startup warning removed to keep the console clean
+  // THE MOCK QUEUE: Redundant startup warning removed to keep the console clean
   notificationQueue = {
     add: async (jobName, data) => {
       // Just log the intent so it doesn't crash your API when controllers try to trigger a push

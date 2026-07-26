@@ -30,7 +30,48 @@ const SOCKET_EVENTS = Object.freeze({
   MESSAGE_POLL: "message:poll",
   MESSAGE_STARRED: "message:starred", // 🔥 NEW (Useful if syncing across multiple devices for the same user)
   MESSAGE_PINNED: "message:pinned", // 🔥 ADD THIS LINE
+
+  // ========================
+  // GROUP MODULE EVENTS
+  // ========================
   
+  // 🔥 NEW: Client -> Server Request Events (Teacher's Fix to prevent event loops)
+  GROUP_UPDATE_REQUEST: "group:update_request",
+  GROUP_MEMBER_UPDATE_REQUEST: "group:member_update_request",
+  
+  // Group lifecycle & metadata
+  GROUP_UPDATED: "group:updated",
+  GROUP_DELETED: "group:deleted",
+  GROUP_CREATED: "group:created",
+  
+  // Membership actions
+  GROUP_MEMBER_UPDATE: "group:member_update",
+  GROUP_MEMBER_ADDED: "group:member_added",
+  GROUP_MEMBER_REMOVED: "group:member_removed",
+  GROUP_MEMBER_LEFT: "group:member_left",
+  
+  // Roles & permissions
+  GROUP_OWNER_CHANGED: "group:owner_changed",
+  GROUP_ADMIN_ADDED: "group:admin_added",
+  GROUP_ADMIN_REMOVED: "group:admin_removed",
+  
+  // Invite & Request system
+  GROUP_JOIN_REQUEST: "group:join_request",
+  GROUP_JOIN_REQUEST_RECEIVED: "group:join_request_received", // Backend broadcasts this to Admins
+  GROUP_JOIN_APPROVED: "group:join_approved",
+  GROUP_JOIN_REJECTED: "group:join_rejected",
+  GROUP_INVITE_SENT: "group:invite_sent",
+  GROUP_INVITE_ACCEPTED: "group:invite_accepted",
+  GROUP_INVITE_REJECTED: "group:invite_rejected",
+  GROUP_INVITE_EXPIRED: "group:invite_expired",
+  
+  GROUP_SETTINGS_EDITING: "group:settings_editing",
+  GROUP_SETTINGS_EDITING_STOPPED: "group:settings_editing_stopped",
+  GROUP_SETTINGS_UPDATED: "group:settings_updated", // 🔥 NEW: Specific event for permissions and settings
+  
+  // 🔥 NEW: Standardized Error Event
+  GROUP_ERROR: "group:error",
+
   // Typing Indicators
   TYPING_START: "typing:start",
   TYPING_STOP: "typing:stop",
