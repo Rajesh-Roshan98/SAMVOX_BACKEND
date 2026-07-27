@@ -66,6 +66,7 @@ router.patch(
 // DELETE /api/v1/messages/:messageId
 router.delete(
   "/:messageId",
+  messageLimiter,
   validateRequest(messageValidation.deleteMessageSchema),
   messageController.deleteMessage
 );
@@ -94,6 +95,7 @@ router.post(
 // DELETE /api/v1/messages/:messageId/react
 router.delete(
   "/:messageId/react",
+  messageLimiter,
   validateRequest(messageValidation.removeReactionSchema),
   messageController.removeReaction
 );

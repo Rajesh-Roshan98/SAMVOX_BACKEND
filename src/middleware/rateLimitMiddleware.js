@@ -163,3 +163,48 @@ exports.messageLimiter = (req, res, next) => {
   }
   return _messageLimiter(req, res, next);
 };
+
+let _profileLimiter;
+exports.profileLimiter = (req, res, next) => {
+  if (!_profileLimiter) {
+    _profileLimiter = rateLimit({
+      windowMs: rateLimitConfig.profile.windowMs,
+      max: rateLimitConfig.profile.max,
+      standardHeaders: true, legacyHeaders: false, validate: false, 
+      store: getLimiterStore('profile'), 
+      keyGenerator: hybridKeyGenerator, // 🔥 Uses User ID perfectly
+      handler: createRateLimitHandler(rateLimitConfig.profile.message)
+    });
+  }
+  return _profileLimiter(req, res, next);
+};
+
+let _groupLimiter;
+exports.groupLimiter = (req, res, next) => {
+  if (!_groupLimiter) {
+    _groupLimiter = rateLimit({
+      windowMs: rateLimitConfig.group.windowMs,
+      max: rateLimitConfig.group.max,
+      standardHeaders: true, legacyHeaders: false, validate: false, 
+      store: getLimiterStore('group'), 
+      keyGenerator: hybridKeyGenerator, // 🔥 Uses User ID perfectly
+      handler: createRateLimitHandler(rateLimitConfig.group.message)
+    });
+  }
+  return _groupLimiter(req, res, next);
+};
+
+let _healthLimiter;
+exports.healthLimiter = (req, res, next) => {
+  if (!_healthLimiter) {
+    _healthLimiter = rateLimit({
+      windowMs: rateLimitConfig.health.windowMs,
+      max: rateLimitConfig.health.max,
+      standardHeaders: true, legacyHeaders: false, validate: false, 
+      store: getLimiterStore('health'), 
+      keyGenerator: (req) => req.ip, // 🔥 Health routes are public, so strictly limit by IP
+      handler: createRateLimitHandler(rateLimitConfig.health.message)
+    });
+  }
+  return _healthLimiter(req, res, next);
+};

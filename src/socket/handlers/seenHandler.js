@@ -2,6 +2,7 @@
 const logger = require("../../config/loggerConfig");
 const { SOCKET_EVENTS } = require("../../constants");
 const MessageService = require("../../services/messageService");
+const CacheService = require("../../services/cacheService"); // 🔥 IMPORT CACHE SERVICE
 
 /**
  * Dedicated handler for Read Receipts (Blue Ticks).
@@ -20,6 +21,15 @@ const seenHandler = (io, socket) => {
       if (!userId) {
         logger.warn("⚠️ Seen Handler: No user ID found to mark messages as seen.");
         return;
+      }
+
+      // ==========================================
+      // 🔥 NEW: RATE LIMIT CHECK
+      // ==========================================
+      const isAllowed = await CacheService.checkSocketSeenLimit(userId);
+      if (!isAllowed) {
+        logger.warn(`🛑 Rate limit blocked socket SEEN spam from user: ${userId}`);
+        return; // Silent drop, ignore the spam without crashing
       }
 
       // ==========================================

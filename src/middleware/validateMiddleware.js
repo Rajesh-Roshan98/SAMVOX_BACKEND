@@ -9,12 +9,8 @@ const {STATUS_CODES, API_MESSAGES} = require("../constants");
  */
 const validateRequest = (schema, source = "body") => {
   return (req, res, next) => {
-    // Bypasses the "Empty Box" error for pure file uploads.
-    // If Multer successfully attached a file, but no text fields were sent,
-    // we skip body validation so the valid file upload isn't accidentally blocked!
-    if (source === "body" && (req.file || (req.files && req.files.length > 0)) && Object.keys(req.body).length === 0) {
-      return next();
-    }
+    // 🔥 FIXED: The Multer file bypass has been completely removed.
+    // Joi will now securely validate every request, even if a file is attached.
 
     // abortEarly: false ensures we return ALL errors at once
     // 🔥 UPDATED: Dynamically checks req.body, req.query, or req.params based on the source

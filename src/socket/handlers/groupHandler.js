@@ -1,5 +1,6 @@
 const groupRooms = require("../rooms/groupRooms");
 const GroupService = require("../../services/groupService");
+const CacheService = require("../../services/cacheService"); // 🔥 IMPORT CACHE SERVICE
 const { SOCKET_EVENTS } = require("../../constants");
 const logger = require("../../config/loggerConfig");
 
@@ -67,6 +68,15 @@ const groupHandler = (io, socket) => {
           userId: socket.user._id || socket.user.userId 
         };
 
+        // ==========================================
+        // 🔥 NEW: RATE LIMIT CHECK
+        // ==========================================
+        const isAllowed = await CacheService.checkSocketGroupLimit(securePayload.userId);
+        if (!isAllowed) {
+          logger.warn(`🛑 Rate limit blocked socket group leave from user: ${securePayload.userId}`);
+          return socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: "Action too fast. Please slow down.", errorCode: "SYS_002" });
+        }
+
         // Passes the SECURE payload straight into the GroupService
         await GroupService.leaveGroup(securePayload);
         // The Service handles the DB update and eventBus emission automatically!
@@ -89,6 +99,15 @@ const groupHandler = (io, socket) => {
           userId: socket.user._id || socket.user.userId
         };
         
+        // ==========================================
+        // 🔥 NEW: RATE LIMIT CHECK
+        // ==========================================
+        const isAllowed = await CacheService.checkSocketGroupLimit(securePayload.userId);
+        if (!isAllowed) {
+          logger.warn(`🛑 Rate limit blocked socket group join request from user: ${securePayload.userId}`);
+          return socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: "Action too fast. Please slow down.", errorCode: "SYS_002" });
+        }
+
         // Let the service handle the logic and trigger the eventBus
         await GroupService.requestToJoinGroup(securePayload);
       }
@@ -114,6 +133,15 @@ const groupHandler = (io, socket) => {
           updatedBy: socket.user._id || socket.user.userId
         };
 
+        // ==========================================
+        // 🔥 NEW: RATE LIMIT CHECK
+        // ==========================================
+        const isAllowed = await CacheService.checkSocketGroupLimit(securePayload.updatedBy);
+        if (!isAllowed) {
+          logger.warn(`🛑 Rate limit blocked socket group update from user: ${securePayload.updatedBy}`);
+          return socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: "Action too fast. Please slow down.", errorCode: "SYS_002" });
+        }
+
         // Pass to Service layer to handle DB update and EventBus emission
         await GroupService.updateGroup(securePayload);
       }
@@ -138,6 +166,15 @@ const groupHandler = (io, socket) => {
           ...payload,
           actionBy: socket.user._id || socket.user.userId 
         };
+
+        // ==========================================
+        // 🔥 NEW: RATE LIMIT CHECK
+        // ==========================================
+        const isAllowed = await CacheService.checkSocketGroupLimit(securePayload.actionBy);
+        if (!isAllowed) {
+          logger.warn(`🛑 Rate limit blocked socket member update from user: ${securePayload.actionBy}`);
+          return socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: "Action too fast. Please slow down.", errorCode: "SYS_002" });
+        }
 
         // Pass to Service layer to handle DB update and EventBus emission
         await GroupService.updateGroupMember(securePayload);

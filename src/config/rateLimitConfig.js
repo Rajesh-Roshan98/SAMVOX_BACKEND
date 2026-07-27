@@ -35,6 +35,27 @@ const rateLimitConfig = Object.freeze({
     windowMs: 60 * 60 * 1000, // 1 hour
     max: 5,                   // Max 5 OTP requests per hour per IP
     message: "Too many OTP requests. Please wait an hour before requesting another.",
+  }),
+
+  // 🔥 NEW: Profile Rate Limit (Prevents spamming DB updates and Cloudinary avatar swaps)
+  profile: Object.freeze({
+    windowMs: 60 * 60 * 1000, // 1 hour
+    max: 30,                  // 30 profile updates per hour
+    message: "You have updated your profile too many times. Please try again later.",
+  }),
+
+  // 🔥 NEW: Group Rate Limit (Prevents malicious users from creating 1000s of fake groups)
+  group: Object.freeze({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 40,                  // 40 group actions (create/join/leave/edit) per 15 mins
+    message: "Too many group actions. Please slow down.",
+  }),
+
+  // 🔥 NEW: Health Rate Limit (Prevents unauthenticated ping flooding)
+  health: Object.freeze({
+    windowMs: 60 * 1000, // 1 minute
+    max: 30,             // 30 health checks per minute
+    message: "Too many health check requests.",
   })
 });
 

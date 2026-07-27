@@ -161,6 +161,60 @@ const CacheService = {
       logger.error(`❌ CacheService Socket Rate Limit Error: ${error.message}`);
       return true; // Fail open to prevent dropping messages on a cache error
     }
+  },
+
+  // 🔥 NEW: Specifically protects Group Socket Routes
+  checkSocketGroupLimit: async (userId) => {
+    try {
+      if (!redisClient || !redisClient.isReady) return true; 
+      const rateLimitKey = `chat_rate_limit:socket_group:${userId}`;
+      const currentRequests = await redisClient.incr(rateLimitKey);
+      
+      if (currentRequests === 1) {
+        await redisClient.expire(rateLimitKey, 60); // 1 minute window
+      }
+      // Max 20 group actions (leave, request join, update) per minute via sockets
+      return currentRequests <= 20; 
+    } catch (error) {
+      logger.error(`❌ CacheService Group Socket Rate Limit Error: ${error.message}`);
+      return true; // Fail open
+    }
+  },
+
+  // 🔥 NEW: Protects the SEEN handler from DB Spam (Generous limit for scrolling)
+  checkSocketSeenLimit: async (userId) => {
+    try {
+      if (!redisClient || !redisClient.isReady) return true; 
+      const rateLimitKey = `chat_rate_limit:socket_seen:${userId}`;
+      const currentRequests = await redisClient.incr(rateLimitKey);
+      
+      if (currentRequests === 1) {
+        await redisClient.expire(rateLimitKey, 60); // 1 minute window
+      }
+      // Max 300 seen events per minute (allows fast scrolling, blocks infinite loops)
+      return currentRequests <= 300; 
+    } catch (error) {
+      logger.error(`❌ CacheService Seen Socket Rate Limit Error: ${error.message}`);
+      return true; // Fail open
+    }
+  },
+
+  // 🔥 NEW: Protects DB from rapid connect/disconnect toggling scripts
+  checkSocketConnectionLimit: async (userId) => {
+    try {
+      if (!redisClient || !redisClient.isReady) return true; 
+      const rateLimitKey = `chat_rate_limit:socket_conn:${userId}`;
+      const currentRequests = await redisClient.incr(rateLimitKey);
+      
+      if (currentRequests === 1) {
+        await redisClient.expire(rateLimitKey, 60);
+      }
+      // Max 30 connects/disconnects per minute
+      return currentRequests <= 30; 
+    } catch (error) {
+      logger.error(`❌ CacheService Connection Socket Rate Limit Error: ${error.message}`);
+      return true; 
+    }
   }
 };
 

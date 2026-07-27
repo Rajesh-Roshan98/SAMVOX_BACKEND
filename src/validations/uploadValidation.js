@@ -12,14 +12,14 @@ const uploadValidation = {
     cropWidth: Joi.number().integer().min(10).optional(),
     cropHeight: Joi.number().integer().min(10).optional(),
     avatarUrl: Joi.string().uri().max(APP_CONSTANTS.VALIDATION.AVATAR_URL_MAX_LENGTH).optional()
-  }).min(1), // 🔥 NEW: Prevents completely empty JSON bodies
+  }), // 🔥 FIXED: Removed .min(1) to allow pure image uploads
 
   // ==========================================
   // 2. Cover Image Schema
   // ==========================================
   coverSchema: Joi.object({
     coverUrl: Joi.string().uri().max(APP_CONSTANTS.VALIDATION.COVER_IMAGE_URL_MAX_LENGTH).optional()
-  }).min(1), // 🔥 NEW: Prevents completely empty JSON bodies
+  }), // 🔥 FIXED: Removed .min(1) to allow pure image uploads
 
   // ==========================================
   // 3. Chat Media Schema
@@ -29,7 +29,7 @@ const uploadValidation = {
     type: Joi.string().max(100).optional(),
     fileName: Joi.string().max(255).optional(),
     size: Joi.number().positive().optional()
-  }).min(1), // 🔥 NEW: Prevents completely empty JSON bodies
+  }), // 🔥 FIXED: Removed .min(1)
 
   // ==========================================
   // 4. Voice Note Schema
@@ -37,7 +37,7 @@ const uploadValidation = {
   voiceSchema: Joi.object({
     audioUrl: Joi.string().uri().max(APP_CONSTANTS.VALIDATION.VOICE_URL_MAX_LENGTH).optional(),
     duration: Joi.number().min(0).optional()
-  }).min(1), // 🔥 NEW: Prevents completely empty JSON bodies
+  }), // 🔥 FIXED: Removed .min(1)
 
   // ==========================================
   // 5. Group Icon Schema (🔥 Requires Group ID)
@@ -60,7 +60,7 @@ const uploadValidation = {
     fileName: Joi.string().max(255).optional(),
     mimeType: Joi.string().max(100).optional(),
     size: Joi.number().positive().optional()
-  }).min(1) // 🔥 NEW: Prevents completely empty JSON bodies
+  }) // 🔥 FIXED: Removed .min(1)
 };
 
 module.exports = uploadValidation;
