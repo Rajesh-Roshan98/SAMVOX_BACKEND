@@ -24,6 +24,10 @@ const cacheKeys = {
   // ==========================================
   CHAT_METADATA: (chatId) => `chat:meta:${chatId}`,
   GROUP_DETAILS: (groupId) => `group:details:${groupId}`,
+
+  // 🔥 NEW: Chat Module Keys (As per Teacher's Strategy)
+  CHAT_LIST: (userId) => `chat:list:${userId}`,
+  CHAT_DETAIL: (chatId) => `chat:detail:${chatId}`,
   
   // ==========================================
   // 🔥 NEW: Group Module Cache Keys (For cacheService.js)

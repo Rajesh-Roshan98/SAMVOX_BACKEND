@@ -68,10 +68,54 @@ const MessageEmitters = {
     socketHelpers.emitToRoom(targetId.toString(), SOCKET_EVENTS.MESSAGE_MENTION, payload);
   },
 
-  // Fallback for Pinning (Using a dynamic string if not yet in socketEvents.js)
   emitMessagePinned: (targetId, payload) => {
     logger.info(`📡 Broadcasting PINNED message in room: ${targetId}`);
     socketHelpers.emitToRoom(targetId.toString(), SOCKET_EVENTS.MESSAGE_PINNED, payload);
+  },
+
+  // ==========================================
+  // 🔥 NEW: Chat Container Socket Emitters
+  // Required to handle the events dispatched by chatEvents.js without crashing
+  // ==========================================
+
+  emitChatCreated: (targetId, payload) => {
+    logger.info(`📡 Broadcasting CHAT CREATED in room: ${targetId}`);
+    socketHelpers.emitToRoom(targetId.toString(), SOCKET_EVENTS.CHAT_CREATED, payload);
+  },
+
+  emitChatUpdated: (targetId, payload) => {
+    logger.info(`📡 Broadcasting CHAT UPDATED in room: ${targetId}`);
+    socketHelpers.emitToRoom(targetId.toString(), SOCKET_EVENTS.CHAT_UPDATED, payload);
+  },
+
+  emitChatArchived: (targetId, payload) => {
+    logger.info(`📡 Broadcasting CHAT ARCHIVED in room: ${targetId}`);
+    socketHelpers.emitToRoom(targetId.toString(), SOCKET_EVENTS.CHAT_ARCHIVED, payload);
+  },
+
+  emitChatMuted: (targetId, payload) => {
+    logger.info(`📡 Broadcasting CHAT MUTED in room: ${targetId}`);
+    socketHelpers.emitToRoom(targetId.toString(), SOCKET_EVENTS.CHAT_MUTED, payload);
+  },
+
+  emitChatPinned: (targetId, payload) => {
+    logger.info(`📡 Broadcasting CHAT PINNED in room: ${targetId}`);
+    socketHelpers.emitToRoom(targetId.toString(), SOCKET_EVENTS.CHAT_PINNED, payload);
+  },
+
+  emitChatDeleted: (targetId, payload) => {
+    logger.info(`📡 Broadcasting CHAT DELETED in room: ${targetId}`);
+    socketHelpers.emitToRoom(targetId.toString(), SOCKET_EVENTS.CHAT_DELETED, payload);
+  },
+
+  emitChatRestored: (targetId, payload) => {
+    logger.info(`📡 Broadcasting CHAT RESTORED in room: ${targetId}`);
+    socketHelpers.emitToRoom(targetId.toString(), SOCKET_EVENTS.CHAT_RESTORED, payload);
+  },
+
+  emitChatCleared: (targetId, payload) => {
+    logger.info(`📡 Broadcasting CHAT CLEARED in room: ${targetId}`);
+    socketHelpers.emitToRoom(targetId.toString(), SOCKET_EVENTS.CHAT_CLEARED, payload);
   }
 };
 

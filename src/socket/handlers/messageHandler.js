@@ -1,7 +1,7 @@
 const chatRooms = require("../rooms/chatRooms");
 const groupRooms = require("../rooms/groupRooms");
 const MessageService = require("../../services/messageService");
-const CacheService = require("../../services/cacheService"); // 🔥 ADDED: Imported CacheService for rate limiting
+const CacheService = require("../../services/cacheService");
 const { SOCKET_EVENTS } = require("../../constants");
 const logger = require("../../config/loggerConfig");
 
@@ -13,26 +13,26 @@ const logger = require("../../config/loggerConfig");
 const messageHandler = (io, socket) => {
   
   // ==========================================
-  // 🔥 ROOM MANAGEMENT (Existing Logic Preserved)
+  // 🔥 ROOM MANAGEMENT (Upgraded for Unified Chat Containers)
   // ==========================================
   
-  // Frontend emits this when the user opens the app to subscribe to their active chats
   socket.on("join_active_chats", (chatIds, groupIds) => {
     if (chatIds && Array.isArray(chatIds)) {
-      chatIds.forEach(id => chatRooms.joinDirectChat(socket, id));
-      logger.info(`🔌 Socket ${socket.id} joined direct chats: ${chatIds.length}`);
+      // 🔥 UPGRADED: Uses the unified `joinChat` we just built to handle Direct & Group Chat containers securely
+      chatIds.forEach(id => chatRooms.joinChat(socket, id));
     }
     
+    // Kept for backward compatibility if older frontend components still send raw group IDs
     if (groupIds && Array.isArray(groupIds)) {
       groupIds.forEach(id => groupRooms.joinGroup(socket, id));
-      logger.info(`🔌 Socket ${socket.id} joined groups: ${groupIds.length}`);
+      logger.info(`🔌 Socket ${socket.id} joined legacy groups: ${groupIds.length}`);
     }
   });
 
-  // Frontend emits this when a user leaves a chat screen to save memory
   socket.on("leave_active_chats", (chatIds, groupIds) => {
     if (chatIds && Array.isArray(chatIds)) {
-      chatIds.forEach(id => socket.leave(id.toString()));
+      // 🔥 UPGRADED: Uses the unified `leaveChat` for the new safety null-checks
+      chatIds.forEach(id => chatRooms.leaveChat(socket, id));
     }
     if (groupIds && Array.isArray(groupIds)) {
       groupIds.forEach(id => socket.leave(id.toString()));
@@ -43,39 +43,55 @@ const messageHandler = (io, socket) => {
   // 🔥 ALL PHASES: REAL-TIME STATUS ACKNOWLEDGMENTS
   // ==========================================
 
-  /**
-   * Phase 1: Delivery Receipts
-   * Emitted by the frontend automatically when a message arrives on the user's device.
-   * We broadcast it straight back to the sender so they see the "Double Tick".
-   */
   socket.on(SOCKET_EVENTS.MESSAGE_DELIVERED, (payload) => {
+    if (!payload?.targetId) return; // 🔥 NEW: Protection against malformed packets
     try {
-      // payload expects: { messageId, targetId, userId }
-      // Broadcast to everyone in the room EXCEPT the person who just received it
       socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.MESSAGE_DELIVERED, payload);
     } catch (error) {
       logger.error(`❌ Socket Delivery Ack Error: ${error.message}`);
     }
   });
 
+  // 🔥 NEW: Added missing Phase 1 feature -> "Seen / Blue Ticks" relay
+  socket.on(SOCKET_EVENTS.MESSAGE_SEEN, (payload) => {
+    if (!payload?.targetId) return; // 🔥 NEW: Protection against malformed packets
+    try {
+      socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.MESSAGE_SEEN, payload);
+    } catch (error) {
+      logger.error(`❌ Socket Seen Ack Error: ${error.message}`);
+    }
+  });
+
+  // 🔥 NEW: Added missing real-time UI typing indicators
+  socket.on(SOCKET_EVENTS.TYPING_START, (payload) => {
+    if (!payload?.targetId) return; // 🔥 NEW: Protection against malformed packets
+    try {
+      socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.TYPING_START, payload);
+    } catch (error) {
+      logger.error(`❌ Socket Typing Start Error: ${error.message}`);
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.TYPING_END, (payload) => {
+    if (!payload?.targetId) return; // 🔥 NEW: Protection against malformed packets
+    try {
+      socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.TYPING_END, payload);
+    } catch (error) {
+      logger.error(`❌ Socket Typing End Error: ${error.message}`);
+    }
+  });
+
   // ==========================================
-  // 🔥 PHASE 3: FAST-PATH MESSAGING (Optional/Fallback)
+  // 🔥 PHASE 3: FAST-PATH MESSAGING (Preserved Exactly)
   // ==========================================
   
-  /**
-   * While your React app will mostly use the REST API (POST /api/v1/messages) to send messages
-   * (especially for attachments/media), some teachers/architectures prefer sending pure TEXT
-   * messages directly over WebSockets for maximum speed. This acts as that fallback.
-   */
   socket.on(SOCKET_EVENTS.MESSAGE_SEND, async (payload) => {
     try {
       if (payload && payload.content) {
         
         const userId = socket.user._id || socket.user.userId;
 
-        // ==========================================
-        // 🔥 CLEAN ARCHITECTURE: RATE LIMIT CHECK
-        // ==========================================
+        // Clean Architecture: Rate Limit Check
         const isAllowed = await CacheService.checkSocketMessageLimit(userId);
         
         if (!isAllowed) {
@@ -87,32 +103,26 @@ const messageHandler = (io, socket) => {
           return; // ⛔ STOP EXECUTION HERE to prevent DB spam
         }
 
-        // ==========================================
-        // 🔥 TEACHER'S FIX: PREVENT SENDER IMPERSONATION
-        // ==========================================
-        // We completely ignore payload.sender from the frontend.
-        // Instead, we inject the verified ID from the authenticated socket middleware.
+        // Teacher's Fix: Prevent Sender Impersonation
         const securePayload = {
           ...payload,
           sender: userId 
         };
 
-        // Passes the SECURE payload straight into the MessageService we just perfected
         await MessageService.sendMessage(securePayload);
-        // The Service handles the DB save, Cache clear, and eventBus emission automatically!
       }
     } catch (error) {
       logger.error(`❌ Socket Message Send Error: ${error.message}`);
-      // Notify the sender that their socket message failed
       socket.emit("message:error", { error: "Failed to send message via socket" });
     }
   });
 
   // ==========================================
-  // 🔥 ADDED: MUTATIONS & INTERACTIONS RELAY
+  // 🔥 MUTATIONS & INTERACTIONS RELAY (Preserved Exactly)
   // ==========================================
 
   socket.on(SOCKET_EVENTS.MESSAGE_RECEIVED, (payload) => {
+    if (!payload?.targetId) return; // 🔥 NEW: Protection against malformed packets
     try {
       socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.MESSAGE_RECEIVED, payload);
     } catch (error) {
@@ -121,6 +131,7 @@ const messageHandler = (io, socket) => {
   });
 
   socket.on(SOCKET_EVENTS.MESSAGE_EDITED, (payload) => {
+    if (!payload?.targetId) return; // 🔥 NEW: Protection against malformed packets
     try {
       socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.MESSAGE_EDITED, payload);
     } catch (error) {
@@ -129,6 +140,7 @@ const messageHandler = (io, socket) => {
   });
 
   socket.on(SOCKET_EVENTS.MESSAGE_DELETED, (payload) => {
+    if (!payload?.targetId) return; // 🔥 NEW: Protection against malformed packets
     try {
       socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.MESSAGE_DELETED, payload);
     } catch (error) {
@@ -137,13 +149,13 @@ const messageHandler = (io, socket) => {
   });
 
   socket.on(SOCKET_EVENTS.MESSAGE_REACTION, (payload) => {
+    if (!payload?.targetId) return; // 🔥 NEW: Protection against malformed packets
     try {
       socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.MESSAGE_REACTION, payload);
     } catch (error) {
       logger.error(`❌ Socket Reaction Relay Error: ${error.message}`);
     }
   });
-
 };
 
 module.exports = messageHandler;

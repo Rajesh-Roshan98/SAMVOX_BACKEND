@@ -54,7 +54,9 @@ const APP_CONSTANTS = Object.freeze({
   // Caching (in Seconds)
   PROFILE_CACHE_TTL: 3600, // 1 hour
   MESSAGE_CACHE_TTL: 1800, // 🔥 NEW: 30 minutes for chat history
-
+  CHAT_CACHE_TTL: 300,        // 5 minutes for the inbox list (changes frequently)
+  CHAT_DETAIL_CACHE_TTL: 1800, // 30 minutes for chat settings/metadata
+  
   // ========================
   // GROUP MODULE CONSTANTS
   // ========================
@@ -69,6 +71,17 @@ const APP_CONSTANTS = Object.freeze({
     MAX_SEARCH_LENGTH: 50,
     INVITE_CODE_LENGTH: 16,
   },
+
+  // ========================
+  // CHAT MODULE CONSTANTS
+  // ========================
+  CHAT: {
+    MAX_PINNED_CHATS: 5, // Prevents UI and DB sorting chaos
+    TYPES: {             
+      DIRECT: "direct",
+      GROUP: "group"
+    }
+  },  
 
   VALIDATION: {
     NAME_MIN_LENGTH: 2,

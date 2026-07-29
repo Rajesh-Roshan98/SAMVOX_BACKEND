@@ -164,6 +164,25 @@ exports.messageLimiter = (req, res, next) => {
   return _messageLimiter(req, res, next);
 };
 
+let _chatLimiter;
+/**
+ * Chat Rate Limiter
+ * Applied to chat container routes (Create, Archive, Pin, Mute) to prevent DB spam.
+ */
+exports.chatLimiter = (req, res, next) => {
+  if (!_chatLimiter) {
+    _chatLimiter = rateLimit({
+      windowMs: rateLimitConfig.chat.windowMs,
+      max: rateLimitConfig.chat.max,
+      standardHeaders: true, legacyHeaders: false, validate: false, 
+      store: getLimiterStore('chat'), 
+      keyGenerator: hybridKeyGenerator, // 🔥 Uses User ID perfectly
+      handler: createRateLimitHandler(rateLimitConfig.chat.message)
+    });
+  }
+  return _chatLimiter(req, res, next);
+};
+
 let _profileLimiter;
 exports.profileLimiter = (req, res, next) => {
   if (!_profileLimiter) {

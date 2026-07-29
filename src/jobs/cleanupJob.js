@@ -5,6 +5,7 @@ const path = require("path"); // 🔥 NEW: For resolving directory paths
 const User = require("../models/User");
 const Message = require("../models/Message");
 const Group = require("../models/Group");
+const Chat = require("../models/Chat"); // 🔥 NEW: Added Chat model for Direct Chat cleanup
 
 // 🔥 NEW: Added Models for comprehensive system garbage collection
 const Otp = require("../models/Otp");
@@ -121,13 +122,44 @@ const startCleanupJob = () => {
         logger.info(`✅ [CRON] Purged ${softDeletedResult.deletedCount} permanently deleted messages (older than 30 days).`);
       }
 
-      // 🔥 NEW: Hard-delete Groups that were soft-deleted more than 30 days ago
-      const deletedGroupsResult = await Group.deleteMany({
-        isDeleted: true, // Targets the soft-delete flag set by your groupRepository
-        updatedAt: { $lt: thirtyDaysAgo }
-      });
-      if (deletedGroupsResult.deletedCount > 0) {
+      // ==========================================
+      // 🔥 UPGRADED: Cascade Clear & Delete Groups
+      // ==========================================
+      const groupsToDelete = await Group.find({ 
+        isDeleted: true, 
+        updatedAt: { $lt: thirtyDaysAgo } 
+      }).select('_id');
+
+      if (groupsToDelete.length > 0) {
+        const groupIds = groupsToDelete.map(g => g._id);
+        
+        // Step A: Clear all messages belonging to these groups
+        const clearedGroupMsgs = await Message.deleteMany({ groupId: { $in: groupIds } });
+        if (clearedGroupMsgs.deletedCount > 0) logger.info(`✅ [CRON] Cascade cleared ${clearedGroupMsgs.deletedCount} messages from deleted groups.`);
+
+        // Step B: Hard-delete the group containers
+        const deletedGroupsResult = await Group.deleteMany({ _id: { $in: groupIds } });
         logger.info(`✅ [CRON] Purged ${deletedGroupsResult.deletedCount} permanently deleted groups (older than 30 days).`);
+      }
+
+      // ==========================================
+      // 🔥 UPGRADED: Cascade Clear & Delete Direct Chats
+      // ==========================================
+      const chatsToDelete = await Chat.find({ 
+        isDeleted: true, 
+        updatedAt: { $lt: thirtyDaysAgo } 
+      }).select('_id');
+
+      if (chatsToDelete.length > 0) {
+        const chatIds = chatsToDelete.map(c => c._id);
+        
+        // Step A: Clear all messages belonging to these direct chats
+        const clearedChatMsgs = await Message.deleteMany({ chatId: { $in: chatIds } });
+        if (clearedChatMsgs.deletedCount > 0) logger.info(`✅ [CRON] Cascade cleared ${clearedChatMsgs.deletedCount} messages from deleted direct chats.`);
+
+        // Step B: Hard-delete the direct chat containers
+        const deletedChatsResult = await Chat.deleteMany({ _id: { $in: chatIds } });
+        logger.info(`✅ [CRON] Purged ${deletedChatsResult.deletedCount} permanently deleted direct chats (older than 30 days).`);
       }
 
       // Note for future implementation:

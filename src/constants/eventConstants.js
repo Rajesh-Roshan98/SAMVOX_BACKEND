@@ -32,6 +32,20 @@ const EVENT_CONSTANTS = Object.freeze({
   },
 
   // ==========================================
+  // Chat Container Events (Event Bus)
+  // ==========================================
+  CHAT: {
+    CREATED: "internal:chat:created",
+    UPDATED: "internal:chat:updated",
+    DELETED: "internal:chat:deleted",
+    ARCHIVED: "internal:chat:archived",
+    MUTED: "internal:chat:muted",
+    PINNED: "internal:chat:pinned",
+    // 🔥 NEW: Added to support the new Restore function in ChatService
+    RESTORED: "internal:chat:restored",
+  },
+
+  // ==========================================
   // Group Events
   // ==========================================
   GROUP: {

@@ -23,6 +23,13 @@ const rateLimitConfig = Object.freeze({
     message: "You are sending messages too quickly. Please slow down.",
   }),
 
+  // 🔥 NEW: Chat Rate Limit (Prevents spamming chat creation, muting, pinning, etc.)
+  chat: Object.freeze({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 50,                  // Max 50 chat list/setting actions per 15 mins
+    message: "Too many chat actions. Please wait a moment and try again.",
+  }),
+
   // 🔥 NEW: Critical for Chat Apps (Prevents Cloudinary Spam & Bandwidth Drain)
   upload: Object.freeze({
     windowMs: 60 * 60 * 1000, // 1 hour

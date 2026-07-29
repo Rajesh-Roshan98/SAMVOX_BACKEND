@@ -16,7 +16,8 @@ const Message = require("../../models/Message");
 const Group = require("../../models/Group");
 
 // 🧰 Constants
-const {ROLES, MESSAGE_TYPES} = require("../../constants");
+// 🔥 UPGRADED: Imported APP_CONSTANTS to enforce schema rules for Chat seeding
+const { ROLES, MESSAGE_TYPES, APP_CONSTANTS } = require("../../constants");
 
 const seedDatabase = async () => {
   try {
@@ -48,7 +49,6 @@ const seedDatabase = async () => {
         username: "admin_master",
         email: "admin@chat.local",
         password: hashedPassword,
-        // 🔥 FIX: Mapped your old firstName/lastName to the new unified 'name' field
         name: "System Admin",
         role: ROLES.SYSTEM.ADMIN || "admin",
         status: "online",
@@ -105,24 +105,61 @@ const seedDatabase = async () => {
         }
       ]);
 
-      // Create a 1-on-1 Chat
+      // ==========================================
+      // 🔥 UPGRADED: Create a 1-on-1 Chat Container
+      // ==========================================
+      const sortedDirectIds = [users[0]._id.toString(), users[3]._id.toString()].sort();
       const directChat = await Chat.create({
-        participants: [users[0]._id, users[3]._id] 
+        chatType: APP_CONSTANTS.CHAT.TYPES.DIRECT,
+        participants: [
+          { userId: users[0]._id, role: ROLES.GROUP.MEMBER },
+          { userId: users[3]._id, role: ROLES.GROUP.MEMBER }
+        ],
+        metadata: {
+          directChatKey: `${sortedDirectIds[0]}_${sortedDirectIds[1]}`
+        },
+        unreadCounts: {
+          [users[0]._id.toString()]: 0,
+          [users[3]._id.toString()]: 0
+        }
       });
 
-      // Create a Group Chat
+      // Create a Group
       const projectGroup = await Group.create({
         name: "Cloud Security & UBA Research",
         description: "Detecting and Preventing Data Exfiltration in Cloud",
         creator: users[0]._id,
         admins: [users[0]._id],
-        // 🔥 UPDATED: Perfectly matches your new Group schema (Array of Objects with Roles)
         members: [
           { user: users[0]._id, role: ROLES.GROUP.CREATOR || "creator" },
           { user: users[1]._id, role: ROLES.GROUP.MEMBER || "member" },
           { user: users[2]._id, role: ROLES.GROUP.MEMBER || "member" }
         ], 
         isPublic: false
+      });
+
+      // ==========================================
+      // 🔥 NEW: Create the corresponding Group Chat Container 
+      // (As per Teacher's rules, Chat is the ultimate container for messages)
+      // ==========================================
+      const groupChat = await Chat.create({
+        chatType: APP_CONSTANTS.CHAT.TYPES.GROUP,
+        groupId: projectGroup._id,
+        createdBy: users[0]._id,
+        participants: [
+          { userId: users[0]._id, role: ROLES.GROUP.CREATOR },
+          { userId: users[1]._id, role: ROLES.GROUP.MEMBER },
+          { userId: users[2]._id, role: ROLES.GROUP.MEMBER }
+        ],
+        metadata: {
+          chatName: projectGroup.name,
+          chatDescription: projectGroup.description
+        },
+        unreadCounts: {
+          [users[0]._id.toString()]: 0,
+          [users[1]._id.toString()]: 0,
+          [users[2]._id.toString()]: 0
+        }
       });
 
       // Create Messages (Testing the new mediaDetails backpack!)
@@ -136,8 +173,9 @@ const seedDatabase = async () => {
           readBy: [users[0]._id]
         },
         {
-          targetId: projectGroup._id,
-          targetModel: "Group",
+          // 🔥 FIXED: Point targetId to the Chat Container instead of the Group model
+          targetId: groupChat._id,
+          targetModel: "Chat",
           sender: users[0]._id,
           type: MESSAGE_TYPES.DOCUMENT || "document",
           content: "Here is the latest technical seminar report on Ethical Issues in IT.",
@@ -149,8 +187,9 @@ const seedDatabase = async () => {
           }
         },
         {
-          targetId: projectGroup._id,
-          targetModel: "Group",
+          // 🔥 FIXED: Point targetId to the Chat Container
+          targetId: groupChat._id,
+          targetModel: "Chat",
           sender: users[1]._id,
           type: MESSAGE_TYPES.AUDIO || "audio",
           mediaUrl: "cloudinary_url_here",
@@ -165,7 +204,6 @@ const seedDatabase = async () => {
         // 🔥 NEW: SEEDING PHASE 1, 2, AND 3 FEATURES
         // ==========================================
         {
-          // Phase 1: Reactions, Status Tracking, SeenBy
           targetId: directChat._id,
           targetModel: "Chat",
           sender: users[0]._id, 
@@ -176,9 +214,9 @@ const seedDatabase = async () => {
           seenBy: [{ userId: users[3]._id, seenAt: new Date() }]
         },
         {
-          // Phase 2 & 3: Mentions, Pinned, and Poll
-          targetId: projectGroup._id,
-          targetModel: "Group",
+          // 🔥 FIXED: Point targetId to the Chat Container
+          targetId: groupChat._id,
+          targetModel: "Chat",
           sender: users[0]._id,
           type: MESSAGE_TYPES.POLL || "poll",
           content: "When should we schedule the next UBA platform review? Note: the role-based admin and user logic is already defined.",
@@ -193,7 +231,6 @@ const seedDatabase = async () => {
           pinned: true 
         },
         {
-          // Phase 3: Location and Disappearing Messages
           targetId: directChat._id,
           targetModel: "Chat",
           sender: users[3]._id,
@@ -205,18 +242,26 @@ const seedDatabase = async () => {
             address: "GIET University Campus"
           },
           isDisappearing: true,
-          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) // Expires in 24 hours
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) 
         }
       ]);
 
-      // Update Last Messages for Inbox Sorting
-      directChat.lastMessage = messages[0]._id;
+      // ==========================================
+      // 🔥 UPGRADED: Update Last Messages including lastMessageSender
+      // ==========================================
+      // messages[5] is the Location message sent in the Direct Chat
+      directChat.lastMessage = messages[5]._id;
+      directChat.lastMessageSender = messages[5].sender;
+      directChat.lastMessageAt = new Date(); // 🔥 NEW: Required for sorting
       await directChat.save();
 
-      projectGroup.lastMessage = messages[2]._id;
-      await projectGroup.save();
+      // messages[4] is the Poll message sent in the Group Chat
+      groupChat.lastMessage = messages[4]._id;
+      groupChat.lastMessageSender = messages[4].sender;
+      groupChat.lastMessageAt = new Date(); // 🔥 NEW: Required for sorting
+      await groupChat.save();
       
-      console.log("✉️ Seeded messages with new mediaDetails metadata and Phase 1-3 features.");
+      console.log("✉️ Seeded messages and Conversation Containers successfully.");
     }
 
     console.log("🎉 Seeding completed successfully!");

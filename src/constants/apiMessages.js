@@ -46,6 +46,24 @@ const API_MESSAGES = Object.freeze({
   SEARCH_SUCCESS: "Search completed successfully",
   HARD_DELETED: "Message permanently deleted from database",
 
+  // ==========================================
+  // Chat Module (Conversation Containers)
+  // ==========================================
+  CHAT_CREATED: "Chat created successfully.",
+  CHAT_FETCHED: "Chat details retrieved successfully.",
+  CHAT_LIST_FETCHED: "Chat list retrieved successfully.",
+  CHAT_ARCHIVED: "Chat archived successfully.",
+  CHAT_UNARCHIVED: "Chat unarchived successfully.",
+  CHAT_MUTED: "Chat muted successfully.",
+  CHAT_UNMUTED: "Chat unmuted successfully.",
+  CHAT_PINNED: "Chat pinned successfully.",
+  CHAT_UNPINNED: "Chat unpinned successfully.",
+  CHAT_DELETED: "Chat deleted for you successfully.",
+  CHAT_RESTORED: "Chat restored successfully.",
+  CHAT_CLEARED: "Chat history cleared successfully.",
+  CHAT_LOCKED: "Chat has been locked.",
+  CHAT_UNLOCKED: "Chat has been unlocked.",
+
   // Group Module
   // Core Operations
   GROUP_CREATED: "Group created successfully.",

@@ -91,10 +91,22 @@ const registerGroupEvents = (eventBus) => {
   });
 
   // 🔥 CORRECTED: Matches teacher's exact 'MEMBER_REMOVED'
-  eventBus.on(EVENT_CONSTANTS.GROUP.MEMBER_REMOVED, (payload) => {
-    // payload expects: { groupId, removedUserId, removedBy }
-    // Emit to the group that someone was kicked/removed
-    GroupEmitters.emitMemberRemoved(payload.groupId, payload);
+  // UPDATED to include the Push Notification queue addition
+  eventBus.on(EVENT_CONSTANTS.GROUP.MEMBER_REMOVED, async (payload) => {
+    try {
+      // payload expects: { groupId, removedUserId, removedBy }
+      // Emit to the group that someone was kicked/removed
+      GroupEmitters.emitMemberRemoved(payload.groupId, payload);
+      
+      // 🔥 NEW: Trigger the notification queue for removal
+      await notificationQueue.add(JOBS.PUSH_GROUP_REMOVED || "push_group_removed", {
+        groupId: payload.groupId,
+        targetUserId: payload.removedUserId,
+        senderId: payload.removedBy
+      });
+    } catch (error) {
+      logger.error(`❌ Error queueing member removed notification: ${error.message}`);
+    }
   });
 
   eventBus.on(EVENT_CONSTANTS.GROUP.MEMBER_LEFT, (payload) => {

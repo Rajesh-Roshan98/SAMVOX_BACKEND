@@ -1,13 +1,21 @@
 const Group = require("../models/Group");
+const ChatRepository = require("./chatRepository"); // Import chat repo here
+const mongoose = require("mongoose");
 const { ROLES } = require("../constants"); // 🔥 NEW: Imported for secure role assignment
 
 const GroupRepository = {
   /**
    * Creates a new group chat document.
    * @param {Object} groupData - The initial configuration of the group (name, admin, etc.).
+   * @param {Object} session - Optional MongoDB transaction session.
    * @returns {Promise<Object>} The created group document.
    */
-  createGroup: async (groupData) => {
+  createGroup: async (groupData, session = null) => {
+    if (session) {
+      // Mongoose requires an array payload when passing a session to create()
+      const createdGroups = await Group.create([groupData], { session });
+      return createdGroups[0];
+    }
     return await Group.create(groupData);
   },
 
@@ -183,6 +191,28 @@ const GroupRepository = {
       { $set: { creator: newOwnerId } },
       { new: true, lean: true }
     );
+  },
+
+  createGroupWithChat: async (groupData, chatContainerPayload) => {
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+      // Create group using session
+      const createdGroups = await Group.create([groupData], { session });
+      const group = createdGroups[0];
+
+      // Link and create chat container using session
+      chatContainerPayload.groupId = group._id;
+      await ChatRepository.createChat(chatContainerPayload, session);
+
+      await session.commitTransaction();
+      return group;
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    } finally {
+      session.endSession();
+    }
   }
 };
 

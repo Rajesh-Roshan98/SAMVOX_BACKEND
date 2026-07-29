@@ -1,29 +1,24 @@
 const crypto = require("crypto");
 const GroupRepository = require("../repositories/groupRepository");
 const MessageRepository = require("../repositories/messageRepository"); // 🔥 NEW: Imported for message search
+const ChatRepository = require("../repositories/chatRepository"); // 🔥 NEW: Imported to generate the Chat Container
 const AccessControl = require("../permissions/accessControl");
 const PERMISSIONS = require("../permissions/permissions");
 
 // 🔥 NEW: Imported your DTO and Mapper for Skinny Controller architecture
 const GroupDTO = require("../dto/group.dto");
 const GroupMapper = require("../mappers/groupMapper");
+const ChatDTO = require("../dto/chat.dto"); // 🔥 NEW: Imported to map the Group into a Chat payload
 
 // 🔥 NEW: Imported your enterprise infrastructure
 const NotificationService = require("./notificationService");
 const PaginationService = require("./paginationService");
 const CacheService = require("./cacheService");
 const eventBus = require("../events/eventBus");
-const { 
-  EVENT_CONSTANTS, 
-  NOTIFICATION_TYPES, 
-  ERROR_CODES, 
-  ROLES, 
-  APP_CONSTANTS 
-} = require("../constants");
+const { EVENT_CONSTANTS, NOTIFICATION_TYPES, ERROR_CODES, ROLES, APP_CONSTANTS, STATUS_CODES, API_MESSAGES } = require("../constants");
 
-// 🔥 NEW: Imported your beautiful centralized constants
-const STATUS_CODES = require("../constants/statusCodes"); // Adjust path if needed
-const API_MESSAGES = require("../constants/apiMessages"); // Adjust path if needed
+// 🔥 NEW: Imported ApiError for strict enterprise error throwing
+const ApiError = require("../utils/ApiError");
 
 const GroupService = {
 
@@ -34,10 +29,11 @@ const GroupService = {
   createGroup: async (body, currentUserId) => {
     // 1. Transform raw body data using the DTO safely inside the service
     const groupData = GroupDTO.toCreateGroup(body, currentUserId);
+    const chatContainerPayload = ChatDTO.toCreateGroupChat(body, currentUserId);
     
-    // 2. Database Operation
-    const group = await GroupRepository.createGroup(groupData);
-    
+    // 2. Database Operation (Atomic transaction handled inside GroupRepository)
+    const group = await GroupRepository.createGroupWithChat(groupData, chatContainerPayload);
+
     // 3. Added EventBus trigger
     eventBus.emit(EVENT_CONSTANTS.GROUP.CREATED, {
       groupId: group._id,
@@ -51,7 +47,7 @@ const GroupService = {
 
   getGroupById: async (groupId, userId) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 || API_MESSAGES.NOT_FOUND };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
     
     // Pass through the mapper to hide inviteCodes from non-admins
     return GroupMapper.toGroupDetailResponse(group, userId); 
@@ -59,10 +55,10 @@ const GroupService = {
 
   updateGroup: async ({ groupId, updatedBy, ...updateData }) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
 
     const canEdit = AccessControl.hasGroupPermission(group, updatedBy, PERMISSIONS.EDIT_GROUP_INFO);
-    if (!canEdit) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+    if (!canEdit) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
 
     // Use DTO to sanitize incoming update data
     const sanitizedData = GroupDTO.toUpdateGroup(updateData);
@@ -85,11 +81,11 @@ const GroupService = {
   // ==========================================
   updateGroupSettings: async ({ groupId, updatedBy, ...settingsData }) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
 
     // Strict Check: Managing settings is exclusively for Creators and Admins
     if (!AccessControl.canManageGroup(group, updatedBy)) {
-      throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+      throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
     }
 
     const sanitizedData = GroupDTO.toUpdateGroupSettings(settingsData);
@@ -105,12 +101,12 @@ const GroupService = {
   deleteGroup: async (groupId, requesterId) => {
     // Exact original logic
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: API_MESSAGES.NOT_FOUND };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
 
     // Strict Permission Check: Only Creators can delete
     const canDelete = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.DELETE_GROUP);
     if (!canDelete) {
-      throw { statusCode: STATUS_CODES.FORBIDDEN, message: API_MESSAGES.FORBIDDEN };
+      throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
     }
 
     // You would typically trigger an event here to delete all associated messages
@@ -133,10 +129,10 @@ const GroupService = {
 
   addMembers: async (groupId, requesterId, userIdsToAdd) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
 
     const canAdd = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.ADD_MEMBERS);
-    if (!canAdd) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+    if (!canAdd) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
 
     // ==========================================
     // 🔥 NEW: Teacher's "Prevent Duplicate Members" Rule
@@ -145,12 +141,12 @@ const GroupService = {
     const uniqueUsersToAdd = userIdsToAdd.filter(id => !existingMemberIds.includes(id.toString()));
 
     if (uniqueUsersToAdd.length === 0) {
-      throw { statusCode: STATUS_CODES.BAD_REQUEST, message: ERROR_CODES.GROUP_003 || "All users are already members of this group" };
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "All users are already members of this group", [], ERROR_CODES.GROUP_003);
     }
 
     // Check Capacity constraints against the UNIQUE list
     if (group.members.length + uniqueUsersToAdd.length > (group.maxMembers || APP_CONSTANTS.GROUP.MAX_MEMBERS)) {
-      throw { statusCode: STATUS_CODES.BAD_REQUEST, message: ERROR_CODES.GROUP_002 };
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.VALIDATION_ERROR, [], ERROR_CODES.GROUP_002);
     }
 
     // Pass only the unique users to the repository
@@ -174,7 +170,7 @@ const GroupService = {
   removeMember: async (groupId, requesterId, targetUserId) => {
     // EXACT original logic wrapping the repository call
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: API_MESSAGES.NOT_FOUND };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
 
     let result;
 
@@ -182,7 +178,7 @@ const GroupService = {
     if (requesterId.toString() === targetUserId.toString()) {
       // Prevent Creator from leaving without transferring
       if (group.creator.toString() === targetUserId.toString()) {
-        throw { statusCode: STATUS_CODES.BAD_REQUEST, message: ERROR_CODES.GROUP_011 || "Creator must transfer ownership before leaving" };
+        throw new ApiError(STATUS_CODES.BAD_REQUEST, "Creator must transfer ownership before leaving", [], ERROR_CODES.GROUP_011);
       }
       result = await GroupRepository.removeMember(groupId, targetUserId);
       eventBus.emit(EVENT_CONSTANTS.GROUP.MEMBER_LEFT, { groupId, userId: targetUserId });
@@ -191,12 +187,12 @@ const GroupService = {
       // 2. Is the requester trying to kick someone else? Check Permissions!
       const canKick = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.REMOVE_MEMBERS);
       if (!canKick) {
-        throw { statusCode: STATUS_CODES.FORBIDDEN, message: API_MESSAGES.FORBIDDEN };
+        throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
       }
 
       // 3. Prevent kicking the Creator
       if (group.creator.toString() === targetUserId.toString()) {
-        throw { statusCode: STATUS_CODES.FORBIDDEN, message: "The group creator cannot be removed" };
+        throw new ApiError(STATUS_CODES.FORBIDDEN, "The group creator cannot be removed", [], ERROR_CODES.GROUP_009);
       }
 
       result = await GroupRepository.removeMember(groupId, targetUserId);
@@ -226,10 +222,10 @@ const GroupService = {
 
   promoteAdmin: async (groupId, requesterId, targetUserId) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
 
     const canPromote = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.PROMOTE_ADMINS);
-    if (!canPromote) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+    if (!canPromote) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
 
     const updatedGroup = await GroupRepository.promoteAdmin(groupId, targetUserId);
 
@@ -245,13 +241,13 @@ const GroupService = {
 
   demoteAdmin: async (groupId, requesterId, targetUserId) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
 
     const canDemote = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.DEMOTE_ADMINS);
-    if (!canDemote) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+    if (!canDemote) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
 
     if (group.creator.toString() === targetUserId.toString()) {
-      throw { statusCode: STATUS_CODES.BAD_REQUEST, message: ERROR_CODES.GROUP_014 }; // Cannot demote creator
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.VALIDATION_ERROR, [], ERROR_CODES.GROUP_014); // Cannot demote creator
     }
 
     const updatedGroup = await GroupRepository.demoteAdmin(groupId, targetUserId);
@@ -264,10 +260,10 @@ const GroupService = {
 
   transferOwnership: async (groupId, requesterId, newOwnerId) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
 
     const canTransfer = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.TRANSFER_OWNERSHIP);
-    if (!canTransfer) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+    if (!canTransfer) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
 
     // Automatically ensure the new owner is an admin
     await GroupRepository.promoteAdmin(groupId, newOwnerId);
@@ -291,10 +287,10 @@ const GroupService = {
 
   generateInviteLink: async (groupId, requesterId) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
 
     const canManageLinks = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.MANAGE_INVITE_LINKS);
-    if (!canManageLinks) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+    if (!canManageLinks) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
 
     const inviteCode = crypto.randomBytes(8).toString("hex");
     const updatedGroup = await GroupRepository.updateGroup(groupId, { inviteCode });
@@ -305,10 +301,10 @@ const GroupService = {
 
   revokeInviteLink: async (groupId, requesterId) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
 
     const canManageLinks = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.MANAGE_INVITE_LINKS);
-    if (!canManageLinks) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+    if (!canManageLinks) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
 
     // $unset effectively removes the field, or set to null
     await GroupRepository.updateGroup(groupId, { inviteCode: null });
@@ -318,15 +314,15 @@ const GroupService = {
 
   joinViaInvite: async (inviteCode, userId) => {
     const group = await GroupRepository.findByInviteCode(inviteCode);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_007 || "Invalid or expired invite code" };
-    if (!group.allowMemberAdd && !group.isPublic) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_016 };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, "Invalid or expired invite code", [], ERROR_CODES.GROUP_007);
+    if (!group.allowMemberAdd && !group.isPublic) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_016);
 
     // Check capacity & duplication
     const isMember = group.members.some(m => m.user.toString() === userId.toString());
-    if (isMember) throw { statusCode: STATUS_CODES.BAD_REQUEST, message: ERROR_CODES.GROUP_003 };
+    if (isMember) throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.VALIDATION_ERROR, [], ERROR_CODES.GROUP_003);
 
     if (group.members.length >= (group.maxMembers || APP_CONSTANTS.GROUP.MAX_MEMBERS)) {
-      throw { statusCode: STATUS_CODES.BAD_REQUEST, message: ERROR_CODES.GROUP_002 };
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.VALIDATION_ERROR, [], ERROR_CODES.GROUP_002);
     }
 
     const updatedGroup = await GroupRepository.addMembers(group._id, [userId]);
@@ -344,7 +340,7 @@ const GroupService = {
 
   requestJoin: async ({ groupId, userId }) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
     
     if (group.isPublic) {
       // If it's public, just join them instantly instead of queueing a request
@@ -352,7 +348,7 @@ const GroupService = {
     }
 
     const isPending = group.pendingRequests?.some(r => r.user.toString() === userId.toString());
-    if (isPending) throw { statusCode: STATUS_CODES.BAD_REQUEST, message: ERROR_CODES.GROUP_005 };
+    if (isPending) throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.VALIDATION_ERROR, [], ERROR_CODES.GROUP_005);
 
     await GroupRepository.addJoinRequest(groupId, userId);
     
@@ -367,13 +363,13 @@ const GroupService = {
 
   approveRequest: async (groupId, requesterId, targetUserId) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
 
     const canApprove = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.MANAGE_JOIN_REQUESTS);
-    if (!canApprove) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+    if (!canApprove) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
 
     if (group.members.length >= (group.maxMembers || APP_CONSTANTS.GROUP.MAX_MEMBERS)) {
-      throw { statusCode: STATUS_CODES.BAD_REQUEST, message: ERROR_CODES.GROUP_002 };
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.VALIDATION_ERROR, [], ERROR_CODES.GROUP_002);
     }
 
     const updatedGroup = await GroupRepository.approveRequest(groupId, targetUserId);
@@ -393,10 +389,10 @@ const GroupService = {
 
   rejectRequest: async (groupId, requesterId, targetUserId) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
 
     const canReject = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.MANAGE_JOIN_REQUESTS);
-    if (!canReject) throw { statusCode: STATUS_CODES.FORBIDDEN, message: ERROR_CODES.GROUP_009 };
+    if (!canReject) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
 
     await GroupRepository.rejectRequest(groupId, targetUserId);
     
@@ -424,7 +420,7 @@ const GroupService = {
 
   searchMembers: async (groupId, searchQuery, page, limit) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
 
     const lowerQuery = searchQuery.toLowerCase();
     
@@ -443,18 +439,18 @@ const GroupService = {
 
   searchGroupMessages: async (groupId, searchQuery, userId, page, limit) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
 
     // Verify user is a member before letting them search messages
     const isMember = group.members.some(m => (m.user._id ? m.user._id.toString() : m.user.toString()) === userId.toString());
-    if (!isMember) throw { statusCode: STATUS_CODES.FORBIDDEN, message: API_MESSAGES.FORBIDDEN };
+    if (!isMember) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
 
     return await MessageRepository.searchMessagesInGroup(groupId, searchQuery, page, limit);
   },
 
   getGroupStats: async (groupId) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw { statusCode: STATUS_CODES.NOT_FOUND, message: ERROR_CODES.GROUP_001 };
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
 
     return {
       totalMembers: group.members.length,
@@ -482,7 +478,7 @@ const GroupService = {
     if (action === "promote") return await GroupService.promoteAdmin(groupId, actionBy, targetUserId);
     if (action === "demote") return await GroupService.demoteAdmin(groupId, actionBy, targetUserId);
     
-    throw { statusCode: STATUS_CODES.BAD_REQUEST, message: "Invalid member update action provided by socket" };
+    throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid member update action provided by socket", [], ERROR_CODES.SYS_000);
   }
 };
 

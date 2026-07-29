@@ -2,6 +2,9 @@ const { Queue, Worker } = require("bullmq");
 const envConfig = require("../config/envConfig");
 const logger = require("../config/loggerConfig");
 
+// 🔥 NEW: Import NotificationService to process DB notifications
+const NotificationService = require("../services/notificationService");
+
 // 🔥 Import the newly created queue constants
 const { NAMES, JOBS } = require("../constants");
 
@@ -51,11 +54,17 @@ if (envConfig.redisEnabled) {
 
         // Handles the new @mention notifications we added in Phase 2
         case JOBS.PUSH_MENTION: {
-          const { targetId } = job.data;
+          // Extracted the exact variables needed for the NotificationService
+          const { targetId, mentions, sender, _id } = job.data;
           
           // Future integration: Send a high-priority push bypassing standard mute settings
           
           logger.info(`🔔 Processed mention push notification for chat: ${targetId}`);
+
+          // 🔥 NEW: Trigger in-app database notification
+          if (mentions && sender) {
+            await NotificationService.notifyMentionedInGroup(mentions, sender, _id, targetId);
+          }
           break;
         }
 
@@ -67,12 +76,23 @@ if (envConfig.redisEnabled) {
           const { groupId, targetUsers, senderId } = job.data;
           // Target users is an array, we handle sending pushes to all of them
           logger.info(`🔔 Processed group invite push notification for ${targetUsers ? targetUsers.length : 0} users in group ${groupId}`);
+          
+          // 🔥 NEW: Trigger in-app database notification
+          if (targetUsers && senderId) {
+            await NotificationService.notifyAddedToGroup(targetUsers, senderId, groupId);
+          }
           break;
         }
 
         case JOBS.PUSH_GROUP_ROLE_CHANGE: {
           const { groupId, targetUserId, newRole } = job.data;
           logger.info(`🔔 Processed role change push notification for user ${targetUserId} to ${newRole}`);
+          
+          // 🔥 NEW: Trigger in-app database notification for ownership transfer
+          if (newRole === "creator") {
+            // We pass groupId twice here to fulfill reference ID requirements until the senderId is fully injected
+            await NotificationService.notifyOwnershipTransferred(targetUserId, groupId, groupId); 
+          }
           break;
         }
 
@@ -85,6 +105,30 @@ if (envConfig.redisEnabled) {
         case JOBS.PUSH_GROUP_REQUEST_APPROVED: {
           const { groupId, userId, approvedBy } = job.data;
           logger.info(`🔔 Processed request approved push notification for user ${userId} in group ${groupId}`);
+          break;
+        }
+
+        // ==========================================
+        // 🔥 ADDED: New triggers for Chat and Group Removal
+        // ==========================================
+
+        case JOBS.PUSH_CHAT_CREATED: {
+          const { chatId, targetUsers, senderId } = job.data;
+          logger.info(`🔔 Processed chat created notification for chat ${chatId}`);
+          
+          if (targetUsers && senderId) {
+            await NotificationService.notifyAddedToChat(targetUsers, senderId, chatId);
+          }
+          break;
+        }
+
+        case JOBS.PUSH_GROUP_REMOVED: {
+          const { groupId, targetUserId, senderId } = job.data;
+          logger.info(`🔔 Processed group removed push notification for user ${targetUserId} in group ${groupId}`);
+          
+          if (targetUserId && senderId) {
+            await NotificationService.notifyRemovedFromGroup(targetUserId, senderId, groupId);
+          }
           break;
         }
 

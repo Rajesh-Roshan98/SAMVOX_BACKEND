@@ -9,6 +9,11 @@ const NOTIFICATION_TYPES = Object.freeze({
   SYSTEM_ALERT: "system_alert", // e.g., maintenance warnings
 
   // ========================
+  // CHAT MODULE NOTIFICATIONS
+  // ========================
+  CHAT_CREATED: "chat_created", // "User [X] started a new chat with you"
+  
+  // ========================
   // NEW: GROUP MODULE NOTIFICATIONS
   // ========================
   GROUP_JOIN_REQUEST: "group_join_request",         // "User [X] requested to join [Group]"

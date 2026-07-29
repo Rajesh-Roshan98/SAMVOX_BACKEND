@@ -52,7 +52,8 @@ const CacheService = {
     // 🔥 UPDATED: Now calling from cacheKeys instead of a hardcoded string
     const pattern = cacheKeys.getChatPatternKey(targetId);
     
-    console.log(`🧹 Invalidating message cache for chat: ${targetId}`);
+    // 🔥 FIXED: Converted from console.log to logger.info
+    logger.info(`🧹 Invalidating message cache for chat: ${targetId}`);
     await CacheService.deletePattern(pattern);
   },
 
@@ -86,6 +87,40 @@ const CacheService = {
   }, // 🔥 ADDED MISSING COMMA HERE
 
   // ==========================================
+  // 🔥 NEW: Chat Module Cache Helpers
+  // ==========================================
+
+  /**
+   * 1. CHAT LIST CACHE
+   * Invalidates the user's sidebar list of chats.
+   * Call this when a chat is created, pinned, archived, or deleted.
+   */
+  invalidateUserChatListCache: async (userId) => {
+    const key = typeof cacheKeys.CHAT_LIST === 'function'
+      ? cacheKeys.CHAT_LIST(userId)
+      : `chat:list:${userId}`;
+      
+    // 🔥 FIXED: Converted from console.log to logger.info
+    logger.info(`🧹 Invalidating chat list cache for user: ${userId}`);
+    await CacheService.delete(key);
+  },
+
+  /**
+   * 2. CHAT DETAIL CACHE
+   * Invalidates specific chat metadata (like mute settings).
+   * Call this when chat-level settings are updated.
+   */
+  invalidateChatDetailCache: async (chatId) => {
+    const key = typeof cacheKeys.CHAT_DETAIL === 'function'
+      ? cacheKeys.CHAT_DETAIL(chatId)
+      : `chat:detail:${chatId}`;
+      
+    // 🔥 FIXED: Converted from console.log to logger.info
+    logger.info(`🧹 Invalidating chat detail cache for chat: ${chatId}`);
+    await CacheService.delete(key);
+  },
+
+  // ==========================================
   // 🔥 NEW: Group Module Cache Helpers
   // ==========================================
 
@@ -99,7 +134,8 @@ const CacheService = {
       ? cacheKeys.getGroupDetailsKey(groupId) 
       : `group:${groupId}:details`;
       
-    console.log(`🧹 Invalidating GROUP DETAILS cache for group: ${groupId}`);
+    // 🔥 FIXED: Converted from console.log to logger.info
+    logger.info(`🧹 Invalidating GROUP DETAILS cache for group: ${groupId}`);
     await CacheService.delete(key);
   },
 
@@ -114,7 +150,8 @@ const CacheService = {
       ? cacheKeys.getGroupMembersPattern(groupId)
       : `group:${groupId}:members*`;
       
-    console.log(`🧹 Invalidating GROUP MEMBER LIST cache for group: ${groupId}`);
+    // 🔥 FIXED: Converted from console.log to logger.info
+    logger.info(`🧹 Invalidating GROUP MEMBER LIST cache for group: ${groupId}`);
     await CacheService.deletePattern(pattern);
   },
 
@@ -127,7 +164,8 @@ const CacheService = {
       ? cacheKeys.getUserGroupsKey(userId)
       : `user:${userId}:groups`;
       
-    console.log(`🧹 Invalidating user groups list cache for user: ${userId}`);
+    // 🔥 FIXED: Converted from console.log to logger.info
+    logger.info(`🧹 Invalidating user groups list cache for user: ${userId}`);
     await CacheService.delete(key);
   },
 

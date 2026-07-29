@@ -152,7 +152,22 @@ const AccessControl = {
     const role = AccessControl.getGroupRole(group, userId);
     // Usually, managing group settings is restricted to Creators and Admins
     return role === ROLES.GROUP.CREATOR || role === ROLES.GROUP.ADMIN;
-  }
+  },
+
+  /**
+   * Entity-level check: Is this user a participant of the 1-on-1 chat?
+   */
+  isChatParticipant: (chat, userId) => {
+    if (!chat || !chat.participants) return false;
+    
+    // Safely extract the ID string
+    const targetId = userId._id ? userId._id.toString() : userId.toString();
+    
+    return chat.participants.some(p => {
+      const pId = p._id ? p._id.toString() : p.toString();
+      return pId === targetId;
+    });
+  },
 };
 
 module.exports = AccessControl;

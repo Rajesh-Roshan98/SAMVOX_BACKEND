@@ -32,6 +32,29 @@ const SOCKET_EVENTS = Object.freeze({
   MESSAGE_PINNED: "message:pinned", // 🔥 ADD THIS LINE
 
   // ========================
+  // CHAT CONTAINER EVENTS
+  // ========================
+  // Client -> Server
+  CHAT_JOIN: "chat:join",
+  CHAT_LEAVE: "chat:leave",
+  CHAT_ARCHIVE: "chat:archive",
+  CHAT_MUTE: "chat:mute",
+  CHAT_PIN: "chat:pin",
+  CHAT_CLEARED: "chat:cleared",               // Tells other devices to wipe the UI screen
+  CHAT_UNREAD_UPDATED: "chat:unread_updated", // Syncs the little red notification bubble across devices
+
+  // Server -> Client
+  CHAT_CREATED: "chat:created",
+  CHAT_UPDATED: "chat:updated",
+  CHAT_DELETED: "chat:deleted",
+  CHAT_ARCHIVED: "chat:archived",
+  CHAT_MUTED: "chat:muted",
+  CHAT_PINNED: "chat:pinned",
+  CHAT_RESTORED: "chat:restored",
+  CHAT_PARTICIPANT_ADDED: "chat:participant_added",
+  CHAT_PARTICIPANT_REMOVED: "chat:participant_removed",
+
+  // ========================
   // GROUP MODULE EVENTS
   // ========================
   
