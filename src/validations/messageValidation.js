@@ -111,7 +111,7 @@ const messageValidation = {
   searchMessageSchema: Joi.object({
     query: Joi.string().required(),
     targetId: objectId.optional(), // Optional: if provided, limits search to a specific chat
-    // 🔥 UPDATED: Replaced raw numbers with central constants
+    targetModel: Joi.string().valid("Chat", "Group").optional(), // 🔥 FIX: Added targetModel
     page: Joi.number().min(1).default(APP_CONSTANTS.DEFAULT_PAGE),
     limit: Joi.number().min(1).max(APP_CONSTANTS.MAX_LIMIT).default(APP_CONSTANTS.DEFAULT_LIMIT)
   }),
@@ -134,7 +134,20 @@ const messageValidation = {
     emoji: Joi.string().required().messages({
       "string.empty": "Emoji character is required to remove it"
     })
-  })
+  }),
+
+  targetIdParamSchema: Joi.object({
+    targetId: objectId.required()
+  }),
+  
+  getMessagesQuerySchema: Joi.object({
+    page: Joi.number().min(1).default(APP_CONSTANTS.DEFAULT_PAGE),
+    limit: Joi.number().min(1).max(APP_CONSTANTS.MAX_LIMIT).default(APP_CONSTANTS.DEFAULT_LIMIT)
+  }),
+  
+  messageIdParamSchema: Joi.object({
+    messageId: objectId.required()
+  }),
 };
 
 module.exports = messageValidation;

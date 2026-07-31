@@ -43,6 +43,8 @@ router.post(
 // GET /api/v1/messages/target/:targetId?page=1&limit=50
 router.get(
   "/target/:targetId",
+  validateRequest(messageValidation.targetIdParamSchema, "params"),
+  validateRequest(messageValidation.getMessagesQuerySchema, "query"),
   messageController.getMessages
 );
 
@@ -50,6 +52,7 @@ router.get(
 // GET /api/v1/messages/:messageId
 router.get(
   "/:messageId",
+  validateRequest(messageValidation.messageIdParamSchema, "params"),
   messageController.getMessageById
 );
 
@@ -58,6 +61,7 @@ router.get(
 router.patch(
   "/:messageId/edit",
   messageLimiter,
+  validateRequest(messageValidation.messageIdParamSchema, "params"),
   validateRequest(messageValidation.editMessageSchema),
   messageController.editMessage
 );
@@ -67,6 +71,7 @@ router.patch(
 router.delete(
   "/:messageId",
   messageLimiter,
+  validateRequest(messageValidation.messageIdParamSchema, "params"),
   validateRequest(messageValidation.deleteMessageSchema),
   messageController.deleteMessage
 );
@@ -75,6 +80,8 @@ router.delete(
 // PATCH /api/v1/messages/:messageId/seen
 router.patch(
   "/:messageId/seen",
+  messageLimiter,
+  validateRequest(messageValidation.messageIdParamSchema, "params"),
   messageController.markSeen
 );
 
@@ -87,6 +94,7 @@ router.patch(
 router.post(
   "/:messageId/react",
   messageLimiter,
+  validateRequest(messageValidation.messageIdParamSchema, "params"),
   validateRequest(messageValidation.reactionSchema),
   messageController.reactToMessage
 );
@@ -96,6 +104,7 @@ router.post(
 router.delete(
   "/:messageId/react",
   messageLimiter,
+  validateRequest(messageValidation.messageIdParamSchema, "params"),
   validateRequest(messageValidation.removeReactionSchema),
   messageController.removeReaction
 );
@@ -104,6 +113,8 @@ router.delete(
 // PATCH /api/v1/messages/:messageId/pin
 router.patch(
   "/:messageId/pin",
+  messageLimiter,
+  validateRequest(messageValidation.messageIdParamSchema, "params"),
   validateRequest(messageValidation.pinMessageSchema),
   messageController.pinMessage
 );
@@ -112,6 +123,8 @@ router.patch(
 // PATCH /api/v1/messages/:messageId/star
 router.patch(
   "/:messageId/star",
+  messageLimiter,
+  validateRequest(messageValidation.messageIdParamSchema, "params"),
   validateRequest(messageValidation.starMessageSchema),
   messageController.starMessage
 );

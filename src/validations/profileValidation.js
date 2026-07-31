@@ -46,6 +46,14 @@ const profileValidation = {
   .messages({
     "object.min": "No fields provided for update"
   }),
+
+  getUserProfileParamSchema: Joi.object({
+    username: Joi.string()
+      .trim()
+      .pattern(new RegExp(`^[a-zA-Z0-9_]{${APP_CONSTANTS.VALIDATION.USERNAME_MIN_LENGTH},${APP_CONSTANTS.VALIDATION.USERNAME_MAX_LENGTH}}$`))
+      .message(`Username must be ${APP_CONSTANTS.VALIDATION.USERNAME_MIN_LENGTH}-${APP_CONSTANTS.VALIDATION.USERNAME_MAX_LENGTH} characters long and contain only letters, numbers, and underscores.`)
+      .required()
+  }),
 };
 
 module.exports = profileValidation;

@@ -6,23 +6,24 @@ const profileController = require("../controllers/profileController");
 
 // Import your authentication middleware
 const authMiddleware = require("../middleware/authMiddleware");
-const { updateProfileSchema } = require("../validations/profileValidation");
+const profileValidation = require("../validations/profileValidation");
 const validate = require("../middleware/validateMiddleware");
 const { profileLimiter} = require("../middleware/rateLimitMiddleware");
 
 // ==========================================
 // Private Identity Routes (Require Login)
 // ==========================================
+router.use(authMiddleware);
 
 // GET /api/v1/profile/me
-router.get("/me", authMiddleware, profileController.getMyProfile);
+router.get("/me", profileController.getMyProfile);
 
 // PATCH /api/v1/profile/update
 // 🔥 The 'validate' middleware intercepts bad data before 'updateProfile' runs
-router.patch("/update", authMiddleware, profileLimiter, validate(updateProfileSchema), profileController.updateProfile);
+router.patch("/update", profileLimiter, validate(profileValidation.updateProfileSchema), profileController.updateProfile);
 
 // DELETE /api/v1/profile/avatar
-router.delete("/avatar", authMiddleware, profileLimiter, profileController.deleteAvatar);
+router.delete("/avatar", profileLimiter, profileController.deleteAvatar);
 
 
 // ==========================================
@@ -35,6 +36,12 @@ router.delete("/avatar", authMiddleware, profileLimiter, profileController.delet
 // GET /api/v1/profile/:username
 // Note: If you want anyone on the internet to view a profile without logging in, 
 // simply remove the 'authMiddleware' from this specific route.
-router.get("/:username", authMiddleware, profileController.getUserProfile);
+
+router.get(
+  "/:username",  
+  validate(profileValidation.getUserProfileParamSchema, "params"), // 🔥 ADDED: Param validation
+  profileController.getUserProfile
+);
+
 
 module.exports = router;

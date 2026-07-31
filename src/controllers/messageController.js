@@ -31,7 +31,7 @@ const getMessages = asyncHandler(async (req, res) => {
   const page = parseInt(req.query.page, 10) || 1;
   const limit = parseInt(req.query.limit, 10) || 50;
 
-  const messages = await MessageService.getMessages(targetId, page, limit);
+  const messages = await MessageService.getMessages(targetId, page, limit, req.user);
 
   return res
     .status(STATUS_CODES.OK)

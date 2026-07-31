@@ -71,8 +71,8 @@ const ProfileService = {
       throw new ApiError(STATUS_CODES.NOT_FOUND, "User not found", [], ERROR_CODES.PROFILE_001);
     }
 
-    // 🔥 P4 FIX: Only check uniqueness if the username is actually different
-    if (username !== undefined && username !== currentUser.username) {
+    // 🔥 P4 FIX: Only check uniqueness if the username is actually different (Case-Insensitive)
+    if (username !== undefined && username.toLowerCase() !== currentUser.username.toLowerCase()) {
       const existingUser = await ProfileRepository.checkUsernameExists(username);
       if (existingUser) {
         // 🔥 FIXED: Correctly maps to 409 Conflict and PROFILE_002

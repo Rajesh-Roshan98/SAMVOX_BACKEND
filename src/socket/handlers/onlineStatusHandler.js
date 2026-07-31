@@ -1,6 +1,6 @@
 const { SOCKET_EVENTS } = require("../../constants");
 const logger = require("../../config/loggerConfig");
-const SocketRegistry = require("../utils/socketRegistry");
+const SocketRegistry = require("../socketRegistry");
 
 const onlineStatusHandler = {
   broadcastOnline: (io, userId) => {

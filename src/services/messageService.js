@@ -136,19 +136,43 @@ const MessageService = {
   // ==========================================
 
   // --- Phase 1: High-Performance Paginated Fetching ---
-  getMessages: async (targetId, page = 1, limit = 50) => {
-    // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
+  // --- Phase 1: High-Performance Paginated Fetching ---
+  getMessages: async (targetId, page = 1, limit = 50, currentUser) => {
+    // 🔥 FIX 1: User ID Normalization
+    const userId = currentUser._id || currentUser.userId;
+
+    // 🔥 FIX 2: Security Validation (IDOR Protection)
+    let isAuthorized = false;
+    const chat = await ChatRepository.findById(targetId);
+    if (chat && chat.participants.map(p => p.toString()).includes(userId.toString())) {
+      isAuthorized = true;
+    } else {
+      const group = await GroupRepository.findById(targetId);
+      if (group && AccessControl.getGroupRole(group, userId)) {
+        isAuthorized = true;
+      }
+    }
+
+    if (!isAuthorized) {
+      throw new ApiError(
+        STATUS_CODES.FORBIDDEN, 
+        "Unauthorized: You do not have access to view messages in this chat", 
+        [], 
+        ERROR_CODES.MESSAGE_002
+      );
+    }
+
     // 1. Try to get it from Redis first (Lightning fast ⚡)
     const cachedMessages = await CacheService.getChatMessageCache(targetId, page, limit);
     if (cachedMessages) {
       return cachedMessages;
     }
 
-    // 2. If not in cache, hit the Database (Uses your optimized indexes)
+    // 2. If not in cache, hit the Database
     const messages = await MessageRepository.getMessagesByTarget(targetId, page, limit);
     const formattedMessages = messages.map(msg => MessageMapper.toMessageResponse(msg));
 
-    // 3. Save to cache for the next time
+    // 3. Save to cache
     await CacheService.setChatMessageCache(targetId, page, limit, formattedMessages);
 
     return formattedMessages;

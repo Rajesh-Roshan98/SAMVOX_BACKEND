@@ -9,7 +9,8 @@ const {STATUS_CODES, API_MESSAGES} = require("../constants");
 // @desc    Get current logged-in user's profile
 // ==========================================
 const getMyProfile = asyncHandler(async (req, res) => {
-  const profile = await ProfileService.getMyProfile(req.user._id);
+  const userId = req.user._id || req.user.userId; // 🔥 FIX: Normalization fallback
+  const profile = await ProfileService.getMyProfile(userId);
   
   return res.status(STATUS_CODES.OK).json(
     new ApiResponse(STATUS_CODES.OK, profile, API_MESSAGES.PROFILE_FETCHED)
@@ -21,8 +22,9 @@ const getMyProfile = asyncHandler(async (req, res) => {
 // @desc    Update basic profile details
 // ==========================================
 const updateProfile = asyncHandler(async (req, res) => {
+  const userId = req.user._id || req.user.userId; // 🔥 FIX: Normalization fallback
   // Note: req.body is already sanitized by Joi and your Input DTO
-  const updatedProfile = await ProfileService.updateProfile(req.user._id, req.body);
+  const updatedProfile = await ProfileService.updateProfile(userId, req.body);
   
   return res.status(STATUS_CODES.OK).json(
     new ApiResponse(STATUS_CODES.OK, updatedProfile, API_MESSAGES.PROFILE_UPDATED)
@@ -47,7 +49,8 @@ const getUserProfile = asyncHandler(async (req, res) => {
 // @desc    Delete Profile Picture (Reset to default)
 // ==========================================
 const deleteAvatar = asyncHandler(async (req, res) => {
-  const updatedProfile = await ProfileService.deleteAvatar(req.user._id);
+  const userId = req.user._id || req.user.userId; // 🔥 FIX: Normalization fallback
+  const updatedProfile = await ProfileService.deleteAvatar(userId);
   
   return res.status(STATUS_CODES.OK).json(
     new ApiResponse(STATUS_CODES.OK, updatedProfile, API_MESSAGES.AVATAR_DELETED)
