@@ -1,4 +1,3 @@
-// 🔥 NEW: Imported standard logger and centralized constants
 const logger = require("../../config/loggerConfig");
 const { SOCKET_EVENTS } = require("../../constants");
 const MessageService = require("../../services/messageService");
@@ -13,18 +12,22 @@ const seenHandler = (io, socket) => {
   socket.on(SOCKET_EVENTS.MESSAGE_SEEN, async (payload) => {
     try {
       // Safely extract data depending on if it's a single message or a full chat update
-      const { targetId, targetModel, messageId } = payload;
+      const { targetId, targetModel, messageId } = payload || {};
       
       // Extract userId securely from the socket session, or fallback to the payload
-      const userId = socket.user?.userId || payload.currentUser?._id;
+      const userId = socket.user?.userId || payload?.currentUser?._id;
       
-      if (!userId) {
-        logger.warn("⚠️ Seen Handler: No user ID found to mark messages as seen.");
+      // ==========================================
+      // 🔥 TEACHER FIX 2: STRICT EARLY VALIDATION
+      // Moved from the bottom to the top! Prevents DB writes if targetId is missing.
+      // ==========================================
+      if (!userId || !targetId) {
+        logger.warn("⚠️ Seen Handler: Missing userId or targetId. Dropping payload.");
         return;
       }
 
       // ==========================================
-      // 🔥 NEW: RATE LIMIT CHECK
+      // 🔥 RATE LIMIT CHECK
       // ==========================================
       const isAllowed = await CacheService.checkSocketSeenLimit(userId);
       if (!isAllowed) {
@@ -33,35 +36,43 @@ const seenHandler = (io, socket) => {
       }
 
       // ==========================================
+      // 🔥 TEACHER FIX 1: REDIS DEBOUNCING
+      // Lock DB writes for 2 seconds per chat to prevent scroll spam!
+      // ==========================================
+      const shouldUpdateDb = await CacheService.setSeenDebounceLock(userId, targetId);
+
+      // ==========================================
       // 🔥 DATABASE UPDATES (All Phases Supported)
       // ==========================================
       
-      if (messageId) {
-        // NEW LOGIC: Single message marked as seen (Matches our new Controller)
-        await MessageService.markSeen(messageId, { _id: userId });
-      } else if (targetId) {
-        // EXISTING LOGIC PRESERVED: Bulk update all messages in a chat/group
-        await MessageService.markAsRead(targetId, userId);
+      if (shouldUpdateDb) {
+        if (messageId) {
+          // NEW LOGIC: Single message marked as seen (Matches our new Controller)
+          await MessageService.markSeen(messageId, { _id: userId });
+        } else if (targetId) {
+          // EXISTING LOGIC PRESERVED: Bulk update all messages in a chat/group
+          await MessageService.markAsRead(targetId, userId);
+        }
       }
 
       // ==========================================
       // 🔥 REAL-TIME BROADCAST
       // ==========================================
       
-      // 🔥 SAFEGUARD: Prevent crash if targetId is missing from the socket payload
-      if (!targetId) return; 
-
       // 🔥 ARCHITECTURE FIX: Standardized global room naming using the raw ObjectId
       const room = targetId.toString();
 
-      // Broadcast to the room that the message(s) were read
+      // Broadcast to the room that the message(s) were read (HAPPENS EVERY TIME!)
       socket.to(room).emit(SOCKET_EVENTS.MESSAGE_SEEN, { 
         userId, 
         targetId, 
         messageId 
       });
 
-      logger.info(`👀 User ${userId} marked messages as seen in room ${room}`);
+      // Keep logs clean by only logging the actual DB hits
+      if (shouldUpdateDb) {
+        logger.info(`👀 User ${userId} marked messages as seen in room ${room}`);
+      }
 
     } catch (error) {
       // 🔥 UPDATED: Now routes errors to your central logger instead of the console

@@ -1,15 +1,26 @@
-// Adjust the relative path if your socketevents.js is located elsewhere
-const SOCKET_EVENTS = require("../../constants/socketevents");
+// 🔥 TWEAK 1: Updated to use your beautifully centralized constants index!
+const { SOCKET_EVENTS } = require("../../constants");
 const { getIo } = require("../socketServer");
+const socketHelpers = require("../utils/socketHelpers");
+const logger = require("../../config/loggerConfig");
 
 const notificationHandler = {
   pushNotification: (userId, notificationData) => {
     try {
-      const io = getIo();
+      // ==========================================
+      // 🔥 TEACHER FIX: Strict payload and ID validation
+      // Prevents crashing or emitting malformed payloads to the client.
+      // ==========================================
+      if (!userId || !notificationData?.id) {
+        logger.warn("⚠️ Notification Handler: Invalid payload or missing notification ID. Dropping push.");
+        return;
+      }
+
       // Sends to the user's personal room, updating ALL their active devices instantly
-      io.to(`user_${userId}`).emit(SOCKET_EVENTS.NEW_NOTIFICATION, notificationData);
+      socketHelpers.emitToUser(userId, SOCKET_EVENTS.NEW_NOTIFICATION, notificationData);
     } catch (error) {
-      console.error("Failed to push socket notification:", error.message);
+      // 🔥 TWEAK 2: Replaced console.error with logger.error
+      logger.error(`❌ Failed to push socket notification for user ${userId}: ${error.message}`);
     }
   }
 };

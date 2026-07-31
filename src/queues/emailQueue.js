@@ -10,7 +10,8 @@ const { NAMES, JOBS } = require("../constants");
 let emailQueue;
 let emailWorker;
 
-if (envConfig.redisEnabled) {
+// 🔥 UPDATED: Added a strict check to ensure Redis is enabled AND a valid URL exists
+if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !== "") {
   // Shared Redis connection object for BullMQ
   const connection = { url: envConfig.redisUrl };
 

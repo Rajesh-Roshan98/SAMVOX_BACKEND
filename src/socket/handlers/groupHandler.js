@@ -1,7 +1,8 @@
+const mongoose = require("mongoose"); // 🔥 TEACHER FIX: Imported for ObjectId validation
 const groupRooms = require("../rooms/groupRooms");
 const GroupService = require("../../services/groupService");
 const CacheService = require("../../services/cacheService"); // 🔥 IMPORT CACHE SERVICE
-const { SOCKET_EVENTS } = require("../../constants");
+const { SOCKET_EVENTS, ERROR_CODES, API_MESSAGES } = require("../../constants");
 const logger = require("../../config/loggerConfig");
 
 /**
@@ -22,7 +23,8 @@ const groupHandler = (io, socket) => {
    */
   socket.on(SOCKET_EVENTS.JOIN_ROOM, (groupId) => {
     try {
-      if (groupId) {
+      // 🔥 TEACHER FIX: Stronger validation prevents junk socket traffic
+      if (groupId && mongoose.Types.ObjectId.isValid(groupId)) {
         groupRooms.joinGroup(socket, groupId);
         logger.info(`🔌 Socket ${socket.id} dynamically joined group room: ${groupId}`);
       }
@@ -37,7 +39,8 @@ const groupHandler = (io, socket) => {
    */
   socket.on(SOCKET_EVENTS.LEAVE_ROOM, (groupId) => {
     try {
-      if (groupId) {
+      // 🔥 TEACHER FIX: Stronger validation
+      if (groupId && mongoose.Types.ObjectId.isValid(groupId)) {
         socket.leave(groupId.toString());
         logger.info(`🔌 Socket ${socket.id} dynamically left group room: ${groupId}`);
       }
@@ -56,7 +59,8 @@ const groupHandler = (io, socket) => {
    */
   socket.on(SOCKET_EVENTS.GROUP_MEMBER_LEFT, async (payload) => {
     try {
-      if (payload && payload.groupId) {
+      // 🔥 TEACHER FIX: Stronger validation
+      if (payload && payload.groupId && mongoose.Types.ObjectId.isValid(payload.groupId)) {
         
         // ==========================================
         // 🔥 TEACHER'S FIX: PREVENT IMPERSONATION
@@ -69,12 +73,15 @@ const groupHandler = (io, socket) => {
         };
 
         // ==========================================
-        // 🔥 NEW: RATE LIMIT CHECK
+        // 🔥 RATE LIMIT CHECK
         // ==========================================
         const isAllowed = await CacheService.checkSocketGroupLimit(securePayload.userId);
         if (!isAllowed) {
           logger.warn(`🛑 Rate limit blocked socket group leave from user: ${securePayload.userId}`);
-          return socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: "Action too fast. Please slow down.", errorCode: "SYS_002" });
+          return socket.emit(SOCKET_EVENTS.GROUP_ERROR, { 
+            error: API_MESSAGES.SOCKET_RATE_LIMIT, 
+            errorCode: ERROR_CODES.SYS_002 
+          });
         }
 
         // Passes the SECURE payload straight into the GroupService
@@ -83,8 +90,8 @@ const groupHandler = (io, socket) => {
       }
     } catch (error) {
       logger.error(`❌ Socket Group Leave Action Error: ${error.message}`);
-      // 🔥 FIX: Replaced magic string with SOCKET_EVENTS.GROUP_ERROR
-      socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: "Failed to leave group via socket" });
+      // 🔥 TEACHER FIX: Standardized error message instead of hardcoded string
+      socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: API_MESSAGES.SERVER_ERROR || error.message });
     }
   });
 
@@ -93,19 +100,23 @@ const groupHandler = (io, socket) => {
    */
   socket.on(SOCKET_EVENTS.GROUP_JOIN_REQUEST, async (payload) => {
     try {
-      if (payload && payload.groupId) {
+      // 🔥 TEACHER FIX: Stronger validation
+      if (payload && payload.groupId && mongoose.Types.ObjectId.isValid(payload.groupId)) {
         const securePayload = {
           groupId: payload.groupId,
           userId: socket.user._id || socket.user.userId
         };
         
         // ==========================================
-        // 🔥 NEW: RATE LIMIT CHECK
+        // 🔥 RATE LIMIT CHECK
         // ==========================================
         const isAllowed = await CacheService.checkSocketGroupLimit(securePayload.userId);
         if (!isAllowed) {
           logger.warn(`🛑 Rate limit blocked socket group join request from user: ${securePayload.userId}`);
-          return socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: "Action too fast. Please slow down.", errorCode: "SYS_002" });
+          return socket.emit(SOCKET_EVENTS.GROUP_ERROR, { 
+            error: API_MESSAGES.SOCKET_RATE_LIMIT, 
+            errorCode: ERROR_CODES.SYS_002 
+          });
         }
 
         // Let the service handle the logic and trigger the eventBus
@@ -113,8 +124,8 @@ const groupHandler = (io, socket) => {
       }
     } catch (error) {
       logger.error(`❌ Socket Group Join Request Error: ${error.message}`);
-      // 🔥 FIX: Replaced magic string with SOCKET_EVENTS.GROUP_ERROR
-      socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: "Failed to send join request via socket" });
+      // 🔥 TEACHER FIX: Standardized error message
+      socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: API_MESSAGES.SERVER_ERROR || error.message });
     }
   });
 
@@ -123,10 +134,10 @@ const groupHandler = (io, socket) => {
    * Allows updating group details (name, description, etc.) directly via WebSockets.
    * Matches the teacher's "group updates" responsibility requirement.
    */
-  // 🔥 FIX: Changed listener to GROUP_UPDATE_REQUEST to prevent event loops
   socket.on(SOCKET_EVENTS.GROUP_UPDATE_REQUEST, async (payload) => {
     try {
-      if (payload && payload.groupId) {
+      // 🔥 TEACHER FIX: Stronger validation
+      if (payload && payload.groupId && mongoose.Types.ObjectId.isValid(payload.groupId)) {
         // 🔥 Anti-Impersonation Fix
         const securePayload = {
           ...payload,
@@ -134,12 +145,15 @@ const groupHandler = (io, socket) => {
         };
 
         // ==========================================
-        // 🔥 NEW: RATE LIMIT CHECK
+        // 🔥 RATE LIMIT CHECK
         // ==========================================
         const isAllowed = await CacheService.checkSocketGroupLimit(securePayload.updatedBy);
         if (!isAllowed) {
           logger.warn(`🛑 Rate limit blocked socket group update from user: ${securePayload.updatedBy}`);
-          return socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: "Action too fast. Please slow down.", errorCode: "SYS_002" });
+          return socket.emit(SOCKET_EVENTS.GROUP_ERROR, { 
+            error: API_MESSAGES.SOCKET_RATE_LIMIT, 
+            errorCode: ERROR_CODES.SYS_002 
+          });
         }
 
         // Pass to Service layer to handle DB update and EventBus emission
@@ -147,8 +161,8 @@ const groupHandler = (io, socket) => {
       }
     } catch (error) {
       logger.error(`❌ Socket Group Update Action Error: ${error.message}`);
-      // 🔥 FIX: Replaced magic string with SOCKET_EVENTS.GROUP_ERROR
-      socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: "Failed to update group via socket" });
+      // 🔥 TEACHER FIX: Standardized error message
+      socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: API_MESSAGES.SERVER_ERROR || error.message });
     }
   });
 
@@ -157,10 +171,10 @@ const groupHandler = (io, socket) => {
    * Allows kicking, promoting, or demoting members directly via WebSockets.
    * Matches the teacher's "member updates" responsibility requirement.
    */
-  // 🔥 FIX: Changed listener to GROUP_MEMBER_UPDATE_REQUEST to prevent event loops
   socket.on(SOCKET_EVENTS.GROUP_MEMBER_UPDATE_REQUEST, async (payload) => {
     try {
-      if (payload && payload.groupId && payload.targetUserId) {
+      // 🔥 TEACHER FIX: Stronger validation
+      if (payload && payload.groupId && mongoose.Types.ObjectId.isValid(payload.groupId) && payload.targetUserId) {
         // 🔥 Anti-Impersonation Fix
         const securePayload = {
           ...payload,
@@ -168,12 +182,15 @@ const groupHandler = (io, socket) => {
         };
 
         // ==========================================
-        // 🔥 NEW: RATE LIMIT CHECK
+        // 🔥 RATE LIMIT CHECK
         // ==========================================
         const isAllowed = await CacheService.checkSocketGroupLimit(securePayload.actionBy);
         if (!isAllowed) {
           logger.warn(`🛑 Rate limit blocked socket member update from user: ${securePayload.actionBy}`);
-          return socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: "Action too fast. Please slow down.", errorCode: "SYS_002" });
+          return socket.emit(SOCKET_EVENTS.GROUP_ERROR, { 
+            error: API_MESSAGES.SOCKET_RATE_LIMIT, 
+            errorCode: ERROR_CODES.SYS_002 
+          });
         }
 
         // Pass to Service layer to handle DB update and EventBus emission
@@ -181,8 +198,8 @@ const groupHandler = (io, socket) => {
       }
     } catch (error) {
       logger.error(`❌ Socket Member Update Action Error: ${error.message}`);
-      // 🔥 FIX: Replaced magic string with SOCKET_EVENTS.GROUP_ERROR
-      socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: "Failed to update member via socket" });
+      // 🔥 TEACHER FIX: Standardized error message
+      socket.emit(SOCKET_EVENTS.GROUP_ERROR, { error: API_MESSAGES.SERVER_ERROR || error.message });
     }
   });
 
@@ -196,7 +213,8 @@ const groupHandler = (io, socket) => {
    */
   socket.on(SOCKET_EVENTS.GROUP_SETTINGS_EDITING, (payload) => {
     try {
-      if (payload && payload.groupId) {
+      // 🔥 TEACHER FIX: Stronger validation
+      if (payload && payload.groupId && mongoose.Types.ObjectId.isValid(payload.groupId)) {
         socket.to(payload.groupId.toString()).emit(SOCKET_EVENTS.GROUP_SETTINGS_EDITING, {
           groupId: payload.groupId,
           adminId: socket.user._id || socket.user.userId
@@ -213,7 +231,8 @@ const groupHandler = (io, socket) => {
    */
   socket.on(SOCKET_EVENTS.GROUP_SETTINGS_EDITING_STOPPED, (payload) => {
     try {
-      if (payload && payload.groupId) {
+      // 🔥 TEACHER FIX: Stronger validation
+      if (payload && payload.groupId && mongoose.Types.ObjectId.isValid(payload.groupId)) {
         socket.to(payload.groupId.toString()).emit(SOCKET_EVENTS.GROUP_SETTINGS_EDITING_STOPPED, {
           groupId: payload.groupId,
           adminId: socket.user._id || socket.user.userId

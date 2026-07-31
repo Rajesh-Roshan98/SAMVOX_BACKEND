@@ -11,7 +11,8 @@ const { NAMES, JOBS } = require("../constants");
 let mediaQueue;
 let mediaWorker;
 
-if (envConfig.redisEnabled) {
+if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !== "") {
+  // Shared Redis connection object for BullMQ
   const connection = { url: envConfig.redisUrl };
 
   mediaQueue = new Queue(NAMES.MEDIA, {

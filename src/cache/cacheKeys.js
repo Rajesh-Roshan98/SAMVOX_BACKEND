@@ -46,6 +46,10 @@ const cacheKeys = {
   // Rate Limiting
   // ==========================================
   RATE_LIMIT: (ip, route) => `ratelimit:${route}:${ip}`,
+  SOCKET_MESSAGE_LIMIT: (userId) => `ratelimit:socket_msg:${userId}`,
+  SOCKET_CONNECTION_LIMIT: (userId) => `ratelimit:socket_conn:${userId}`,
+  SOCKET_GROUP_LIMIT: (userId) => `ratelimit:socket_group:${userId}`,
+  SOCKET_SEEN_LIMIT: (userId) => `ratelimit:socket_seen:${userId}`,
 };
 
 module.exports = cacheKeys;

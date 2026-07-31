@@ -1,7 +1,6 @@
 const chatRooms = require("../rooms/chatRooms");
 const groupRooms = require("../rooms/groupRooms");
 const MessageService = require("../../services/messageService");
-const CacheService = require("../../services/cacheService");
 const { SOCKET_EVENTS } = require("../../constants");
 const logger = require("../../config/loggerConfig");
 
@@ -91,18 +90,6 @@ const messageHandler = (io, socket) => {
         
         const userId = socket.user._id || socket.user.userId;
 
-        // Clean Architecture: Rate Limit Check
-        const isAllowed = await CacheService.checkSocketMessageLimit(userId);
-        
-        if (!isAllowed) {
-          logger.warn(`🛑 Rate limit blocked socket message from user: ${userId}`);
-          socket.emit("message:error", { 
-            error: "You are sending messages too quickly. Please slow down.", 
-            errorCode: "SYS_002" 
-          });
-          return; // ⛔ STOP EXECUTION HERE to prevent DB spam
-        }
-
         // Teacher's Fix: Prevent Sender Impersonation
         const securePayload = {
           ...payload,
@@ -113,7 +100,8 @@ const messageHandler = (io, socket) => {
       }
     } catch (error) {
       logger.error(`❌ Socket Message Send Error: ${error.message}`);
-      socket.emit("message:error", { error: "Failed to send message via socket" });
+      // 🔥 Now using the global constant!
+      socket.emit(SOCKET_EVENTS.MESSAGE_ERROR, { error: "Failed to send message via socket" });
     }
   });
 

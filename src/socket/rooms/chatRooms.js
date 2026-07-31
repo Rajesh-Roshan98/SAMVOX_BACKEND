@@ -1,14 +1,22 @@
 const logger = require("../../config/loggerConfig");
 
 const chatRooms = {
-  // ==========================================
-  // EXISTING LOGIC (Preserved exactly as requested)
-  // ==========================================
+  
   joinDirectChat: (socket, chatId) => {
-    socket.join(chatId.toString());
+    if (!socket || !chatId) return;
+    const room = chatId.toString();
+    // 🔥 TEACHER FIX: Prevent duplicate joins
+    if (!socket.rooms.has(room)) {
+      socket.join(room);
+    }
   },
   leaveDirectChat: (socket, chatId) => {
-    socket.leave(chatId.toString());
+    if (!socket || !chatId) return;
+    const room = chatId.toString();
+    // Symmetrical fix for leaving rooms
+    if (socket.rooms.has(room)) {
+      socket.leave(room);
+    }
   },
 
   // ==========================================
@@ -25,8 +33,12 @@ const chatRooms = {
       return;
     }
     const room = chatId.toString();
-    socket.join(room);
-    logger.info(`🔌 Socket ${socket.id} joined chat room: ${room}`);
+    
+    // 🔥 TEACHER FIX: Prevent duplicate joins
+    if (!socket.rooms.has(room)) {
+      socket.join(room);
+      logger.info(`🔌 Socket ${socket.id} joined chat room: ${room}`);
+    }
   },
 
   /**
@@ -38,8 +50,12 @@ const chatRooms = {
       return;
     }
     const room = chatId.toString();
-    socket.leave(room);
-    logger.info(`🔌 Socket ${socket.id} left chat room: ${room}`);
+    
+    // Symmetrical fix for leaving rooms
+    if (socket.rooms.has(room)) {
+      socket.leave(room);
+      logger.info(`🔌 Socket ${socket.id} left chat room: ${room}`);
+    }
   }
 };
 

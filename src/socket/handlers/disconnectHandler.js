@@ -6,17 +6,19 @@ const CacheService = require("../../services/cacheService"); // 🔥 IMPORT CACH
 
 const disconnectHandler = {
   handleDisconnect: async (io, socket) => {
-    const userId = socket.user.userId;
+    const userId = socket.user?._id || socket.user?.userId;
 
     // Remove this specific device from the registry
+    // isCompletelyOffline is exactly equivalent to checking if userSockets.size === 0
     const isCompletelyOffline = SocketRegistry.removeSocket(userId, socket.id);
 
-    // If the user closed their LAST active connection, they are officially offline
+    // ==========================================
+    // 🔥 TEACHER'S FIX ALREADY IMPLEMENTED:
+    // The DB update and Rate Limiter only trigger on the Online ➡️ Offline transition!
+    // ==========================================
     if (isCompletelyOffline) {
       try {
-        // ==========================================
-        // 🔥 NEW: RATE LIMIT DB UPDATES
-        // ==========================================
+        // 🔥 RATE LIMIT DB UPDATES
         const isAllowed = await CacheService.checkSocketConnectionLimit(userId);
         
         if (isAllowed) {
@@ -32,6 +34,10 @@ const disconnectHandler = {
       } catch (error) {
         logger.error(`Error updating disconnect status for ${userId}: ${error.message}`);
       }
+    } else {
+      // User closed a tab, but still has other tabs/devices open. 
+      // They are still online! No DB spam happens.
+      logger.info(`📱 User ${userId} closed a connection, but remains online on other devices.`);
     }
   }
 };

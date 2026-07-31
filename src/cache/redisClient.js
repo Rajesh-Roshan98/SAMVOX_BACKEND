@@ -8,9 +8,11 @@ const { REDIS_STATUS } = require("../constants");
 // Create the client
 const redisClient = createClient({
   url: envConfig.redisUrl,
-  // 🔥 IMPROVEMENT 1: Disable native auto-reconnect to use custom retry loop
+  // 🔥 TEACHER'S FIX: Native Reconnect Strategy replaces custom loop
   socket: {
-    reconnectStrategy: false,
+    reconnectStrategy: (retries) => {
+      return Math.min(retries * 1000, 10000);
+    },
   },
 });
 
@@ -25,13 +27,15 @@ redisClient.on("error", (err) => {
     }`
   );
 });
-// (Removed 'reconnecting' event per Step 2)
+
+// 🔥 RESTORED: Now that native reconnect is active, this event will fire during background retries
+redisClient.on("reconnecting", () => logger.info("🟡 Redis is attempting to reconnect in the background..."));
 redisClient.on("connect", () => logger.info("🟡 Redis socket established"));
 redisClient.on("ready", () => logger.info("✅ Redis Client Ready & Connected"));
 redisClient.on("end", () => logger.warn("🔴 Redis Connection Closed"));
 
 // Initialization function to be called in your server startup file
-const connectRedis = async (retries = 5, delay = 3000) => {
+const connectRedis = async () => {
   // 🔥 NEW: Explicit feature flag check to completely bypass Redis
   if (!envConfig.redisEnabled) {
     logger.warn(
@@ -57,49 +61,23 @@ const connectRedis = async (retries = 5, delay = 3000) => {
     return;
   }
 
-  for (let attempt = 1; attempt <= retries; attempt++) {
-    try {
-      logger.info(
-        `🟡 Connecting to Redis (Attempt ${attempt}/${retries})`
-      );
-
-      await redisClient.connect();
-
-      logger.info(
-        "✅ Redis Connected Successfully"
-      );
-
-      return;
-    } catch (err) {
-      // 🔥 IMPROVEMENT 4: Deep error inspection for missing messages
-      logger.error(
-        `❌ Redis connection attempt ${attempt} failed: ${
-          err?.message ||
-          err?.code ||
-          "Unknown Redis Error"
-        }`
-      );
-
-      if (attempt < retries) {
-        logger.info(
-          `⏳ Retrying Redis in ${delay / 1000} seconds...`
-        );
-
-        await new Promise((resolve) =>
-          setTimeout(resolve, delay)
-        );
-      } else {
-        logger.error(
-          "❌ All Redis connection attempts failed!"
-        );
-
-        logger.warn(
-          "⚠️ Application will continue without Redis caching."
-        );
-
-        return;
-      }
-    }
+  try {
+    logger.info("🟡 Initializing Redis connection...");
+    
+    // 🔥 TEACHER'S FIX: The custom retry loop is removed.
+    // The native client handles retries automatically based on the reconnectStrategy above!
+    await redisClient.connect();
+    
+  } catch (err) {
+    // 🔥 IMPROVEMENT 4: Deep error inspection for missing messages
+    logger.error(
+      `❌ Redis connection failed to initialize: ${
+        err?.message ||
+        err?.code ||
+        "Unknown Redis Error"
+      }`
+    );
+    logger.warn("⚠️ Application will continue. Redis will retry in the background automatically.");
   }
 };
 

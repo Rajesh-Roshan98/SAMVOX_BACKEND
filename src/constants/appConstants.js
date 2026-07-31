@@ -103,6 +103,25 @@ const APP_CONSTANTS = Object.freeze({
     ATTACHMENT_URL_MAX_LENGTH: 500,
     VOICE_URL_MAX_LENGTH: 500, // 🔥 NEW: Security for voice notes
     VIDEO_URL_MAX_LENGTH: 500  // 🔥 NEW: Security for videos
+  },
+
+  SOCKET_RATE_LIMITS: {
+    MESSAGE_SEND_LIMIT: 50,
+    GROUP_LIMIT: 20,           // 🔥 Renamed from GROUP_JOIN_LIMIT to cover all group actions
+    REACTION_LIMIT: 100,
+    CHAT_PIN_LIMIT: 20,
+    GENERAL_LIMIT: 60,
+    SEEN_LIMIT: 300,
+    CONNECTION_LIMIT: 30,
+    TYPING_LIMIT: 10,          // 🔥 NEW: Limit for typing spam
+    TYPING_TTL_SECONDS: 10,    // 🔥 NEW: Shorter 10s window for typing
+    TTL_SECONDS: 60,           // Standard 1-minute window
+    SEEN_DEBOUNCE_SECONDS: 2,  // 🔥 NEW: Lock time for read receipts
+    TYPING_THROTTLE_SECONDS: 5 // 🔥 NEW: Lock time for typing events
+  },
+
+  SOCKET_ROOMS: {
+    GLOBAL_PRESENCE: "global_presence"
   }
 });
 

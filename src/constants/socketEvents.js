@@ -7,6 +7,9 @@ const SOCKET_EVENTS = Object.freeze({
   CONNECT: "connect",
   DISCONNECT: "disconnect",
   CONNECT_ERROR: "connect_error",
+  ERROR: "error",                 // Global socket error
+  GROUP_ERROR: "group:error",     // Specific group errors
+  MESSAGE_ERROR: "message:error", // Specific message errors
   
   // User Status
   USER_ONLINE: "user:online",
@@ -91,9 +94,6 @@ const SOCKET_EVENTS = Object.freeze({
   GROUP_SETTINGS_EDITING: "group:settings_editing",
   GROUP_SETTINGS_EDITING_STOPPED: "group:settings_editing_stopped",
   GROUP_SETTINGS_UPDATED: "group:settings_updated", // 🔥 NEW: Specific event for permissions and settings
-  
-  // 🔥 NEW: Standardized Error Event
-  GROUP_ERROR: "group:error",
 
   // Typing Indicators
   TYPING_START: "typing:start",
@@ -101,6 +101,12 @@ const SOCKET_EVENTS = Object.freeze({
   
   // Notifications
   NEW_NOTIFICATION: "notification:new",
+
+  HIGH_VOLUME_EVENTS: [
+    "typing:start",
+    "typing:stop",
+    "message:seen"
+  ]
 });
 
 module.exports = SOCKET_EVENTS;

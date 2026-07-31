@@ -63,20 +63,29 @@ process.on("unhandledRejection", (err) => {
 // ==========================================
 // 🔥 Graceful Shutdown Handlers
 // ==========================================
-/**
- * Safely closes active connections and shuts down the server.
- * Critical for Docker/Kubernetes deployments to prevent data corruption.
- */
 const gracefulShutdown = async () => {
   logger.info("🛑 Shutting down server gracefully...");
-  
-  // Safely disconnect from the cache
-  await disconnectRedis();
 
-  // 🔥 Safely disconnect from the database to release connection pools
-  if (mongoose.connection.readyState === 1) {
-    await mongoose.connection.close();
-    logger.info("✅ MongoDB connection closed.");
+  // 🔥 FAILSAFE: Force exit if hanging background tasks block shutdown for more than 2 seconds
+  const forceExitTimer = setTimeout(() => {
+    logger.warn("⚠️ Shutdown timed out. Forcing process termination.");
+    process.kill(process.pid, 'SIGKILL'); // Hard kill bypasses hanging sockets
+  }, 2000);
+
+  // Unreference the timer so it doesn't prevent a normal, clean exit if things finish early
+  forceExitTimer.unref();
+
+  try {
+    // Safely disconnect from the cache
+    await disconnectRedis();
+
+    // Safely disconnect from the database to release connection pools
+    if (mongoose.connection.readyState === 1) {
+      await mongoose.connection.close();
+      logger.info("✅ MongoDB connection closed.");
+    }
+  } catch (err) {
+    logger.error(`Error during graceful shutdown cleanup: ${err.message}`);
   }
 
   // Stop accepting new connections and finish existing ones

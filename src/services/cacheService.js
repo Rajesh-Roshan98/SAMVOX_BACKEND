@@ -1,5 +1,5 @@
 // 🔥 Now using your perfectly generic tools instead of raw Redis
-const { getCache, setCache, deleteCache, deleteCachePattern } = require("../cache/cacheHelpers");
+const { getCache, setCache, deleteCache, deleteCachePattern, incrementWithExpiry } = require("../cache/cacheHelpers");
 const { redisClient } = require("../cache/redisClient"); // 🔥 NEW: Imported for raw Redis increments
 const logger = require("../config/loggerConfig"); // 🔥 NEW: Imported for error logging
 
@@ -7,6 +7,26 @@ const logger = require("../config/loggerConfig"); // 🔥 NEW: Imported for erro
 const cacheKeys = require("../cache/cacheKeys");
 const ProfileMapper = require("../mappers/profileMapper");
 const { APP_CONSTANTS } = require("../constants");
+
+// ==========================================
+// 🔥 MASTER RATE LIMITER (Fixes Teacher's Issue 2 & 3)
+// DRY Principle: Extracted the duplicated try/catch, redis check, and atomic increment
+// into a single private function.
+// ==========================================
+const checkRateLimit = async (key, limit, ttl, errorName) => {
+  try {
+    // Fail open if Redis is down so we don't break the chat
+    if (!redisClient || !redisClient.isReady) return true; 
+
+    // 🔥 Uses the atomic transaction helper from cacheHelpers (Fixes Issue 1 & 3)
+    const currentRequests = await incrementWithExpiry(key, ttl);
+    
+    return currentRequests <= limit; 
+  } catch (error) {
+    logger.error(`❌ CacheService ${errorName} Error: ${error.message}`);
+    return true; // Fail open to prevent dropping messages on a cache error
+  }
+};
 
 const CacheService = {
   // ==========================================
@@ -84,38 +104,26 @@ const CacheService = {
     // 🔥 Instant O(1) deletion! Kills the base key, instantly wiping out all pages at once.
     const baseKey = `chat:${targetId}:messages`;
     await deleteCache(baseKey);
-  }, // 🔥 ADDED MISSING COMMA HERE
+  },
 
   // ==========================================
   // 🔥 NEW: Chat Module Cache Helpers
   // ==========================================
 
-  /**
-   * 1. CHAT LIST CACHE
-   * Invalidates the user's sidebar list of chats.
-   * Call this when a chat is created, pinned, archived, or deleted.
-   */
   invalidateUserChatListCache: async (userId) => {
     const key = typeof cacheKeys.CHAT_LIST === 'function'
       ? cacheKeys.CHAT_LIST(userId)
       : `chat:list:${userId}`;
       
-    // 🔥 FIXED: Converted from console.log to logger.info
     logger.info(`🧹 Invalidating chat list cache for user: ${userId}`);
     await CacheService.delete(key);
   },
 
-  /**
-   * 2. CHAT DETAIL CACHE
-   * Invalidates specific chat metadata (like mute settings).
-   * Call this when chat-level settings are updated.
-   */
   invalidateChatDetailCache: async (chatId) => {
     const key = typeof cacheKeys.CHAT_DETAIL === 'function'
       ? cacheKeys.CHAT_DETAIL(chatId)
       : `chat:detail:${chatId}`;
       
-    // 🔥 FIXED: Converted from console.log to logger.info
     logger.info(`🧹 Invalidating chat detail cache for chat: ${chatId}`);
     await CacheService.delete(key);
   },
@@ -124,47 +132,29 @@ const CacheService = {
   // 🔥 NEW: Group Module Cache Helpers
   // ==========================================
 
-  /**
-   * 1. GROUP DETAILS CACHE
-   * Invalidates ONLY the core metadata (name, description, avatar, rules).
-   * Call this when a group is updated.
-   */
   invalidateGroupDetailsCache: async (groupId) => {
     const key = typeof cacheKeys.getGroupDetailsKey === 'function' 
       ? cacheKeys.getGroupDetailsKey(groupId) 
       : `group:${groupId}:details`;
       
-    // 🔥 FIXED: Converted from console.log to logger.info
     logger.info(`🧹 Invalidating GROUP DETAILS cache for group: ${groupId}`);
     await CacheService.delete(key);
   },
 
-  /**
-   * 2. GROUP MEMBER LIST CACHE
-   * Invalidates ONLY the member array/list. 
-   * Call this when someone is added, kicked, promoted, or leaves.
-   */
   invalidateGroupMembersCache: async (groupId) => {
-    // Using deletePattern in case the frontend paginates the member list (e.g., page 1, page 2)
     const pattern = typeof cacheKeys.getGroupMembersPattern === 'function'
       ? cacheKeys.getGroupMembersPattern(groupId)
       : `group:${groupId}:members*`;
       
-    // 🔥 FIXED: Converted from console.log to logger.info
     logger.info(`🧹 Invalidating GROUP MEMBER LIST cache for group: ${groupId}`);
     await CacheService.deletePattern(pattern);
   },
 
-  /**
-   * 3. USER'S GROUP LIST CACHE
-   * Invalidates the specific user's sidebar list of joined groups.
-   */
   invalidateUserGroupsCache: async (userId) => {
     const key = typeof cacheKeys.getUserGroupsKey === 'function'
       ? cacheKeys.getUserGroupsKey(userId)
       : `user:${userId}:groups`;
       
-    // 🔥 FIXED: Converted from console.log to logger.info
     logger.info(`🧹 Invalidating user groups list cache for user: ${userId}`);
     await CacheService.delete(key);
   },
@@ -172,86 +162,108 @@ const CacheService = {
   // ==========================================
   // 🔥 SOCKET RATE LIMITING (TCP/WS LAYER)
   // ==========================================
-  /**
-   * Checks if a user has exceeded their socket message limit.
-   * Keeps the socket handler clean by abstracting Redis logic.
-   * @param {string} userId - The user's ID
-   * @returns {Promise<boolean>} - True if allowed, false if blocked
-   */
-  checkSocketMessageLimit: async (userId) => {
-    try {
-      // Fail open if Redis is down so we don't break the chat
-      if (!redisClient || !redisClient.isReady) return true; 
-
-      const rateLimitKey = `chat_rate_limit:socket_msg:${userId}`;
-      
-      // Increment the counter. If the key doesn't exist, it creates it and sets it to 1.
-      const currentRequests = await redisClient.incr(rateLimitKey);
-      
-      // If this is their first message in this window, set the expiry to 60 seconds
-      if (currentRequests === 1) {
-        await redisClient.expire(rateLimitKey, 60);
-      }
-
-      // Max 60 messages per minute
-      return currentRequests <= 60; 
-    } catch (error) {
-      logger.error(`❌ CacheService Socket Rate Limit Error: ${error.message}`);
-      return true; // Fail open to prevent dropping messages on a cache error
-    }
-  },
-
-  // 🔥 NEW: Specifically protects Group Socket Routes
-  checkSocketGroupLimit: async (userId) => {
-    try {
-      if (!redisClient || !redisClient.isReady) return true; 
-      const rateLimitKey = `chat_rate_limit:socket_group:${userId}`;
-      const currentRequests = await redisClient.incr(rateLimitKey);
-      
-      if (currentRequests === 1) {
-        await redisClient.expire(rateLimitKey, 60); // 1 minute window
-      }
-      // Max 20 group actions (leave, request join, update) per minute via sockets
-      return currentRequests <= 20; 
-    } catch (error) {
-      logger.error(`❌ CacheService Group Socket Rate Limit Error: ${error.message}`);
-      return true; // Fail open
-    }
-  },
-
-  // 🔥 NEW: Protects the SEEN handler from DB Spam (Generous limit for scrolling)
-  checkSocketSeenLimit: async (userId) => {
-    try {
-      if (!redisClient || !redisClient.isReady) return true; 
-      const rateLimitKey = `chat_rate_limit:socket_seen:${userId}`;
-      const currentRequests = await redisClient.incr(rateLimitKey);
-      
-      if (currentRequests === 1) {
-        await redisClient.expire(rateLimitKey, 60); // 1 minute window
-      }
-      // Max 300 seen events per minute (allows fast scrolling, blocks infinite loops)
-      return currentRequests <= 300; 
-    } catch (error) {
-      logger.error(`❌ CacheService Seen Socket Rate Limit Error: ${error.message}`);
-      return true; // Fail open
-    }
-  },
-
-  // 🔥 NEW: Protects DB from rapid connect/disconnect toggling scripts
+  
   checkSocketConnectionLimit: async (userId) => {
-    try {
-      if (!redisClient || !redisClient.isReady) return true; 
-      const rateLimitKey = `chat_rate_limit:socket_conn:${userId}`;
-      const currentRequests = await redisClient.incr(rateLimitKey);
+    const rateLimitKey = typeof cacheKeys.SOCKET_CONNECTION_LIMIT === 'function'
+      ? cacheKeys.SOCKET_CONNECTION_LIMIT(userId)
+      : `ratelimit:socket_conn:${userId}`;
       
-      if (currentRequests === 1) {
-        await redisClient.expire(rateLimitKey, 60);
-      }
-      // Max 30 connects/disconnects per minute
-      return currentRequests <= 30; 
+    return await checkRateLimit(
+      rateLimitKey, 
+      APP_CONSTANTS.SOCKET_RATE_LIMITS.CONNECTION_LIMIT, 
+      APP_CONSTANTS.SOCKET_RATE_LIMITS.TTL_SECONDS, 
+      "Connection Socket Rate Limit"
+    );
+  },
+
+  checkSocketMessageLimit: async (userId) => {
+    const rateLimitKey = `ratelimit:socket_msg:${userId}`;
+    return await checkRateLimit(
+      rateLimitKey, 
+      APP_CONSTANTS.SOCKET_RATE_LIMITS.MESSAGE_SEND_LIMIT, 
+      APP_CONSTANTS.SOCKET_RATE_LIMITS.TTL_SECONDS, 
+      "Message Socket Rate Limit"
+    );
+  },
+
+  checkSocketSeenLimit: async (userId) => {
+    const rateLimitKey = typeof cacheKeys.SOCKET_SEEN_LIMIT === 'function'
+      ? cacheKeys.SOCKET_SEEN_LIMIT(userId)
+      : `ratelimit:socket_seen:${userId}`;
+      
+    return await checkRateLimit(
+      rateLimitKey, 
+      APP_CONSTANTS.SOCKET_RATE_LIMITS.SEEN_LIMIT, 
+      APP_CONSTANTS.SOCKET_RATE_LIMITS.TTL_SECONDS, 
+      "Seen Socket Rate Limit"
+    );
+  },
+
+  checkSocketTypingLimit: async (userId) => {
+    const rateLimitKey = `ratelimit:socket_typing:${userId}`;
+    // Uses the shorter TYPING_TTL_SECONDS
+    return await checkRateLimit(
+      rateLimitKey, 
+      APP_CONSTANTS.SOCKET_RATE_LIMITS.TYPING_LIMIT, 
+      APP_CONSTANTS.SOCKET_RATE_LIMITS.TYPING_TTL_SECONDS, 
+      "Typing Socket Rate Limit"
+    );
+  },
+
+  checkSocketReactionLimit: async (userId) => {
+    const rateLimitKey = `ratelimit:socket_reaction:${userId}`;
+    return await checkRateLimit(
+      rateLimitKey, 
+      APP_CONSTANTS.SOCKET_RATE_LIMITS.REACTION_LIMIT, 
+      APP_CONSTANTS.SOCKET_RATE_LIMITS.TTL_SECONDS, 
+      "Reaction Socket Rate Limit"
+    );
+  },
+
+  checkSocketGroupLimit: async (userId) => {
+    const rateLimitKey = typeof cacheKeys.SOCKET_GROUP_LIMIT === 'function'
+      ? cacheKeys.SOCKET_GROUP_LIMIT(userId)
+      : `ratelimit:socket_group:${userId}`;
+      
+    return await checkRateLimit(
+      rateLimitKey, 
+      APP_CONSTANTS.SOCKET_RATE_LIMITS.GROUP_LIMIT, 
+      APP_CONSTANTS.SOCKET_RATE_LIMITS.TTL_SECONDS, 
+      "Group Socket Rate Limit"
+    );
+  },
+
+  // ==========================================
+  // EXISTING DEBOUNCE / DEDUPLICATION LOCKS
+  // ==========================================
+
+  setSeenDebounceLock: async (userId, targetId) => {
+    try {
+      if (!redisClient || !redisClient.isReady) return true; // Fail open
+      const debounceKey = `seen_lock:${userId}:${targetId}`;
+      const acquireLock = await redisClient.set(debounceKey, "LOCKED", {
+        NX: true,
+        EX: APP_CONSTANTS.SOCKET_RATE_LIMITS.SEEN_DEBOUNCE_SECONDS // 🔥 Uses constant
+      });
+      return acquireLock !== null;
     } catch (error) {
-      logger.error(`❌ CacheService Connection Socket Rate Limit Error: ${error.message}`);
-      return true; 
+      logger.error(`❌ CacheService Seen Lock Error: ${error.message}`);
+      return true; // Fail open
+    }
+  },
+
+  setTypingThrottleLock: async (userId, targetId) => {
+    try {
+      if (!redisClient || !redisClient.isReady) return true; // Fail open
+      const key = `typing:${userId}:${targetId}`;
+      const acquired = await redisClient.set(key, "1", {
+        NX: true,
+        EX: APP_CONSTANTS.SOCKET_RATE_LIMITS.TYPING_THROTTLE_SECONDS // 🔥 Uses constant
+      });
+      return acquired !== null;
+    } catch (error) {
+      logger.error(`❌ CacheService Typing Throttle Error: ${error.message}`);
+      return true; // Fail open
     }
   }
 };

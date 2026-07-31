@@ -12,7 +12,8 @@ const { NAMES, JOBS } = require("../constants");
 let notificationQueue;
 let notificationWorker;
 
-if (envConfig.redisEnabled) {
+if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !== "") {
+  // Shared Redis connection object for BullMQ
   const connection = { url: envConfig.redisUrl };
 
   notificationQueue = new Queue(NAMES.NOTIFICATION, {

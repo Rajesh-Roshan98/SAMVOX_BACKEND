@@ -14,6 +14,10 @@ const API_MESSAGES = Object.freeze({
   UNAUTHORIZED: "Unauthorized access. Please log in.",
   FORBIDDEN: "You do not have permission to perform this action.",
   INVALID_CREDENTIALS: "Invalid email or password.",
+  // 🔥 NEW: Added for socketAuthMiddleware
+  TOKEN_MISSING: "Authentication error: Token missing.",
+  TOKEN_INVALID: "Authentication error: Invalid or expired token.",
+  SOCKET_AUTH_FAILED: "Socket authentication failed.",
   
   // 🔥 NEW: Profile Messages
   PROFILE_FETCHED: "Profile fetched successfully.",
@@ -102,7 +106,11 @@ const API_MESSAGES = Object.freeze({
   VALIDATION_ERROR: "Validation failed. Please check your inputs.",
   NOT_FOUND: "The requested resource was not found.",
   ROUTE_NOT_FOUND: "API route does not exist.",
-  // 🔥 NEW: System Messages
+  // ==========================================
+  // Security & Rate Limiting Messages
+  // ==========================================
+  CONNECTION_RATE_LIMIT: "Rate limit exceeded: Too many connection attempts.",
+  SOCKET_RATE_LIMIT: "You are sending requests too quickly. Please slow down.",
   MAINTENANCE_ACTIVE: "SAMVOX is currently undergoing scheduled maintenance. Please try again later.",
 });
 
