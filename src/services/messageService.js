@@ -50,7 +50,7 @@ const MessageService = {
       // ==========================================
       // Verify the sender is actually in the participants array.
       // This prevents a hacker from sending an attachment URL to a private chat they aren't part of!
-      if (target && !target.participants.map(p => p.toString()).includes(messageData.sender.toString())) {
+      if (target && !target.participants.some(p => (p.userId?._id || p.userId || p).toString() === messageData.sender.toString())) {
         // 🔥 UPGRADED: Added MESSAGE_002
         throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You do not belong to this chat room", [], ERROR_CODES.MESSAGE_002);
       }
@@ -143,7 +143,7 @@ const MessageService = {
     // 🔥 FIX 2: Security Validation (IDOR Protection)
     let isAuthorized = false;
     const chat = await ChatRepository.findById(targetId);
-    if (chat && chat.participants.map(p => p.toString()).includes(userId.toString())) {
+    if (chat && chat.participants.some(p => (p.userId?._id || p.userId || p).toString() === userId.toString())) {
       isAuthorized = true;
     } else {
       const group = await GroupRepository.findById(targetId);
@@ -201,7 +201,7 @@ const MessageService = {
       }
     } else if (message.targetModel === "Chat") {
       target = await ChatRepository.findById(message.targetId);
-      if (!target || !target.participants.map(p => p.toString()).includes(currentUser._id.toString())) {
+      if (!target || !target.participants.some(p => (p.userId?._id || p.userId || p).toString() === currentUser._id.toString())) {
         throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You do not belong to this chat", [], ERROR_CODES.MESSAGE_002);
       }
     }
@@ -308,7 +308,7 @@ const MessageService = {
       }
     } else if (message.targetModel === "Chat") {
       target = await ChatRepository.findById(message.targetId);
-      if (!target || !target.participants.map(p => p.toString()).includes(currentUser._id.toString())) {
+      if (!target || !target.participants.some(p => (p.userId?._id || p.userId || p).toString() === currentUser._id.toString())) {
         throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You do not belong to this chat", [], ERROR_CODES.MESSAGE_002);
       }
     }
@@ -338,7 +338,7 @@ const MessageService = {
       let isAuthorized = false;
       
       const chat = await ChatRepository.findById(targetId);
-      if (chat && chat.participants.map(p => p.toString()).includes(userId.toString())) {
+      if (chat && chat.participants.some(p => (p.userId?._id || p.userId || p).toString() === userId.toString())) {
         isAuthorized = true;
       } else {
         const group = await GroupRepository.findById(targetId);
@@ -510,7 +510,7 @@ const MessageService = {
       }
       
       // Verify the user is actually in this 1-on-1 chat
-      if (!chat.participants.map(p => p.toString()).includes(currentUser._id.toString())) {
+      if (!chat.participants.some(p => (p.userId?._id || p.userId || p).toString() === currentUser._id.toString())) {
         throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You cannot search a chat you are not a part of", [], ERROR_CODES.MESSAGE_002);
       }
 

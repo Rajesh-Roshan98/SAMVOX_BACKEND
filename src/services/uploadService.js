@@ -1,20 +1,15 @@
 const UserRepository = require("../repositories/userRepository");
 const GroupRepository = require("../repositories/groupRepository"); 
-const CloudinaryService = require("./cloudinaryService");
 const ApiError = require("../utils/ApiError");
 
-// 🔥 NEW: Imported your constants for bulletproof error handling
-const { STATUS_CODES, ERROR_CODES, JOBS, REDIS_STATUS } = require("../constants");
+const { STATUS_CODES, ERROR_CODES, JOBS } = require("../constants");
 
-// Caching imports
-const { redisClient, getRedisStatus } = require("../cache/redisClient");
-const cacheKeys = require("../cache/cacheKeys");
+const CacheService = require("./cacheService");
 
 // Standardization Pipeline (The Bridge)
 const UploadDTO = require("../dto/upload.dto");
 const UploadMapper = require("../mappers/uploadMapper");
 
-// 🔥 NEW: Imported the mediaQueue for background image deletion
 const { mediaQueue } = require("../queues/mediaQueue");
 
 /**
@@ -33,17 +28,10 @@ const updateUserMediaField = async (userId, field, newUrl) => {
 
   if (oldUrl && oldUrl !== newUrl) {
     // 🔥 NEW: Hand the old image to the queue to be destroyed in the background
-    const publicId = oldUrl.split('/').pop().split('.')[0]; 
-    mediaQueue.add(JOBS.DELETE_AVATAR, { publicId }); // Applied JOBS constant
+    mediaQueue.add(JOBS.DELETE_AVATAR, { publicId: oldUrl }); // Applied JOBS constant
   }
 
-  // Applied REDIS_STATUS constant to ensure cache clears properly
-  if (getRedisStatus() === REDIS_STATUS.CONNECTED) {
-    await redisClient.del(cacheKeys.getPrivateProfileKey(userId));
-    if (user.username) {
-      await redisClient.del(cacheKeys.getPublicProfileKey(user.username));
-    }
-  }
+  await CacheService.refreshProfileCache(updatedUser);
 
   return updatedUser[field];
 };
@@ -132,8 +120,7 @@ const UploadService = {
 
     if (oldIconUrl && oldIconUrl !== iconUrl) {
       // 🔥 NEW: Hand the old group icon to the queue to be destroyed in the background
-      const publicId = oldIconUrl.split('/').pop().split('.')[0];
-      mediaQueue.add(JOBS.DELETE_AVATAR, { publicId }); // Applied JOBS constant
+      mediaQueue.add(JOBS.DELETE_GROUP_AVATAR, { publicId: oldIconUrl }); // Applied JOBS constant
     }
 
     return { url: updatedGroup.avatar };

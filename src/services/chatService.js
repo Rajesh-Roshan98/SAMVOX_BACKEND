@@ -79,11 +79,15 @@ const ChatService = {
 
     const [directChats, groupChats] = await Promise.all([
       ChatRepository.searchUserChats(userId, searchQuery),
-      GroupRepository.searchUserGroups(userId, searchQuery)
+      GroupRepository.getUserGroups(userId, searchQuery)
     ]);
 
     const formattedDirectChats = directChats.map(chat => ChatMapper.toInboxResponse(chat, userId));
-    const formattedGroupChats = groupChats.map(group => GroupMapper.toInboxResponse(group));
+    
+    // Filter the groups in-memory by the search query
+    const lowerQuery = searchQuery.toLowerCase();
+    const filteredGroups = groupChats.filter(g => g.name?.toLowerCase().includes(lowerQuery));
+    const formattedGroupChats = filteredGroups.map(group => GroupMapper.toInboxResponse(group));
 
     return [...formattedDirectChats, ...formattedGroupChats];
   },

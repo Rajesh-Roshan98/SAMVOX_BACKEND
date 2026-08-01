@@ -447,7 +447,11 @@ const GroupService = {
     if (!isMember) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
 
     // 1. Fetch the sliced array of messages for this page
-    const messages = await MessageRepository.searchMessagesInGroup(groupId, searchQuery, page, limit);
+    const parsedPage = parseInt(page, 10) || APP_CONSTANTS.DEFAULT_PAGE;
+    const parsedLimit = parseInt(limit, 10) || APP_CONSTANTS.DEFAULT_LIMIT;
+
+    // Call searchMessages instead, and pass searchQuery FIRST!
+    const messages = await MessageRepository.searchMessages(searchQuery, groupId, parsedPage, parsedLimit);
 
     // 2. 🔥 NEW: Fetch the total count of matches so pagination works!
     const totalItems = await Message.countDocuments({

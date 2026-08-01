@@ -49,14 +49,15 @@ const CacheService = {
   // ==========================================
   
   refreshProfileCache: async (user) => {
-    // Leverages your own CacheService.set method
+    if (!user) return;
+    const userId = user._id || user.id;
+
     await CacheService.set(
-      cacheKeys.getPrivateProfileKey(user._id),
+      cacheKeys.getPrivateProfileKey(userId),
       ProfileMapper.toPrivateProfile(user), 
-      APP_CONSTANTS.PROFILE_CACHE_TTL // 🔥 Explicitly passing the profile TTL here
+      APP_CONSTANTS.PROFILE_CACHE_TTL
     );
 
-    // Leverages your own CacheService.delete method for the public key
     if (user.username) {
       await CacheService.delete(cacheKeys.getPublicProfileKey(user.username));
     }

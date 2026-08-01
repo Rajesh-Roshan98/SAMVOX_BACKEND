@@ -4,6 +4,7 @@ const mongoose = require("mongoose"); // 🔥 Added to allow graceful database d
 const app = require("./app");
 const logger = require("./config/loggerConfig");
 const { connectDB } = require("./config/dbConnect");
+const validateEnv = require("./config/validateEnv");
 const { connectRedis, disconnectRedis } = require("./cache/redisClient");
 const { initializeSocketServer } = require("./socket/socketServer");
 
@@ -27,6 +28,8 @@ const server = http.createServer(app);
  */
 const startServer = async () => {
   try {
+    // 0. 🔥 Validate configuration FIRST before connecting to any data sources
+    validateEnv();
     // 1. Connect to Data Sources First
     await connectDB();
     await connectRedis();

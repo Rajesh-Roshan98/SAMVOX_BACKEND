@@ -2,7 +2,7 @@ const fs = require("fs"); // Added for future local file cleanup (e.g., fs.unlin
 const { Queue, Worker } = require("bullmq");
 const envConfig = require("../config/envConfig");
 const logger = require("../config/loggerConfig");
-const cloudinary = require("../config/cloudinaryConfig");
+const CloudinaryService = require("../services/cloudinaryService");
 
 // 🔥 Import the newly created queue constants
 const { NAMES, JOBS } = require("../constants");
@@ -33,7 +33,7 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
         case JOBS.DELETE_GROUP_AVATAR: { // 🔥 NEW: Seamlessly handles group avatars using identical logic
           const { publicId } = job.data;
           logger.info(`🗑️ Deleting old media ${publicId} from Cloudinary...`);
-          await cloudinary.uploader.destroy(publicId);
+          await CloudinaryService.deleteFile(publicId);
           break;
         }
         
@@ -70,7 +70,7 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           // Runs your exact working logic directly
           const { publicId } = data;
           logger.info(`🗑️ [MOCK QUEUE] Deleting old media ${publicId} from Cloudinary...`);
-          await cloudinary.uploader.destroy(publicId);
+          await CloudinaryService.deleteFile(publicId);
           logger.info(`✅ [MOCK QUEUE] Media job completed.`);
         } else {
           logger.warn(`⚠️ [MOCK QUEUE] Unrecognized media job: ${jobName}`);

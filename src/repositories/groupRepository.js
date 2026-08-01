@@ -36,11 +36,17 @@ const GroupRepository = {
    * @param {String} userId - The MongoDB ObjectId of the user.
    * @returns {Promise<Array>} Array of groups, sorted by most recently updated.
    */
-  getUserGroups: async (userId) => {
-    // 🔥 UPDATED: Match the new 'members.user' path and exclude soft-deleted groups
-    return await Group.find({ "members.user": userId, isDeleted: { $ne: true } })
+  getUserGroups: async (userId, searchQuery = null) => {
+    // 1. Build base query
+    const query = { "members.user": userId, isDeleted: { $ne: true } };
+
+    // 2. If a search query is passed, filter by group name directly in MongoDB
+    if (searchQuery && searchQuery.trim() !== "") {
+      query.name = { $regex: searchQuery, $options: "i" };
+    }
+
+    return await Group.find(query)
       .populate("lastMessage")
-      // 🔥 UPDATED: Changed from updatedAt to lastActivity to utilize the new DB Index we built
       .sort({ lastActivity: -1 })
       .lean();
   },

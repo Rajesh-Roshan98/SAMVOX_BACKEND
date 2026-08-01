@@ -1,27 +1,12 @@
 const User = require("../models/User"); 
-const { redisClient, getRedisStatus } = require("../cache/redisClient");
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 const logger = require("../config/loggerConfig");
 const bcrypt = require("bcryptjs"); 
 
+// 🔥 Single Source of Truth for Caching
+const CacheService = require("../services/cacheService");
 const cacheKeys = require("../cache/cacheKeys"); 
-
-// 🔥 Single Source of Truth for Redis Availability
-const isRedisAvailable = () => getRedisStatus() === "Connected";
-
-// ==========================================
-// Redis Helper Function (Brought over for standalone functionality)
-// ==========================================
-const deleteCache = async (key) => {
-  if (!isRedisAvailable()) return;
-
-  try {
-    await redisClient.del(key);
-  } catch (err) {
-    logger.warn(`⚠️ Redis cache delete failed: ${err.message}`);
-  }
-};
 
 // ==========================================
 // @route   PATCH /api/v1/auth/password
@@ -39,7 +24,6 @@ const changePassword = asyncHandler(async (req, res) => {
     return res.status(400).json(new ApiResponse(400, null, "New passwords do not match"));
   }
 
-  // 🔥 FIX 2: Password Reuse Prevention
   if (oldPassword === newPassword) {
     return res.status(400).json(new ApiResponse(400, null, "New password must be different"));
   }
@@ -87,9 +71,10 @@ const deleteAccount = asyncHandler(async (req, res) => {
     return res.status(404).json(new ApiResponse(404, null, "User not found"));
   }
 
-  await deleteCache(cacheKeys.getPrivateProfileKey(userId));
+  // 🔥 Delegated to CacheService
+  await CacheService.delete(cacheKeys.getPrivateProfileKey(userId));
   if (deletedUser.username) {
-    await deleteCache(cacheKeys.getPublicProfileKey(deletedUser.username));
+    await CacheService.delete(cacheKeys.getPublicProfileKey(deletedUser.username));
   }
 
   logger.info(`User ${userId} deleted their account`);

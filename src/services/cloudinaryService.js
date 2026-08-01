@@ -3,25 +3,39 @@ const logger = require("../config/loggerConfig");
 
 const CloudinaryService = {
   /**
-   * Deletes a file from Cloudinary using its full URL.
+   * Deletes a file from Cloudinary using its full URL or direct publicId/path.
    * Automatically detects the folder and correctly infers the resource_type.
    */
   deleteFile: async (fileUrl) => {
     if (!fileUrl) return false;
 
     try {
-      // Extract the filename from a standard Cloudinary URL
-      const urlParts = fileUrl.split("/");
-      const filenameWithExtension = urlParts[urlParts.length - 1];
-      
-      // 🔥 UPDATED: Safe extraction of the publicId, even if the filename contains multiple dots!
-      const publicId = filenameWithExtension.substring(0, filenameWithExtension.lastIndexOf("."));
+      let fullPublicId = fileUrl;
+      let folder = "";
 
-      // Dynamically grab the folder from the URL right before the filename
-      const folder = urlParts[urlParts.length - 2]; 
+      // Check if input is a full HTTP URL or a direct publicId/path string
+      if (fileUrl.startsWith("http://") || fileUrl.startsWith("https://")) {
+        // Extract the filename from a standard Cloudinary URL
+        const urlParts = fileUrl.split("/");
+        const filenameWithExtension = urlParts[urlParts.length - 1];
+        
+        // 🔥 UPDATED: Safe extraction of the publicId, even if the filename contains multiple dots!
+        const publicId = filenameWithExtension.includes(".") 
+          ? filenameWithExtension.substring(0, filenameWithExtension.lastIndexOf("."))
+          : filenameWithExtension;
 
-      // Combine them to get the exact path Cloudinary needs
-      const fullPublicId = `${folder}/${publicId}`;
+        // Dynamically grab the folder from the URL right before the filename
+        folder = urlParts[urlParts.length - 2] || ""; 
+
+        // Combine them to get the exact path Cloudinary needs
+        fullPublicId = folder ? `${folder}/${publicId}` : publicId;
+      } else {
+        // Handles direct publicId or folder/publicId strings
+        const parts = fileUrl.split("/");
+        if (parts.length > 1) {
+          folder = parts[0];
+        }
+      }
 
       // 🔥 FIX: Cloudinary fails to delete raw/video files if we don't specify the resource_type!
       // We can map the resource type based on the folders we created in uploadMiddleware.js
