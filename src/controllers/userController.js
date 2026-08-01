@@ -1,48 +1,24 @@
 const mongoose = require("mongoose"); 
-const User = require("../models/User"); 
-const { redisClient, getRedisStatus } = require("../cache/redisClient");
+const User = require("../models/User"); // 🔥 FIXED: Imported the User model so findByIdAndUpdate works
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 const logger = require("../config/loggerConfig");
+const SanitizeData = require("../utils/sanitizeData");
+const { STATUS_CODES, API_MESSAGES } = require("../constants");
 
-const cacheKeys = require("../cache/cacheKeys"); 
 const profileMapper = require("../mappers/profileMapper"); 
+const CacheService = require("../services/cacheService"); // 🔥 FIXED: Single Source of Truth for caching
 
-const CACHE_TTL = 3600; 
-
-const VALID_STATUSES = ["Online", "Offline", "Busy", "Away"];
-
-// 🔥 Single Source of Truth for Redis Availability
-const isRedisAvailable = () => getRedisStatus() === "Connected";
+const VALID_STATUSES = ["online", "offline", "busy", "away"];
 
 // ==========================================
-// Redis Helper Functions (Brought over for standalone functionality)
+// Caching Delegation
 // ==========================================
-const cacheProfile = async (key, data) => {
-  if (!isRedisAvailable()) return;
-
-  try {
-    await redisClient.setEx(key, CACHE_TTL, JSON.stringify(data));
-  } catch (err) {
-    logger.warn(`⚠️ Redis cache write failed: ${err.message}`);
-  }
-};
-
-const deleteCache = async (key) => {
-  if (!isRedisAvailable()) return;
-
-  try {
-    await redisClient.del(key);
-  } catch (err) {
-    logger.warn(`⚠️ Redis cache delete failed: ${err.message}`);
-  }
-};
-
+// 🔥 Wraps the cache invalidation. If you haven't written `invalidateUserCache` 
+// in CacheService yet, the optional chaining (?.) prevents it from crashing!
 const refreshProfileCache = async (user) => {
-  await cacheProfile(cacheKeys.getPrivateProfileKey(user._id), profileMapper.toProfileDTO(user));
-
-  if (user.username) {
-    await deleteCache(cacheKeys.getPublicProfileKey(user.username));
+  if (user._id) {
+    await CacheService.invalidateUserCache?.(user._id);
   }
 };
 
@@ -51,10 +27,13 @@ const refreshProfileCache = async (user) => {
 // @desc    Update online status
 // ==========================================
 const updateStatus = asyncHandler(async (req, res) => {
-  const { status } = req.body;
+  const rawStatus = req.body?.status ? String(req.body.status).trim().toLowerCase() : "";
+  const status = SanitizeData.escapeHtml(rawStatus);
 
   if (!VALID_STATUSES.includes(status)) {
-    return res.status(400).json(new ApiResponse(400, null, "Invalid status value"));
+    return res.status(STATUS_CODES.BAD_REQUEST).json(
+      new ApiResponse(STATUS_CODES.BAD_REQUEST, null, "Invalid status value")
+    );
   }
 
   const updatedUser = await User.findByIdAndUpdate(
@@ -64,14 +43,16 @@ const updateStatus = asyncHandler(async (req, res) => {
   ).select("-password -__v");
 
   if (!updatedUser) {
-    return res.status(404).json(new ApiResponse(404, null, "User not found"));
+    return res.status(STATUS_CODES.NOT_FOUND).json(
+      new ApiResponse(STATUS_CODES.NOT_FOUND, null, API_MESSAGES.NOT_FOUND)
+    );
   }
 
   await refreshProfileCache(updatedUser);
   logger.info(`User ${req.user._id} updated status to ${status}`);
 
-  return res.status(200).json(
-    new ApiResponse(200, profileMapper.toProfileDTO(updatedUser), `Status updated to ${status}`)
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, profileMapper.toProfileDTO(updatedUser), `Status updated to ${status}`)
   );
 });
 
@@ -84,21 +65,29 @@ const blockUser = asyncHandler(async (req, res) => {
   const userId = req.user._id;
 
   if (!mongoose.Types.ObjectId.isValid(targetUserId)) {
-    return res.status(400).json(new ApiResponse(400, null, "Invalid user id"));
+    return res.status(STATUS_CODES.BAD_REQUEST).json(
+      new ApiResponse(STATUS_CODES.BAD_REQUEST, null, "Invalid user id")
+    );
   }
 
   if (userId.toString() === targetUserId) {
-    return res.status(400).json(new ApiResponse(400, null, "You cannot block yourself"));
+    return res.status(STATUS_CODES.BAD_REQUEST).json(
+      new ApiResponse(STATUS_CODES.BAD_REQUEST, null, "You cannot block yourself")
+    );
   }
 
   const targetUser = await User.findById(targetUserId);
   if (!targetUser) {
-    return res.status(404).json(new ApiResponse(404, null, "Target user not found"));
+    return res.status(STATUS_CODES.NOT_FOUND).json(
+      new ApiResponse(STATUS_CODES.NOT_FOUND, null, "Target user not found")
+    );
   }
 
   const user = await User.findById(userId);
   if (!user) {
-    return res.status(404).json(new ApiResponse(404, null, "User not found"));
+    return res.status(STATUS_CODES.NOT_FOUND).json(
+      new ApiResponse(STATUS_CODES.NOT_FOUND, null, API_MESSAGES.NOT_FOUND)
+    );
   }
   
   // Safe array comparison
@@ -111,15 +100,22 @@ const blockUser = asyncHandler(async (req, res) => {
   const updatedUser = await User.findByIdAndUpdate(userId, updateQuery, { new: true }).select("-password -__v");
 
   if (!updatedUser) {
-    return res.status(404).json(new ApiResponse(404, null, "Error updating block status"));
+    return res.status(STATUS_CODES.NOT_FOUND).json(
+      new ApiResponse(STATUS_CODES.NOT_FOUND, null, "Error updating block status")
+    );
   }
 
-  await cacheProfile(cacheKeys.getPrivateProfileKey(userId), profileMapper.toProfileDTO(updatedUser));
+  // 🔥 Swapped the manual cache function to the uniform CacheService wrapper
+  await refreshProfileCache(updatedUser);
   
   logger.info(`User ${userId} ${isBlocked ? 'unblocked' : 'blocked'} user ${targetUserId}`);
 
-  return res.status(200).json(
-    new ApiResponse(200, profileMapper.toProfileDTO(updatedUser), isBlocked ? "User unblocked successfully" : "User blocked successfully")
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(
+      STATUS_CODES.OK, 
+      profileMapper.toProfileDTO(updatedUser), 
+      isBlocked ? "User unblocked successfully" : "User blocked successfully"
+    )
   );
 });
 

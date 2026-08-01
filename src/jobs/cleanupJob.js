@@ -6,6 +6,7 @@ const User = require("../models/User");
 const Message = require("../models/Message");
 const Group = require("../models/Group");
 const Chat = require("../models/Chat"); // 🔥 NEW: Added Chat model for Direct Chat cleanup
+const dateHelpers = require("../utils/dateHelpers");
 
 // 🔥 NEW: Added Models for comprehensive system garbage collection
 const Otp = require("../models/Otp");
@@ -27,7 +28,7 @@ const startCleanupJob = () => {
       logger.info("🧹 [CRON] Running daily database cleanup job...");
       
       // Calculate exactly 24 hours ago
-      const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const oneDayAgo = dateHelpers.subtractHours(24);
 
       // 🔥 OPTIMIZATION: Delete unverified users to protect the 512MB limit
       const result = await User.deleteMany({
@@ -78,7 +79,7 @@ const startCleanupJob = () => {
           const stats = await fs.promises.stat(filePath);
           
           // Delete files older than 24 hours
-          if (Date.now() - stats.mtimeMs > 24 * 60 * 60 * 1000) {
+          if (stats.mtime < oneDayAgo) {
             // Asynchronously delete the file
             await fs.promises.unlink(filePath);
             deletedFiles++;
@@ -101,7 +102,7 @@ const startCleanupJob = () => {
       logger.info("☁️ [CRON] Running weekly system cleanup...");
       
       // 🔥 NEW: Purge old read notifications (Older than 30 days)
-      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const thirtyDaysAgo = dateHelpers.subtractDays(30);
       const notificationResult = await Notification.deleteMany({
         isRead: true,
         createdAt: { $lt: thirtyDaysAgo }

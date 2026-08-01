@@ -51,6 +51,7 @@ const errorHandler = (err, req, res, next) => {
     success: false,
     message,
     errorCode, // 🔥 THE BRIDGE: This is how your React frontend finally receives AUTH_001 or FILE_002!
+    requestId: req.id, // 🔥 TRACEABILITY: Passes the request correlation ID back to the user/client
     errors, 
     // SECURITY: Never expose the stack trace in production!
     stack: process.env.NODE_ENV === "production" ? undefined : err.stack,

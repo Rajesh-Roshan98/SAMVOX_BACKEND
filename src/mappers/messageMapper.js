@@ -1,4 +1,5 @@
 const UserMapper = require("./userMapper");
+const dateHelpers = require("../utils/dateHelpers");
 
 const MessageMapper = {
   toMessageResponse: (message) => {
@@ -23,6 +24,7 @@ const MessageMapper = {
       mediaUrl: message.mediaUrl || null,
       isEdited: message.isEdited,
       createdAt: message.createdAt,
+      sentTimeAgo: message.createdAt ? dateHelpers.timeSince(message.createdAt) : "just now",
 
       // ==========================================
       // 🔥 NEW: Phase 1 (Core Chat Features)
@@ -92,6 +94,7 @@ const MessageMapper = {
       id: message._id.toString(),
       content: previewContent,
       createdAt: message.createdAt,
+      sentTimeAgo: message.createdAt ? dateHelpers.timeSince(message.createdAt) : "just now",
       senderId: senderId,
       
       // 🔥 Phase 1 Addition: Required so your inbox list can show the checkmarks (✓, ✓✓, blue ✓✓)

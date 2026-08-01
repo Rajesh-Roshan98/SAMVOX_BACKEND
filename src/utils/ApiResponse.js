@@ -1,3 +1,5 @@
+const { API_MESSAGES } = require("../constants");
+
 /**
  * Custom Response class for handling API successes consistently.
  */
@@ -5,9 +7,9 @@ class ApiResponse {
   /**
    * @param {number} statusCode - HTTP status code (e.g., 200, 201)
    * @param {any} data - The payload to send to the client (object, array, null)
-   * @param {string} [message="Success"] - Human-readable success message
+   * @param {string} [message=API_MESSAGES.DEFAULT_SUCCESS] - Human-readable success message
    */
-  constructor(statusCode, data, message = "Success") {
+  constructor(statusCode, data, message = API_MESSAGES.DEFAULT_SUCCESS) {
     this.statusCode = statusCode;
     this.data = data;
     this.message = message;

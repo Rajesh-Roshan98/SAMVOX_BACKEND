@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const { APP_CONSTANTS, MESSAGE_TYPES } = require("../constants");
+const { APP_CONSTANTS, MESSAGE_TYPES, API_MESSAGES } = require("../constants");
 
 const messageSchema = new mongoose.Schema(
   {
@@ -33,7 +33,10 @@ const messageSchema = new mongoose.Schema(
     },
     mediaUrl: { 
       type: String,
-      maxLength: APP_CONSTANTS.VALIDATION.ATTACHMENT_URL_MAX_LENGTH // 🔥 Secures the Cloudinary URL 
+      maxLength: [ 
+        APP_CONSTANTS.VALIDATION.ATTACHMENT_URL_MAX_LENGTH, 
+        API_MESSAGES.VALIDATION.ATTACHMENT_URL_TOO_LONG(APP_CONSTANTS.VALIDATION.ATTACHMENT_URL_MAX_LENGTH) 
+      ] // 🔥 Secures the Cloudinary URL 
     }, 
     mediaDetails: {
       fileName: { type: String },
@@ -57,7 +60,12 @@ const messageSchema = new mongoose.Schema(
     // --- Phase 2: Multiple Attachments Support ---
     attachments: [
       {
-        url: { type: String, maxLength: APP_CONSTANTS.VALIDATION.ATTACHMENT_URL_MAX_LENGTH },
+        url: { type: String, 
+          maxLength: [
+            APP_CONSTANTS.VALIDATION.ATTACHMENT_URL_MAX_LENGTH, 
+            API_MESSAGES.VALIDATION.ATTACHMENT_URL_TOO_LONG(APP_CONSTANTS.VALIDATION.ATTACHMENT_URL_MAX_LENGTH)
+          ] 
+        },
         fileName: { type: String },
         mimeType: { type: String },
         size: { type: Number }

@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
-const {ROLES, APP_CONSTANTS} = require("../constants");
+const { hashPassword, comparePassword } = require("../utils/hashPassword");
+const {ROLES, APP_CONSTANTS, API_MESSAGES} = require("../constants");
 
 const userSchema = new mongoose.Schema(
   {
@@ -7,7 +8,10 @@ const userSchema = new mongoose.Schema(
     name: { 
         type: String, 
         trim: true, 
-        maxLength: APP_CONSTANTS.VALIDATION.NAME_MAX_LENGTH // 🔥 Dynamic from constants
+        maxlength: [ 
+            APP_CONSTANTS.VALIDATION.NAME_MAX_LENGTH, 
+            API_MESSAGES.VALIDATION.NAME_TOO_LONG(APP_CONSTANTS.VALIDATION.NAME_MAX_LENGTH) 
+        ] // 🔥 Dynamic from constants
     },
 
     username: { 
@@ -38,21 +42,30 @@ const userSchema = new mongoose.Schema(
     bio: {
         type: String,
         trim: true,
-        maxLength: APP_CONSTANTS.VALIDATION.BIO_MAX_LENGTH, // 🔥 Dynamic from constants
+        maxlength: [ 
+            APP_CONSTANTS.VALIDATION.BIO_MAX_LENGTH, 
+            API_MESSAGES.VALIDATION.BIO_TOO_LONG(APP_CONSTANTS.VALIDATION.BIO_MAX_LENGTH) 
+        ], // 🔥 Dynamic from constants
         default: ""
     },
 
     avatar: { 
         type: String, 
         default: "",
-        maxLength: APP_CONSTANTS.VALIDATION.AVATAR_URL_MAX_LENGTH // 🔥 Dynamic from constants
+        maxlength: [ 
+            APP_CONSTANTS.VALIDATION.AVATAR_URL_MAX_LENGTH, 
+            API_MESSAGES.VALIDATION.AVATAR_TOO_LONG(APP_CONSTANTS.VALIDATION.AVATAR_URL_MAX_LENGTH) 
+        ] // 🔥 Dynamic from constants
     }, // URL to Cloudinary
     
     // 🔥 Added coverImage (required by your profileValidation)
     coverImage: {
         type: String,
         default: "",
-        maxlength: APP_CONSTANTS.VALIDATION.COVER_IMAGE_URL_MAX_LENGTH // 🔥 Dynamic from constants
+        maxlength: [ 
+            APP_CONSTANTS.VALIDATION.COVER_IMAGE_URL_MAX_LENGTH, 
+            API_MESSAGES.VALIDATION.COVER_IMAGE_TOO_LONG(APP_CONSTANTS.VALIDATION.COVER_IMAGE_URL_MAX_LENGTH) 
+        ] // 🔥 Dynamic from constants
     },
 
     role: { 
@@ -89,5 +102,23 @@ const userSchema = new mongoose.Schema(
     minimize: true // Drops empty objects
   }
 );
+
+// ==========================================
+// 🔥 AUTOMATIC PASSWORD HASHING (Pre-Save Hook)
+// Automatically hashes the password before saving if modified
+// ==========================================
+userSchema.pre("save", async function (next) {
+  if (!this.isModified("password")) return next();
+  this.password = await hashPassword(this.password);
+  next();
+});
+
+// ==========================================
+// 🔥 INSTANCE METHOD: Compare Password
+// Enables user.comparePassword(enteredPassword) directly on user documents
+// ==========================================
+userSchema.methods.isPasswordCorrect = async function (enteredPassword) {
+  return await comparePassword(enteredPassword, this.password);
+};
 
 module.exports = mongoose.model("User", userSchema);

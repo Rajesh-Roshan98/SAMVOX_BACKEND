@@ -1,12 +1,14 @@
 const TokenCrypto = require("../security/jwt");
+const generateTokens = require("../utils/generateTokens");
 
 const TokenService = {
   generateAuthTokens: (user) => {
-    const payload = { userId: user._id, role: user.role };
+    const userId = user._id || user.id;
+    const role = user.role || "user";
 
     return {
-      accessToken: TokenCrypto.signAccessToken(payload),
-      refreshToken: TokenCrypto.signRefreshToken(payload),
+      accessToken: generateTokens.generateAccessToken(userId, role),
+      refreshToken: generateTokens.generateRefreshToken(userId, role),
     };
   },
 

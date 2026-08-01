@@ -1,5 +1,6 @@
 const UserMapper = require("./userMapper");
 const MessageMapper = require("./messageMapper");
+const dateHelpers = require("../utils/dateHelpers");
 
 const ChatMapper = {
   toInboxResponse: (chat, currentUserId) => {
@@ -63,6 +64,8 @@ const ChatMapper = {
       lastMessage: chat.lastMessage ? MessageMapper.toPreviewResponse(chat.lastMessage) : null,
       lastMessageSender: chat.lastMessageSender ? chat.lastMessageSender.toString() : null,
       updatedAt: chat.updatedAt,
+      // 🔥 ADDED: Relative time formatting using your dateHelpers
+      lastUpdatedTimeAgo: chat.updatedAt ? dateHelpers.timeSince(chat.updatedAt) : "just now"
     };
   },
 
@@ -74,17 +77,8 @@ const ChatMapper = {
     return {
       ...inboxData,
       createdBy: chat.createdBy ? chat.createdBy.toString() : null,
-      // Maps the full participants array for the Group Info screen
-      participants: chat.participants.map(p => {
-        const userObj = p.userId || p;
-        return {
-          id: (userObj._id || userObj).toString(),
-          name: `${userObj.firstName || ''} ${userObj.lastName || ''}`.trim() || userObj.name || "Unknown",
-          avatar: userObj.avatar || null,
-          role: p.role || "MEMBER",
-          joinedAt: p.joinedAt || chat.createdAt
-        };
-      })
+      // 🔥 REFACTORED: Reused mapParticipants here to keep logic identical but avoid duplicate code
+      participants: ChatMapper.mapParticipants(chat.participants, chat.createdAt)
     };
   },
 
@@ -96,7 +90,8 @@ const ChatMapper = {
    * mapParticipants()
    * Isolates the participant mapping logic as requested by the strategy.
    */
-  mapParticipants: (participants) => {
+  // 🔥 ADDED defaultJoinedAt parameter to preserve your existing fallback logic
+  mapParticipants: (participants, defaultJoinedAt = null) => {
     if (!participants || !Array.isArray(participants)) return [];
     
     return participants.map(p => {
@@ -107,7 +102,9 @@ const ChatMapper = {
         name: `${userObj.firstName || ''} ${userObj.lastName || ''}`.trim() || userObj.name || "Unknown",
         avatar: userObj.avatar || null,
         role: p.role || "MEMBER",
-        joinedAt: p.joinedAt
+        joinedAt: p.joinedAt || defaultJoinedAt,
+        // 🔥 ADDED: Human readable joined time
+        joinedTimeAgo: (p.joinedAt || defaultJoinedAt) ? dateHelpers.timeSince(p.joinedAt || defaultJoinedAt) : null
       };
     });
   },
@@ -124,7 +121,8 @@ const ChatMapper = {
     if (!baseResponse) return null;
 
     // Override with the strictly mapped participants array
-    baseResponse.participants = ChatMapper.mapParticipants(chat.participants);
+    // 🔥 PASSED chat.createdAt to match your exact existing fallback logic
+    baseResponse.participants = ChatMapper.mapParticipants(chat.participants, chat.createdAt);
     
     return baseResponse;
   },

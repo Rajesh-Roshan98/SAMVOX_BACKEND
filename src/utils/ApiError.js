@@ -1,3 +1,5 @@
+const { API_MESSAGES } = require("../constants");
+
 /**
  * Custom Error class for handling API failures consistently.
  * @extends Error
@@ -12,7 +14,7 @@ class ApiError extends Error {
    */
   constructor(
     statusCode,
-    message = "Something went wrong",
+    message = API_MESSAGES.DEFAULT_ERROR,
     errors = [],
     errorCode = null, // 🔥 Added here
     stack = ""

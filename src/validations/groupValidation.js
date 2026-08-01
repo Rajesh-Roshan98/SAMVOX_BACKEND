@@ -1,5 +1,7 @@
 const Joi = require("joi");
 const { APP_CONSTANTS, ROLES } = require("../constants"); // Adjust path if needed
+const SanitizeData = require("../utils/sanitizeData");
+
 const objectId = Joi.string().regex(/^[0-9a-fA-F]{24}$/).message("Invalid ID format");
 
 const groupValidation = {
@@ -7,9 +9,11 @@ const groupValidation = {
     name: Joi.string()
       .min(APP_CONSTANTS.GROUP.MIN_NAME_LENGTH)
       .max(APP_CONSTANTS.GROUP.MAX_NAME_LENGTH)
+      .custom((value) => SanitizeData.escapeHtml(value))
       .required(),
     description: Joi.string()
       .max(APP_CONSTANTS.GROUP.MAX_DESCRIPTION_LENGTH)
+      .custom((value) => SanitizeData.escapeHtml(value))
       .optional()
       .allow(""),
     members: Joi.array().items(objectId).min(1).required().messages({
@@ -29,9 +33,11 @@ const groupValidation = {
     name: Joi.string()
       .min(APP_CONSTANTS.GROUP.MIN_NAME_LENGTH)
       .max(APP_CONSTANTS.GROUP.MAX_NAME_LENGTH)
+      .custom((value) => SanitizeData.escapeHtml(value))
       .optional(),
     description: Joi.string()
       .max(APP_CONSTANTS.GROUP.MAX_DESCRIPTION_LENGTH)
+      .custom((value) => SanitizeData.escapeHtml(value))
       .optional()
       .allow(""),
     isPublic: Joi.boolean().optional(),

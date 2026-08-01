@@ -1,5 +1,6 @@
 const Joi = require("joi");
 const {APP_CONSTANTS} = require("../constants");
+const SanitizeData = require("../utils/sanitizeData");
 
 const uploadValidation = {
   // ==========================================
@@ -27,7 +28,7 @@ const uploadValidation = {
   chatMediaSchema: Joi.object({
     url: Joi.string().uri().max(APP_CONSTANTS.VALIDATION.ATTACHMENT_URL_MAX_LENGTH).optional(),
     type: Joi.string().max(100).optional(),
-    fileName: Joi.string().max(255).optional(),
+    fileName: Joi.string().max(255).custom((value) => SanitizeData.escapeHtml(value)).optional(),
     size: Joi.number().positive().optional()
   }), // 🔥 FIXED: Removed .min(1)
 
@@ -57,7 +58,7 @@ const uploadValidation = {
   // ==========================================
   attachmentSchema: Joi.object({
     url: Joi.string().uri().max(APP_CONSTANTS.VALIDATION.ATTACHMENT_URL_MAX_LENGTH).optional(),
-    fileName: Joi.string().max(255).optional(),
+    fileName: Joi.string().max(255).custom((value) => SanitizeData.escapeHtml(value)).optional(),
     mimeType: Joi.string().max(100).optional(),
     size: Joi.number().positive().optional()
   }) // 🔥 FIXED: Removed .min(1)

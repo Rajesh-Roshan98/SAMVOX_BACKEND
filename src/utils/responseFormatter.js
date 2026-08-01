@@ -1,8 +1,15 @@
-// Wrapper to instantly return our ApiResponse class format
-const ApiResponse = require("./ApiResponse");
-
-const responseFormatter = (res, statusCode, data, message) => {
-  return res.status(statusCode).json(new ApiResponse(statusCode, data, message));
+const formatPaginatedResponse = (data, totalItems, page, limit) => {
+  return {
+    items: data,
+    meta: {
+      totalItems,
+      currentPage: Number(page),
+      totalPages: Math.ceil(totalItems / limit),
+      limit: Number(limit)
+    }
+  };
 };
 
-module.exports = responseFormatter;
+module.exports = {
+  formatPaginatedResponse
+};

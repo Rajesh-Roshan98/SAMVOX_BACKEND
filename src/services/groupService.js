@@ -4,6 +4,7 @@ const MessageRepository = require("../repositories/messageRepository"); // 🔥 
 const ChatRepository = require("../repositories/chatRepository"); // 🔥 NEW: Imported to generate the Chat Container
 const AccessControl = require("../permissions/accessControl");
 const PERMISSIONS = require("../permissions/permissions");
+const Message = require("../models/Message");
 
 // 🔥 NEW: Imported your DTO and Mapper for Skinny Controller architecture
 const GroupDTO = require("../dto/group.dto");
@@ -445,7 +446,20 @@ const GroupService = {
     const isMember = group.members.some(m => (m.user._id ? m.user._id.toString() : m.user.toString()) === userId.toString());
     if (!isMember) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
 
-    return await MessageRepository.searchMessagesInGroup(groupId, searchQuery, page, limit);
+    // 1. Fetch the sliced array of messages for this page
+    const messages = await MessageRepository.searchMessagesInGroup(groupId, searchQuery, page, limit);
+
+    // 2. 🔥 NEW: Fetch the total count of matches so pagination works!
+    const totalItems = await Message.countDocuments({
+      targetId: groupId,
+      content: { $regex: searchQuery, $options: "i" }
+    });
+
+    // 3. Return the exact same structure you used in MessageService
+    return {
+      data: messages,
+      totalItems: totalItems
+    };
   },
 
   getGroupStats: async (groupId) => {

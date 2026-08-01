@@ -7,6 +7,10 @@ const API_MESSAGES = Object.freeze({
   UPDATED: "Resource updated successfully.",
   DELETED: "Resource deleted successfully.",
   
+  // 🔥 NEW: Default Fallback Messages
+  DEFAULT_SUCCESS: "Success",
+  DEFAULT_ERROR: "Something went wrong",
+
   // Auth Messages
   LOGIN_SUCCESS: "Logged in successfully.",
   LOGOUT_SUCCESS: "Logged out successfully.",
@@ -101,6 +105,19 @@ const API_MESSAGES = Object.freeze({
   GROUP_INVITE_LINK_REVOKED: "Invite link revoked successfully.",
   GROUP_JOINED_VIA_LINK: "Joined group via invite link successfully.",
   
+  // Example addition to apiMessages.js or appConstants.js
+  VALIDATION: Object.freeze({
+    GROUP_NAME_TOO_SHORT: (min) => `Group name must be at least ${min} characters`,
+    GROUP_NAME_TOO_LONG: (max) => `Group name cannot exceed ${max} characters`,
+    GROUP_DESC_TOO_LONG: (max) => `Group description cannot exceed ${max} characters`,
+    GROUP_AVATAR_TOO_LONG: (max) => `Group avatar URL cannot exceed ${max} characters`,
+    ATTACHMENT_URL_TOO_LONG: (max) => `Attachment URL cannot exceed ${max} characters`,
+    NAME_TOO_LONG: (max) => `Name cannot exceed ${max} characters`,
+    BIO_TOO_LONG: (max) => `Bio cannot exceed ${max} characters`,
+    AVATAR_TOO_LONG: (max) => `Avatar URL cannot exceed ${max} characters`,
+    COVER_IMAGE_TOO_LONG: (max) => `Cover image URL cannot exceed ${max} characters`
+  }),
+
   // General Errors
   SERVER_ERROR: "An internal server error occurred.",
   VALIDATION_ERROR: "Validation failed. Please check your inputs.",

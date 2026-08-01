@@ -1,11 +1,15 @@
 const bcrypt = require("bcryptjs");
-
-/**
- * Utility to hash a password with a specified salt round limit.
- */
-const hashPassword = async (plainPassword, saltRounds = 12) => {
-  const salt = await bcrypt.genSalt(saltRounds);
-  return await bcrypt.hash(plainPassword, salt);
+const { APP_CONSTANTS } = require("../constants"); //[cite: 3]
+const hashPassword = async (password) => {
+  const salt = await bcrypt.genSalt(APP_CONSTANTS.AUTH.SALT_ROUNDS);
+  return await bcrypt.hash(password, salt);
 };
 
-module.exports = hashPassword;
+const comparePassword = async (enteredPassword, hashedPassword) => {
+  return await bcrypt.compare(enteredPassword, hashedPassword);
+};
+
+module.exports = {
+  hashPassword,
+  comparePassword
+};

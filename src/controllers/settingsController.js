@@ -7,6 +7,9 @@ const logger = require("../config/loggerConfig");
 const cacheKeys = require("../cache/cacheKeys"); 
 const profileMapper = require("../mappers/profileMapper"); 
 
+// 🔥 ADDED: Imported your standardized constants
+const { STATUS_CODES, API_MESSAGES } = require("../constants");
+
 const CACHE_TTL = 3600; 
 
 // 🔥 Single Source of Truth for Redis Availability
@@ -36,7 +39,9 @@ const updatePrivacySettings = asyncHandler(async (req, res) => {
     (showEmail !== undefined && typeof showEmail !== "boolean") ||
     (showLastSeen !== undefined && typeof showLastSeen !== "boolean")
   ) {
-    return res.status(400).json(new ApiResponse(400, null, "Privacy settings must be boolean values"));
+    return res.status(STATUS_CODES.BAD_REQUEST).json(
+      new ApiResponse(STATUS_CODES.BAD_REQUEST, null, "Privacy settings must be boolean values")
+    );
   }
 
   const updatedUser = await User.findByIdAndUpdate(
@@ -51,13 +56,17 @@ const updatePrivacySettings = asyncHandler(async (req, res) => {
   ).select("-password -__v");
 
   if (!updatedUser) {
-    return res.status(404).json(new ApiResponse(404, null, "User not found"));
+    return res.status(STATUS_CODES.NOT_FOUND).json(
+      new ApiResponse(STATUS_CODES.NOT_FOUND, null, API_MESSAGES.NOT_FOUND)
+    );
   }
 
   await cacheProfile(cacheKeys.getPrivateProfileKey(req.user._id), profileMapper.toProfileDTO(updatedUser));
   logger.info(`User ${req.user._id} updated privacy settings`);
 
-  return res.status(200).json(new ApiResponse(200, updatedUser.privacy, "Privacy settings updated"));
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, updatedUser.privacy, "Privacy settings updated")
+  );
 });
 
 // ==========================================
@@ -71,7 +80,9 @@ const updateNotificationSettings = asyncHandler(async (req, res) => {
     (emailNotifications !== undefined && typeof emailNotifications !== "boolean") ||
     (pushNotifications !== undefined && typeof pushNotifications !== "boolean")
   ) {
-    return res.status(400).json(new ApiResponse(400, null, "Notification settings must be boolean values"));
+    return res.status(STATUS_CODES.BAD_REQUEST).json(
+      new ApiResponse(STATUS_CODES.BAD_REQUEST, null, "Notification settings must be boolean values")
+    );
   }
 
   const updatedUser = await User.findByIdAndUpdate(
@@ -86,13 +97,17 @@ const updateNotificationSettings = asyncHandler(async (req, res) => {
   ).select("-password -__v");
 
   if (!updatedUser) {
-    return res.status(404).json(new ApiResponse(404, null, "User not found"));
+    return res.status(STATUS_CODES.NOT_FOUND).json(
+      new ApiResponse(STATUS_CODES.NOT_FOUND, null, API_MESSAGES.NOT_FOUND)
+    );
   }
 
   await cacheProfile(cacheKeys.getPrivateProfileKey(req.user._id), profileMapper.toProfileDTO(updatedUser));
   logger.info(`User ${req.user._id} updated notification settings`);
 
-  return res.status(200).json(new ApiResponse(200, updatedUser.notifications, "Notification settings updated"));
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, updatedUser.notifications, "Notification settings updated")
+  );
 });
 
 module.exports = {

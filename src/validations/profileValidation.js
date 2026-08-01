@@ -1,5 +1,6 @@
 const Joi = require("joi");
 const { APP_CONSTANTS } = require("../constants");
+const SanitizeData = require("../utils/sanitizeData");
 
 const profileValidation = {
   updateProfileSchema: Joi.object({
@@ -9,6 +10,7 @@ const profileValidation = {
       .min(APP_CONSTANTS.VALIDATION.NAME_MIN_LENGTH)
       .max(APP_CONSTANTS.VALIDATION.NAME_MAX_LENGTH)
       .pattern(/^[a-zA-Z\s'-]+$/)  // 🔥 P2 FIX: Now allows hyphens and apostrophes
+      .custom((value) => SanitizeData.escapeHtml(value))
       .messages({
         "string.pattern.base": "Name can only contain letters, spaces, hyphens, and apostrophes."
       })
@@ -25,6 +27,7 @@ const profileValidation = {
     bio: Joi.string()
       .trim()
       .max(APP_CONSTANTS.VALIDATION.BIO_MAX_LENGTH)
+      .custom((value) => SanitizeData.escapeHtml(value))
       .optional()
       .allow(""),
 

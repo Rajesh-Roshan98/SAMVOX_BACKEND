@@ -1,9 +1,9 @@
 const GroupService = require("../services/groupService");
 const asyncHandler = require("../utils/asyncHandler");
 const ApiResponse = require("../utils/ApiResponse");
-
+const PaginationService = require("../services/paginationService");
 // 🔥 NEW: Imported your centralized constants
-const { STATUS_CODES, API_MESSAGES } = require("../constants"); // Adjust path if needed
+const { STATUS_CODES, API_MESSAGES, APP_CONSTANTS } = require("../constants"); // Adjust path if needed
 
 // ==========================================
 // Core Group Operations
@@ -198,10 +198,30 @@ const searchMembers = asyncHandler(async (req, res) => {
 
 const searchGroupMessages = asyncHandler(async (req, res) => {
   const { groupId } = req.params;
-  const { q, page, limit} = req.query;
-  const messages = await GroupService.searchGroupMessages(groupId, q || "", req.user._id, page, limit);
+  const { q, page, limit } = req.query;
+
+  const parsedPage = parseInt(page, 10) || APP_CONSTANTS.DEFAULT_PAGE;
+  const parsedLimit = parseInt(limit, 10) || APP_CONSTANTS.DEFAULT_LIMIT;
+
+  // 🔥 FIX: Destructure data and totalItems directly from the Service
+  const { data, totalItems } = await GroupService.searchGroupMessages(
+    groupId, 
+    q || "", 
+    req.user._id, 
+    parsedPage, 
+    parsedLimit
+  );
+
+  // 🔥 FIX: Pass the real DB count to PaginationService
+  const formattedResponse = PaginationService.formatPaginatedResponse(
+    data,
+    totalItems,
+    parsedPage,
+    parsedLimit
+  );
+
   return res.status(STATUS_CODES.OK).json(
-    new ApiResponse(STATUS_CODES.OK, messages, API_MESSAGES.SEARCH_SUCCESS)
+    new ApiResponse(STATUS_CODES.OK, formattedResponse, API_MESSAGES.SEARCH_SUCCESS)
   );
 });
 

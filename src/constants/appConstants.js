@@ -18,6 +18,13 @@ const APP_CONSTANTS = Object.freeze({
   MAX_VOICE_SIZE: 10 * 1024 * 1024,      // 🔥 Added: 10MB limit for Voice Notes
   MAX_MULTIPLE_FILES_COUNT: 10,          // Max files allowed in a single bulk upload request
 
+  AUTH: {
+    SALT_ROUNDS: 10,
+    OTP_DEFAULT_LENGTH: 6,
+    DEFAULT_ACCESS_EXPIRY: "15m",
+    DEFAULT_REFRESH_EXPIRY: "7d"
+  },
+  
   SUPPORTED_IMAGE_TYPES: ["image/jpeg", "image/png", "image/webp", "image/gif"],
   
   // 🔥 NEW: Extended Supported Types for Phase 1 Documents

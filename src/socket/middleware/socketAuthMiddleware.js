@@ -2,6 +2,7 @@ const TokenService = require("../../services/tokenService");
 const CacheService = require("../../services/cacheService");
 const logger = require("../../config/loggerConfig");
 const ApiError = require("../../utils/ApiError");
+const validators = require("../../utils/validators");
 const { STATUS_CODES, API_MESSAGES } = require("../../constants");
 
 const socketAuthMiddleware = async (socket, next) => {
@@ -24,7 +25,7 @@ const socketAuthMiddleware = async (socket, next) => {
     // 🔥 TEACHER FIX #2: PAYLOAD VALIDATION
     // Protects the rate limiter and database from malformed, empty tokens
     // ==========================================
-    if (!decoded || !decoded.userId) {
+    if (!decoded || !decoded.userId || !validators.isValidObjectId(decoded.userId)) {
       return next(new ApiError(
         STATUS_CODES.UNAUTHORIZED, 
         API_MESSAGES.TOKEN_INVALID

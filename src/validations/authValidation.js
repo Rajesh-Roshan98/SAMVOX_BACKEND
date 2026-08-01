@@ -1,12 +1,24 @@
 const Joi = require("joi");
+const SanitizeData = require("../utils/sanitizeData");
 
 const authValidation = {
   registerSchema: Joi.object({
-    firstName: Joi.string().min(2).max(50).required().messages({
-      "string.empty": "First name is required",
-      "string.min": "First name must be at least 2 characters long",
-    }),
-    lastName: Joi.string().min(2).max(50).required(),
+    firstName: Joi.string()
+      .trim()
+      .min(2)
+      .max(50)
+      .custom((value) => SanitizeData.escapeHtml(value)) // 🔥 SANITIZED: Prevents XSS in name fields
+      .required()
+      .messages({
+        "string.empty": "First name is required",
+        "string.min": "First name must be at least 2 characters long",
+      }),
+    lastName: Joi.string()
+      .trim()
+      .min(2)
+      .max(50)
+      .custom((value) => SanitizeData.escapeHtml(value)) // 🔥 SANITIZED: Prevents XSS in name fields
+      .required(),
     email: Joi.string().email().required().messages({
       "string.email": "Please provide a valid email address",
     }),
@@ -21,7 +33,9 @@ const authValidation = {
   loginSchema: Joi.object({
     email: Joi.string().email().required(),
     password: Joi.string().required(),
-    deviceInfo: Joi.string().optional(),
+    deviceInfo: Joi.string()
+      .custom((value) => SanitizeData.escapeHtml(value)) // 🔥 SANITIZED: Safe logging/display
+      .optional(),
     ipAddress: Joi.string().optional(),
   }),
 };

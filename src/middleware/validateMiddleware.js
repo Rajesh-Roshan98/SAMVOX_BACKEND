@@ -14,7 +14,11 @@ const validateRequest = (schema, source = "body") => {
 
     // abortEarly: false ensures we return ALL errors at once
     // 🔥 UPDATED: Dynamically checks req.body, req.query, or req.params based on the source
-    const { error } = schema.validate(req[source], { abortEarly: false });
+    // 🔥 CRITICAL FIX: Added 'value' extraction and 'allowUnknown: true' for Joi sanitization support
+    const { error, value } = schema.validate(req[source], { 
+      abortEarly: false, 
+      allowUnknown: true 
+    });
 
     if (error) {
       // 🔥 Extract the clean messages into a neat array
@@ -30,6 +34,9 @@ const validateRequest = (schema, source = "body") => {
         )
       );
     }
+
+    // 🔥 REASSIGN the source to the sanitized output so controllers receive the cleaned data
+    req[source] = value;
 
     next();
   };

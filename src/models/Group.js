@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const { APP_CONSTANTS, ROLES } = require("../constants"); 
+const { APP_CONSTANTS, ROLES, API_MESSAGES } = require("../constants"); 
 
 const groupSchema = new mongoose.Schema(
   {
@@ -7,18 +7,30 @@ const groupSchema = new mongoose.Schema(
       type: String, 
       required: true, 
       trim: true,
-      minLength: APP_CONSTANTS.GROUP.MIN_NAME_LENGTH, // 🔥 ADD THIS LINE 
-      maxLength: APP_CONSTANTS.GROUP.MAX_NAME_LENGTH 
+      minlength: [
+        APP_CONSTANTS.GROUP.MIN_NAME_LENGTH, 
+        API_MESSAGES.VALIDATION.GROUP_NAME_TOO_SHORT(APP_CONSTANTS.GROUP.MIN_NAME_LENGTH)
+      ], 
+      maxlength: [
+        APP_CONSTANTS.GROUP.MAX_NAME_LENGTH, 
+        API_MESSAGES.VALIDATION.GROUP_NAME_TOO_LONG(APP_CONSTANTS.GROUP.MAX_NAME_LENGTH)
+      ]
     },
     description: { 
       type: String, 
       trim: true, 
-      maxLength: APP_CONSTANTS.GROUP.MAX_DESCRIPTION_LENGTH 
+      maxlength: [
+        APP_CONSTANTS.GROUP.MAX_DESCRIPTION_LENGTH, 
+        API_MESSAGES.VALIDATION.GROUP_DESC_TOO_LONG(APP_CONSTANTS.GROUP.MAX_DESCRIPTION_LENGTH)
+      ] 
     },
     avatar: { 
       type: String, 
       default: "",
-      maxLength: APP_CONSTANTS.VALIDATION.GROUP_ICON_URL_MAX_LENGTH 
+      maxlength: [
+        APP_CONSTANTS.VALIDATION.GROUP_ICON_URL_MAX_LENGTH, 
+        API_MESSAGES.VALIDATION.GROUP_AVATAR_TOO_LONG(APP_CONSTANTS.VALIDATION.GROUP_ICON_URL_MAX_LENGTH)
+      ] 
     }, 
     
     avatarPublicId: {

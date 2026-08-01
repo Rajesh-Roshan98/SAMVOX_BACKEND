@@ -1,14 +1,12 @@
 const Joi = require("joi");
 const { APP_CONSTANTS } = require("../constants"); // 🔥 NEW: Importing constants for single-source-of-truth limits
+const SanitizeData = require("../utils/sanitizeData");
 
 // 🔥 EXISTING LOGIC PRESERVED
 // Reusable MongoDB ObjectId validator
 const objectId = Joi.string().regex(/^[0-9a-fA-F]{24}$/).message("Invalid ID format");
 
 const chatValidation = {
-  // ==========================================
-  // 🔥 NEW: Teacher's Required Schemas
-  // ==========================================
   
   // 1. Direct Chat Creation
   createDirectChatSchema: Joi.object({
@@ -21,6 +19,7 @@ const chatValidation = {
       .trim()
       .min(APP_CONSTANTS.GROUP.MIN_NAME_LENGTH)
       .max(APP_CONSTANTS.GROUP.MAX_NAME_LENGTH)
+      .custom((value) => SanitizeData.escapeHtml(value))
       .required(),
       
     members: Joi.array()
@@ -34,6 +33,7 @@ const chatValidation = {
     description: Joi.string()
       .trim()
       .max(APP_CONSTANTS.GROUP.MAX_DESCRIPTION_LENGTH)
+      .custom((value) => SanitizeData.escapeHtml(value))
       .optional(),
       
     avatar: Joi.string()

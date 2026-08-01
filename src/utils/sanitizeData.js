@@ -1,4 +1,16 @@
 const SanitizeData = {
+  // 🔥 Cleans undefined/null fields before DB updates
+  cleanObject: (obj) => {
+    if (!obj || typeof obj !== "object") return obj;
+    return Object.entries(obj).reduce((acc, [key, value]) => {
+      if (value !== undefined && value !== null) {
+        acc[key] = value;
+      }
+      return acc;
+    }, {});
+  },
+
+  // 🔥 XSS Prevention for user messages/bios
   escapeHtml: (unsafeText) => {
     if (!unsafeText || typeof unsafeText !== "string") return unsafeText;
     return unsafeText
@@ -9,9 +21,10 @@ const SanitizeData = {
       .replace(/'/g, "&#039;");
   },
 
+  // 🔥 Regex Injection Prevention for MongoDB search routes
   escapeRegExp: (string) => {
-    // Escapes special regex characters if you are building dynamic MongoDB search queries
-    return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); 
+    if (!string || typeof string !== "string") return "";
+    return string.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
 };
 

@@ -136,7 +136,6 @@ const MessageService = {
   // ==========================================
 
   // --- Phase 1: High-Performance Paginated Fetching ---
-  // --- Phase 1: High-Performance Paginated Fetching ---
   getMessages: async (targetId, page = 1, limit = 50, currentUser) => {
     // 🔥 FIX 1: User ID Normalization
     const userId = currentUser._id || currentUser.userId;
@@ -172,10 +171,18 @@ const MessageService = {
     const messages = await MessageRepository.getMessagesByTarget(targetId, page, limit);
     const formattedMessages = messages.map(msg => MessageMapper.toMessageResponse(msg));
 
-    // 3. Save to cache
-    await CacheService.setChatMessageCache(targetId, page, limit, formattedMessages);
+    // 🔥 ADDED: Fetch total document count for pagination metadata
+    const totalItems = await Message.countDocuments({ targetId });
 
-    return formattedMessages;
+    const result = {
+      data: formattedMessages,
+      totalItems: totalItems
+    };
+
+    // 3. Save to cache (Now caching the full object so Redis returns it correctly next time)
+    await CacheService.setChatMessageCache(targetId, page, limit, result);
+
+    return result;
   },
 
   // 🔥 NEW: Fetch Single Message (Controller Requirement)
@@ -520,11 +527,22 @@ const MessageService = {
     }
 
     // ==========================================
-    // 2. EXISTING LOGIC PRESERVED
+    // 2. EXISTING LOGIC PRESERVED & PAGINATION ADDED
     // ==========================================
     // Note: Search results are strictly NOT cached because queries are highly variable
     const messages = await MessageRepository.searchMessages(query, targetId, page, limit);
-    return messages.map(msg => MessageMapper.toMessageResponse(msg));
+    const formattedMessages = messages.map(msg => MessageMapper.toMessageResponse(msg));
+
+    // 🔥 ADDED: Get total matching count for pagination
+    const totalItems = await Message.countDocuments({
+      targetId,
+      content: { $regex: query, $options: "i" } // Matches standard MongoDB regex string searching
+    });
+
+    return {
+      data: formattedMessages,
+      totalItems: totalItems
+    };
   }
 };
 

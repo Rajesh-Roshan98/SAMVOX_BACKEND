@@ -1,9 +1,9 @@
 const MessageService = require("../services/messageService");
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
-
+const PaginationService = require("../services/paginationService");
 // 🔥 UPGRADED: Added API_MESSAGES to the import
-const { STATUS_CODES, API_MESSAGES } = require("../constants");
+const { STATUS_CODES, API_MESSAGES, APP_CONSTANTS } = require("../constants");
 
 // ==========================================
 // 🔥 Phase 1: Core Messaging & Pagination
@@ -28,14 +28,18 @@ const sendMessage = asyncHandler(async (req, res) => {
 
 const getMessages = asyncHandler(async (req, res) => {
   const { targetId } = req.params;
-  const page = parseInt(req.query.page, 10) || 1;
-  const limit = parseInt(req.query.limit, 10) || 50;
+  const page = parseInt(req.query.page, 10) || APP_CONSTANTS.DEFAULT_PAGE;
+  const limit = parseInt(req.query.limit, 10) || APP_CONSTANTS.DEFAULT_LIMIT;
 
+  // 🔥 FIX: Service returns an array directly
   const messages = await MessageService.getMessages(targetId, page, limit, req.user);
+
+  // 🔥 FIX: Pass array and array.length to PaginationService
+  const formattedResponse = PaginationService.formatPaginatedResponse(messages, messages.length, page, limit);
 
   return res
     .status(STATUS_CODES.OK)
-    .json(new ApiResponse(STATUS_CODES.OK, messages, API_MESSAGES.FETCHED));
+    .json(new ApiResponse(STATUS_CODES.OK, formattedResponse, API_MESSAGES.FETCHED));
 });
 
 // 🔥 NEW: Added to meet teacher's requirement
@@ -148,21 +152,27 @@ const markSeen = asyncHandler(async (req, res) => {
 // ==========================================
 
 const searchMessages = asyncHandler(async (req, res) => {
-  // 🔥 ROUTE FIX: targetId comes from the query string in /search?targetId=...
   const { query, targetId, targetModel, page, limit } = req.query;
 
+  const parsedPage = parseInt(page, 10) || APP_CONSTANTS.DEFAULT_PAGE;
+  const parsedLimit = parseInt(limit, 10) || APP_CONSTANTS.DEFAULT_LIMIT;
+
+  // 🔥 FIX: Service returns an array directly
   const messages = await MessageService.searchMessages(
     query,
     targetId,
-    targetModel, // Passed to Service for validation
-    req.user,    // Passed to Service for IDOR prevention
-    parseInt(page, 10) || 1,
-    parseInt(limit, 10) || 20
+    targetModel,
+    req.user,
+    parsedPage,
+    parsedLimit
   );
+
+  // 🔥 FIX: Pass array and array.length to PaginationService
+  const formattedResponse = PaginationService.formatPaginatedResponse(messages, messages.length, parsedPage, parsedLimit);
 
   return res
     .status(STATUS_CODES.OK)
-    .json(new ApiResponse(STATUS_CODES.OK, messages, API_MESSAGES.SEARCH_SUCCESS));
+    .json(new ApiResponse(STATUS_CODES.OK, formattedResponse, API_MESSAGES.SEARCH_SUCCESS));
 });
 
 /**

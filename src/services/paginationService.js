@@ -1,20 +1,25 @@
+const pagination = require("../utils/pagination");
+
 const PaginationService = {
   /**
    * Calculates MongoDB skip and limit parameters.
    */
   getPaginationParams: (queryPage, queryLimit, maxLimit = 100) => {
-    const page = Math.max(parseInt(queryPage, 10) || 1, 1);
-    const limit = Math.min(Math.max(parseInt(queryLimit, 10) || 20, 1), maxLimit);
-    const skip = (page - 1) * limit;
+    // Delegates directly to src/utils/pagination.js
+    const options = pagination.getPaginationOptions(queryPage, queryLimit);
+    
+    // Ensures limit does not exceed maxLimit
+    const limit = Math.min(options.limit, maxLimit);
+    const skip = (options.page - 1) * limit;
 
-    return { page, limit, skip };
+    return { page: options.page, limit, skip };
   },
 
   /**
    * Formats the final JSON response to include helpful pagination metadata.
    */
   formatPaginatedResponse: (data, totalDocuments, page, limit) => {
-    const totalPages = Math.ceil(totalDocuments / limit);
+    const totalPages = Math.ceil(totalDocuments / limit) || 1;
     
     return {
       data,
