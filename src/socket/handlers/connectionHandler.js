@@ -6,6 +6,7 @@ const logger = require("../../config/loggerConfig");
 const groupRooms = require("../rooms/groupRooms");
 const GroupRepository = require("../../repositories/groupRepository");
 const CacheService = require("../../services/cacheService"); // 🔥 IMPORT CACHE SERVICE
+const {SOCKET_EVENTS} = require("../../constants"); // 🔥 TEACHER'S STRATEGY: IMPORT SOCKET EVENTS
 
 const connectionHandler = {
   handleConnection: async (io, socket) => {
@@ -26,15 +27,38 @@ const connectionHandler = {
     presenceRooms.joinGlobalPresence(socket);
 
     // ==========================================
-    // 🔥 NEW: RATE LIMIT DB UPDATES (Teacher's Fix)
+    // 🔥 RATE LIMIT DB UPDATES (Teacher's Fix)
     // Only hit the DB and rate limit if this is their FIRST active connection
     // ==========================================
     if (userSockets && userSockets.size === 1) {
       const isAllowed = await CacheService.checkSocketConnectionLimit(userId);
       if (isAllowed) {
+        
         // 3. Update DB status and Broadcast to friends
-        await UserService.updateProfile(userId, { status: "online" });
+        // ------------------------------------------
+        // 👈 EXISTING LOGIC RETAINED: status: "online"
+        // 🔥 TEACHER'S STRATEGY ADDED: isOnline: true, lastSeen: null, presenceStatus: "online"
+        // ------------------------------------------
+        await UserService.updatePresence(userId, { 
+            status: "online",         
+            isOnline: true,           
+            presenceStatus: "online", 
+            lastSeen: null            
+        });
+        
+        // Existing broadcast handler (untouched)
         onlineStatusHandler.broadcastOnline(io, userId);
+
+        // ==========================================
+        // 🔥 TEACHER'S STRATEGY: EMIT USER_ONLINE
+        // Broadcasts to the global room so clients instantly update UI
+        // ==========================================
+        io.to("global_presence").emit(SOCKET_EVENTS.USER_ONLINE, {
+            userId: userId,
+            isOnline: true,
+            lastSeen: null
+        });
+
       } else {
         // 🔥 TWEAK: Replaced console.warn with logger.warn
         logger.warn(`🛑 Connection toggle spam blocked for user: ${userId}`);
@@ -46,12 +70,16 @@ const connectionHandler = {
     }
 
     // ==========================================
-    // 🔥 NEW: Join all Group Rooms for real-time updates
+    // 🔥 Join all Group Rooms for real-time updates
     // ==========================================
     try {
       // Fetch all groups this user belongs to
-      // (We will make sure this function exists in GroupRepository next!)
-      const userGroups = await GroupRepository.getUserGroups(userId);
+      let userGroups = await CacheService.getUserGroupsCache(userId);
+      
+      if (!userGroups) {
+        userGroups = await GroupRepository.getUserGroups(userId);
+        await CacheService.setUserGroupsCache(userId, userGroups); 
+      }
       
       if (userGroups && userGroups.length > 0) {
         // Send the socket and the groups to your brilliant new helper function

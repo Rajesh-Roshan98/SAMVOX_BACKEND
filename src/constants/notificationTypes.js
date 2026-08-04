@@ -4,7 +4,7 @@
 const NOTIFICATION_TYPES = Object.freeze({
   NEW_MESSAGE: "new_message",
   GROUP_INVITE: "group_invite",
-  MENTION: "mention", // e.g., @username
+  USER_MENTIONED: "user_mentioned", // e.g., @username
   MISSED_CALL: "missed_call",
   SYSTEM_ALERT: "system_alert", // e.g., maintenance warnings
 
@@ -12,7 +12,10 @@ const NOTIFICATION_TYPES = Object.freeze({
   // CHAT MODULE NOTIFICATIONS
   // ========================
   CHAT_CREATED: "chat_created", // "User [X] started a new chat with you"
-  
+  SECURITY_ALERT: "security_alert",       // e.g., "New login from Windows PC in Mumbai"
+  MISSED_VOICE_CALL: "missed_voice_call", // Future WebRTC calling phase
+  MISSED_VIDEO_CALL: "missed_video_call", // Future WebRTC calling phase
+  SYSTEM_ANNOUNCEMENT: "system_announcement", // e.g., "Welcome to the new SAMVOX update!"
   // ========================
   // NEW: GROUP MODULE NOTIFICATIONS
   // ========================
@@ -23,6 +26,9 @@ const NOTIFICATION_TYPES = Object.freeze({
   GROUP_OWNERSHIP_TRANSFERRED: "group_ownership_transferred", // 🔥 NEW: "You are now the Owner of [Group]"
   ADDED_TO_GROUP: "added_to_group",                 // "You were added to [Group] by [User]"
   REMOVED_FROM_GROUP: "removed_from_group",         // "You were removed from [Group]"
+
+  USER_BLOCKED: "user_blocked",
+  USER_REPORTED: "user_reported"
 });
 
 module.exports = NOTIFICATION_TYPES;

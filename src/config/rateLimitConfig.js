@@ -58,6 +58,12 @@ const rateLimitConfig = Object.freeze({
     message: "Too many group actions. Please slow down.",
   }),
 
+  user: Object.freeze({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 100,                 // 100 user actions (search, view, block, mute) per 15 mins
+    message: "Too many user-related requests. Please slow down.",
+  }),
+
   // 🔥 NEW: Health Rate Limit (Prevents unauthenticated ping flooding)
   health: Object.freeze({
     windowMs: 60 * 1000, // 1 minute

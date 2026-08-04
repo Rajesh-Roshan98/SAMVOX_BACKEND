@@ -1,31 +1,43 @@
 /**
  * User Collection Indexes
- * Optimizes authentication lookups and user searches.
+ * Optimizes authentication lookups, user searches, presence tracking, and relationships.
  */
 const setupUserIndexes = async (mongoose) => {
   const db = mongoose.connection.db;
   const collection = db.collection("users");
 
   console.log("⏳ Building User indexes...");
-  
-  // Exact match lookups (Authentication)
+
+  // 1. Unique Lookups for Authentication
   await collection.createIndex({ email: 1 }, { unique: true });
   await collection.createIndex({ username: 1 }, { unique: true });
-  
-  // Status lookups (e.g., finding all online users)
-  await collection.createIndex({ status: 1 });
 
-  // 🔥 Added soft-delete index (Critical because all your Repositories filter by isDeleted: false)
+  // 2. Soft-Delete & General Query Filter
   await collection.createIndex({ isDeleted: 1 });
-  
-  // Text Search index (Allows fast searching of users by name)
-  await collection.createIndex({ 
-    username: "text", 
-    name: "text" // 🔥 Replaced firstName and lastName with the new unified 'name' field
-  }, {
-    weights: { username: 3, name: 2 }, // 🔥 Updated weights to match
-    name: "user_text_search"
-  });
+
+  // 3. Presence & Status Lookups (Updated for Teacher's Strategy)
+  // Replaced legacy { status: 1 } with compound presenceStatus and isOnline index
+  await collection.createIndex({ presenceStatus: 1, isOnline: 1, isDeleted: 1 });
+  await collection.createIndex({ lastSeen: -1 });
+
+  // 4. Relationships & Contact Arrays Indexing
+  // Indexing subdocument arrays for instant lookup during blocking/muting & contact queries
+  await collection.createIndex({ blockedUsers: 1 });
+  await collection.createIndex({ mutedUsers: 1 });
+  await collection.createIndex({ "recentContacts.userId": 1 });
+  await collection.createIndex({ "recentContacts.lastInteraction": -1 });
+
+  // 5. Text Search Index for User Discovery (Search "raj", "roshan", etc.)
+  await collection.createIndex(
+    { 
+      username: "text", 
+      name: "text" 
+    }, 
+    {
+      weights: { username: 3, name: 2 },
+      name: "user_text_search"
+    }
+  );
 
   console.log("✅ User indexes built.");
 };

@@ -51,7 +51,17 @@ const seedDatabase = async () => {
         password: hashedPassword,
         name: "System Admin",
         role: ROLES.SYSTEM.ADMIN || "admin",
-        status: "online",
+        status: "online", // Kept for backward compatibility virtual
+        // ==========================================
+        // 🔥 INJECTED NEW USER MODULE FIELDS
+        // ==========================================
+        isOnline: true,
+        presenceStatus: "online",
+        statusMessage: "System Administrator",
+        blockedUsers: [],
+        mutedUsers: [],
+        recentContacts: [],
+        // ==========================================
         isEmailVerified: true,
       });
 
@@ -71,6 +81,13 @@ const seedDatabase = async () => {
           bio: "Full-Stack Web Developer | MCA Candidate",
           role: ROLES.SYSTEM.USER || "user",
           status: "online",
+          // 🔥 NEW FIELDS:
+          isOnline: true,
+          presenceStatus: "online",
+          statusMessage: "Building SAMVOX Backend 🚀",
+          blockedUsers: [],
+          mutedUsers: [],
+          recentContacts: [],
           isEmailVerified: true
         },
         {
@@ -81,6 +98,14 @@ const seedDatabase = async () => {
           bio: "Software Engineering Collaborator",
           role: ROLES.SYSTEM.USER || "user",
           status: "offline",
+          // 🔥 NEW FIELDS:
+          isOnline: false,
+          presenceStatus: "offline",
+          statusMessage: "Collaborating on projects.",
+          lastSeen: new Date(Date.now() - 3600000), // Offline for 1 hour
+          blockedUsers: [],
+          mutedUsers: [],
+          recentContacts: [],
           isEmailVerified: true
         },
         {
@@ -91,6 +116,13 @@ const seedDatabase = async () => {
           bio: "Backend Architect",
           role: ROLES.SYSTEM.USER || "user",
           status: "away",
+          // 🔥 NEW FIELDS:
+          isOnline: true,
+          presenceStatus: "away",
+          statusMessage: "Deep work mode. Expect delayed replies.",
+          blockedUsers: [],
+          mutedUsers: [],
+          recentContacts: [],
           isEmailVerified: true
         },
         {
@@ -101,6 +133,13 @@ const seedDatabase = async () => {
           bio: "Academic Research Advisor",
           role: ROLES.SYSTEM.USER || "user",
           status: "online",
+          // 🔥 NEW FIELDS:
+          isOnline: true,
+          presenceStatus: "online",
+          statusMessage: "Reviewing Project Architectures",
+          blockedUsers: [],
+          mutedUsers: [],
+          recentContacts: [],
           isEmailVerified: true
         }
       ]);

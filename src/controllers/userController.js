@@ -1,125 +1,180 @@
-const mongoose = require("mongoose"); 
-const User = require("../models/User"); // 🔥 FIXED: Imported the User model so findByIdAndUpdate works
+const UserService = require("../services/userService");
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
-const logger = require("../config/loggerConfig");
-const SanitizeData = require("../utils/sanitizeData");
 const { STATUS_CODES, API_MESSAGES } = require("../constants");
 
-const profileMapper = require("../mappers/profileMapper"); 
-const CacheService = require("../services/cacheService"); // 🔥 FIXED: Single Source of Truth for caching
-
-const VALID_STATUSES = ["online", "offline", "busy", "away"];
-
 // ==========================================
-// Caching Delegation
+// 🔥 1. Search & Discovery
 // ==========================================
-// 🔥 Wraps the cache invalidation. If you haven't written `invalidateUserCache` 
-// in CacheService yet, the optional chaining (?.) prevents it from crashing!
-const refreshProfileCache = async (user) => {
-  if (user._id) {
-    await CacheService.invalidateUserCache?.(user._id);
-  }
-};
 
-// ==========================================
-// @route   PATCH /api/v1/users/status
-// @desc    Update online status
-// ==========================================
-const updateStatus = asyncHandler(async (req, res) => {
-  const rawStatus = req.body?.status ? String(req.body.status).trim().toLowerCase() : "";
-  const status = SanitizeData.escapeHtml(rawStatus);
+const searchUsers = asyncHandler(async (req, res) => {
+  const { query, page, limit } = req.query;
+  const currentUserId = req.user._id;
 
-  if (!VALID_STATUSES.includes(status)) {
-    return res.status(STATUS_CODES.BAD_REQUEST).json(
-      new ApiResponse(STATUS_CODES.BAD_REQUEST, null, "Invalid status value")
-    );
-  }
-
-  const updatedUser = await User.findByIdAndUpdate(
-    req.user._id,
-    { $set: { status } },
-    { new: true }
-  ).select("-password -__v");
-
-  if (!updatedUser) {
-    return res.status(STATUS_CODES.NOT_FOUND).json(
-      new ApiResponse(STATUS_CODES.NOT_FOUND, null, API_MESSAGES.NOT_FOUND)
-    );
-  }
-
-  await refreshProfileCache(updatedUser);
-  logger.info(`User ${req.user._id} updated status to ${status}`);
+  const result = await UserService.searchUsers(query, currentUserId, page, limit);
 
   return res.status(STATUS_CODES.OK).json(
-    new ApiResponse(STATUS_CODES.OK, profileMapper.toProfileDTO(updatedUser), `Status updated to ${status}`)
+    new ApiResponse(STATUS_CODES.OK, result, API_MESSAGES.USER_SEARCH_SUCCESS)
+  );
+});
+
+const getRecentContacts = asyncHandler(async (req, res) => {
+  const { page, limit } = req.query;
+  const userId = req.user._id;
+
+  const contacts = await UserService.getRecentContacts(userId, page, limit);
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, contacts, API_MESSAGES.RECENT_CONTACTS_FETCHED)
+  );
+});
+
+const getSuggestedUsers = asyncHandler(async (req, res) => {
+  const { page, limit } = req.query;
+  const userId = req.user._id;
+
+  const suggestions = await UserService.getSuggestedUsers(userId, page, limit);
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, suggestions, API_MESSAGES.SUGGESTIONS_FETCHED)
+  );
+});
+
+const getMutualGroups = asyncHandler(async (req, res) => {
+  const currentUserId = req.user._id;
+  const targetUserId = req.params.id; // From URL: /users/:id/mutual-groups
+
+  const groups = await UserService.getMutualGroups(currentUserId, targetUserId);
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, groups, API_MESSAGES.MUTUAL_GROUPS_FETCHED)
   );
 });
 
 // ==========================================
-// @route   POST /api/v1/users/block
-// @desc    Block or Unblock a user
+// 🔥 2. Profiles & Presence
 // ==========================================
-const blockUser = asyncHandler(async (req, res) => {
-  const { targetUserId } = req.body;
-  const userId = req.user._id;
 
-  if (!mongoose.Types.ObjectId.isValid(targetUserId)) {
-    return res.status(STATUS_CODES.BAD_REQUEST).json(
-      new ApiResponse(STATUS_CODES.BAD_REQUEST, null, "Invalid user id")
-    );
-  }
+const getPublicProfile = asyncHandler(async (req, res) => {
+  const currentUserId = req.user._id;
+  const targetUserId = req.params.id; // From URL: /users/:id
 
-  if (userId.toString() === targetUserId) {
-    return res.status(STATUS_CODES.BAD_REQUEST).json(
-      new ApiResponse(STATUS_CODES.BAD_REQUEST, null, "You cannot block yourself")
-    );
-  }
-
-  const targetUser = await User.findById(targetUserId);
-  if (!targetUser) {
-    return res.status(STATUS_CODES.NOT_FOUND).json(
-      new ApiResponse(STATUS_CODES.NOT_FOUND, null, "Target user not found")
-    );
-  }
-
-  const user = await User.findById(userId);
-  if (!user) {
-    return res.status(STATUS_CODES.NOT_FOUND).json(
-      new ApiResponse(STATUS_CODES.NOT_FOUND, null, API_MESSAGES.NOT_FOUND)
-    );
-  }
-  
-  // Safe array comparison
-  const isBlocked = (user.blockedUsers || []).some(id => id.toString() === targetUserId);
-  
-  const updateQuery = isBlocked 
-    ? { $pull: { blockedUsers: targetUserId } } 
-    : { $addToSet: { blockedUsers: targetUserId } };
-
-  const updatedUser = await User.findByIdAndUpdate(userId, updateQuery, { new: true }).select("-password -__v");
-
-  if (!updatedUser) {
-    return res.status(STATUS_CODES.NOT_FOUND).json(
-      new ApiResponse(STATUS_CODES.NOT_FOUND, null, "Error updating block status")
-    );
-  }
-
-  // 🔥 Swapped the manual cache function to the uniform CacheService wrapper
-  await refreshProfileCache(updatedUser);
-  
-  logger.info(`User ${userId} ${isBlocked ? 'unblocked' : 'blocked'} user ${targetUserId}`);
+  const profile = await UserService.getUserPublicProfile(targetUserId, currentUserId);
 
   return res.status(STATUS_CODES.OK).json(
-    new ApiResponse(
-      STATUS_CODES.OK, 
-      profileMapper.toProfileDTO(updatedUser), 
-      isBlocked ? "User unblocked successfully" : "User blocked successfully"
-    )
+    new ApiResponse(STATUS_CODES.OK, profile, API_MESSAGES.PUBLIC_PROFILE_FETCHED)
+  );
+});
+
+const getUserPresence = asyncHandler(async (req, res) => {
+  const targetUserId = req.params.id;
+
+  const presence = await UserService.getUserPresence(targetUserId);
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, presence, API_MESSAGES.DEFAULT_SUCCESS)
+  );
+});
+
+// Replaces the legacy updateStatus endpoint
+const updatePresence = asyncHandler(async (req, res) => {
+  const userId = req.user._id;
+  const presenceData = req.body; // Validated by updatePresenceSchema
+
+  const updatedPresence = await UserService.updatePresence(userId, presenceData);
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, updatedPresence, API_MESSAGES.PRESENCE_UPDATED)
+  );
+});
+
+// ==========================================
+// 🔥 3. Relationships & Safety
+// ==========================================
+
+// Replaces the legacy POST /block toggle with strict explicit actions
+const blockUser = asyncHandler(async (req, res) => {
+  const currentUserId = req.user._id;
+  const targetUserId = req.params.id; // Validated by blockUserSchema
+
+  const result = await UserService.blockUser(currentUserId, targetUserId);
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, null, result.message)
+  );
+});
+
+const unblockUser = asyncHandler(async (req, res) => {
+  const currentUserId = req.user._id;
+  const targetUserId = req.params.id;
+
+  const result = await UserService.unblockUser(currentUserId, targetUserId);
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, null, result.message)
+  );
+});
+
+const muteUser = asyncHandler(async (req, res) => {
+  const currentUserId = req.user._id;
+  const targetUserId = req.params.id;
+
+  const result = await UserService.muteUser(currentUserId, targetUserId);
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, null, result.message)
+  );
+});
+
+const unmuteUser = asyncHandler(async (req, res) => {
+  const currentUserId = req.user._id;
+  const targetUserId = req.params.id;
+
+  const result = await UserService.unmuteUser(currentUserId, targetUserId);
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, null, result.message)
+  );
+});
+
+const reportUser = asyncHandler(async (req, res) => {
+  const reporterId = req.user._id;
+  const reportedUserId = req.params.id;
+  const { reason, details } = req.body;
+
+  const result = await UserService.reportUser(reporterId, reportedUserId, reason, details);
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, null, result.message)
+  );
+});
+
+// ==========================================
+// 🔥 4. Account Lifecycle
+// ==========================================
+
+const deleteAccount = asyncHandler(async (req, res) => {
+  const userId = req.user._id;
+
+  const result = await UserService.deleteAccount(userId);
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, null, result.message)
   );
 });
 
 module.exports = {
-  updateStatus,
-  blockUser
+  searchUsers,
+  getRecentContacts,
+  getSuggestedUsers,
+  getMutualGroups,
+  getPublicProfile,
+  getUserPresence,
+  updatePresence,
+  blockUser,
+  unblockUser,
+  muteUser,
+  unmuteUser,
+  reportUser,
+  deleteAccount
 };

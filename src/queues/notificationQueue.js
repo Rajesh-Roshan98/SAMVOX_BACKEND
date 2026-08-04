@@ -133,6 +133,28 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           break;
         }
 
+        // ==========================================
+        // 🔥 NEW: User Module Safety & Moderation Jobs
+        // ==========================================
+
+        case JOBS.PUSH_USER_REPORTED: {
+          const { reporterId, reportedUserId, reason, details } = job.data;
+          logger.warn(`🚨 [MODERATION] User ${reporterId} reported ${reportedUserId}. Reason: ${reason}`);
+          
+          // Future Integration: Send an email to the admin team using emailQueue
+          // or create an internal DB ticket for moderators to review.
+          break;
+        }
+
+        case JOBS.PUSH_USER_BLOCKED: {
+          const { blockerId, blockedId } = job.data;
+          logger.info(`🛡️ [METRICS] User ${blockerId} blocked ${blockedId}`);
+          
+          // Teacher's Strategy: We intentionally DO NOT notify the blocked user.
+          // This job exists solely for system analytics and trust/safety scoring.
+          break;
+        }
+
         default:
           logger.warn(`⚠️ Unrecognized notification job: ${job.name}`);
           break;

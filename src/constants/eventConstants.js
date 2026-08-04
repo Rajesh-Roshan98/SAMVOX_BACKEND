@@ -14,6 +14,21 @@ const EVENT_CONSTANTS = Object.freeze({
     PROFILE_UPDATED: "internal:auth:profile_updated",
   },
 
+  // Add this right after the AUTH block in eventConstants.js
+  USER: {
+    BLOCKED: "internal:user:blocked",
+    UNBLOCKED: "internal:user:unblocked",
+    MUTED: "internal:user:muted",
+    UNMUTED: "internal:user:unmuted",
+    ONLINE: "internal:user:online",
+    OFFLINE: "internal:user:offline",
+    PROFILE_UPDATED: "internal:user:profile_updated",   // Sync avatar/name across microservices
+    PRIVACY_UPDATED: "internal:user:privacy_updated",   // Triggered when toggling Last Seen/Read Receipts
+    SESSION_TERMINATED: "internal:user:session_terminated", // Triggered on remote "Logout all devices"
+    REPORTED: "internal:user:reported",                  // Future trust & safety/moderation system
+    DELETED: "internal:user:deleted"
+  },
+
   // ==========================================
   // Chat & Message Events
   // ==========================================
@@ -25,7 +40,6 @@ const EVENT_CONSTANTS = Object.freeze({
     EDITED: "internal:message:edited",
     REACTION: "internal:message:reaction",
     MENTION: "internal:message:mention",
-    // 🔥 NEW: Added for Phase 1 & 2 Controller upgrades
     SEEN: "internal:message:seen",
     REACTION_REMOVED: "internal:message:reaction_removed",
     STARRED: "internal:message:starred",
@@ -41,7 +55,6 @@ const EVENT_CONSTANTS = Object.freeze({
     ARCHIVED: "internal:chat:archived",
     MUTED: "internal:chat:muted",
     PINNED: "internal:chat:pinned",
-    // 🔥 NEW: Added to support the new Restore function in ChatService
     RESTORED: "internal:chat:restored",
   },
 

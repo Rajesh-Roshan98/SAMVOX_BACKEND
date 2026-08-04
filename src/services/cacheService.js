@@ -5,7 +5,6 @@ const logger = require("../config/loggerConfig"); // 🔥 NEW: Imported for erro
 
 // Brought in dependencies for domain-specific cache refreshing
 const cacheKeys = require("../cache/cacheKeys");
-const ProfileMapper = require("../mappers/profileMapper");
 const { APP_CONSTANTS } = require("../constants");
 
 // ==========================================
@@ -48,19 +47,39 @@ const CacheService = {
   // Domain-Specific Cache Helpers
   // ==========================================
   
-  refreshProfileCache: async (user) => {
-    if (!user) return;
-    const userId = user._id || user.id;
+  refreshProfileCache: async (userId, formattedProfile, oldUsername = null) => {
+    if (!userId || !formattedProfile) return;
 
+    // 1. Cache the newly formatted private profile
     await CacheService.set(
       cacheKeys.getPrivateProfileKey(userId),
-      ProfileMapper.toPrivateProfile(user), 
-      APP_CONSTANTS.PROFILE_CACHE_TTL
+      formattedProfile, 
+      APP_CONSTANTS.TTL.ONE_HOUR
     );
 
-    if (user.username) {
-      await CacheService.delete(cacheKeys.getPublicProfileKey(user.username));
+    // 2. Clear public profile cache if username is provided or changed
+    const usernameToClear = oldUsername || formattedProfile.username;
+    if (usernameToClear) {
+      await CacheService.delete(cacheKeys.getPublicProfileKey(usernameToClear));
     }
+  },
+
+  // ==========================================
+  // 🔥 NEW: User Module Cache Helpers
+  // ==========================================
+  
+  invalidateAllUserCaches: async (userId) => {
+    // Uses the wildcard pattern to wipe profile, presence, settings, and relationships instantly
+    // Crucial for when a user updates their core profile data or gets banned.
+    const pattern = cacheKeys.getUserCachePattern(userId);
+    logger.info(`🧹 Invalidating all caches for user: ${userId}`);
+    await CacheService.deletePattern(pattern);
+  },
+
+  invalidateUserPresenceCache: async (userId) => {
+    const key = cacheKeys.USER_PRESENCE(userId);
+    logger.info(`🧹 Invalidating presence cache for user: ${userId}`);
+    await CacheService.delete(key);
   },
 
   // ==========================================
@@ -85,30 +104,30 @@ const CacheService = {
   // ==========================================
   
   getChatMessageCache: async (targetId, page, limit) => {
-    const baseKey = `chat:${targetId}:messages`;
+    const baseKey = cacheKeys.CHAT_MESSAGES(targetId);
     const chatCache = await getCache(baseKey);
     // Retrieves the specific page from the master JSON object
     return chatCache ? chatCache[`${page}-${limit}`] : null;
   },
 
   setChatMessageCache: async (targetId, page, limit, messages) => {
-    const baseKey = `chat:${targetId}:messages`;
+    const baseKey = cacheKeys.CHAT_MESSAGES(targetId);
     // Fetch the existing master object, or start a new one
     let chatCache = (await getCache(baseKey)) || {};
     // Save this specific page into the master object
     chatCache[`${page}-${limit}`] = messages;
     
-    await setCache(baseKey, chatCache, APP_CONSTANTS.MESSAGE_CACHE_TTL);
+    await setCache(baseKey, chatCache, APP_CONSTANTS.TTL.THIRTY_MINUTES);
   },
 
   clearChatCacheO1: async (targetId) => {
     // 🔥 Instant O(1) deletion! Kills the base key, instantly wiping out all pages at once.
-    const baseKey = `chat:${targetId}:messages`;
+    const baseKey = cacheKeys.CHAT_MESSAGES(targetId);
     await deleteCache(baseKey);
   },
 
   // ==========================================
-  // 🔥 NEW: Chat Module Cache Helpers
+  // 🔥 Chat Module Cache Helpers
   // ==========================================
 
   invalidateUserChatListCache: async (userId) => {
@@ -130,7 +149,7 @@ const CacheService = {
   },
 
   // ==========================================
-  // 🔥 NEW: Group Module Cache Helpers
+  // 🔥 Group Module Cache Helpers
   // ==========================================
 
   invalidateGroupDetailsCache: async (groupId) => {
@@ -160,6 +179,22 @@ const CacheService = {
     await CacheService.delete(key);
   },
 
+  // 🔥 NEW: Abstracted getters/setters to protect the cacheKeys single source of truth
+  getUserGroupsCache: async (userId) => {
+    const key = typeof cacheKeys.getUserGroupsKey === 'function'
+      ? cacheKeys.getUserGroupsKey(userId)
+      : `user:${userId}:groups`;
+    return await CacheService.get(key);
+  },
+
+  setUserGroupsCache: async (userId, groups) => {
+    const key = typeof cacheKeys.getUserGroupsKey === 'function'
+      ? cacheKeys.getUserGroupsKey(userId)
+      : `user:${userId}:groups`;
+    // Cache for 1 hour (3600 seconds)
+    await CacheService.set(key, groups, APP_CONSTANTS.TTL.ONE_HOUR);
+  },
+
   // ==========================================
   // 🔥 SOCKET RATE LIMITING (TCP/WS LAYER)
   // ==========================================
@@ -178,7 +213,10 @@ const CacheService = {
   },
 
   checkSocketMessageLimit: async (userId) => {
-    const rateLimitKey = `ratelimit:socket_msg:${userId}`;
+    const rateLimitKey = typeof cacheKeys.SOCKET_MESSAGE_LIMIT === 'function'
+      ? cacheKeys.SOCKET_MESSAGE_LIMIT(userId)
+      : `ratelimit:socket_msg:${userId}`;
+      
     return await checkRateLimit(
       rateLimitKey, 
       APP_CONSTANTS.SOCKET_RATE_LIMITS.MESSAGE_SEND_LIMIT, 
@@ -201,7 +239,7 @@ const CacheService = {
   },
 
   checkSocketTypingLimit: async (userId) => {
-    const rateLimitKey = `ratelimit:socket_typing:${userId}`;
+    const rateLimitKey = cacheKeys.SOCKET_TYPING_LIMIT(userId);
     // Uses the shorter TYPING_TTL_SECONDS
     return await checkRateLimit(
       rateLimitKey, 
@@ -212,7 +250,7 @@ const CacheService = {
   },
 
   checkSocketReactionLimit: async (userId) => {
-    const rateLimitKey = `ratelimit:socket_reaction:${userId}`;
+    const rateLimitKey = cacheKeys.SOCKET_REACTION_LIMIT(userId);
     return await checkRateLimit(
       rateLimitKey, 
       APP_CONSTANTS.SOCKET_RATE_LIMITS.REACTION_LIMIT, 
@@ -241,7 +279,7 @@ const CacheService = {
   setSeenDebounceLock: async (userId, targetId) => {
     try {
       if (!redisClient || !redisClient.isReady) return true; // Fail open
-      const debounceKey = `seen_lock:${userId}:${targetId}`;
+      const debounceKey = cacheKeys.SEEN_DEBOUNCE_LOCK(userId, targetId);
       const acquireLock = await redisClient.set(debounceKey, "LOCKED", {
         NX: true,
         EX: APP_CONSTANTS.SOCKET_RATE_LIMITS.SEEN_DEBOUNCE_SECONDS // 🔥 Uses constant
@@ -256,7 +294,7 @@ const CacheService = {
   setTypingThrottleLock: async (userId, targetId) => {
     try {
       if (!redisClient || !redisClient.isReady) return true; // Fail open
-      const key = `typing:${userId}:${targetId}`;
+      const key = cacheKeys.TYPING_THROTTLE_LOCK(userId, targetId);
       const acquired = await redisClient.set(key, "1", {
         NX: true,
         EX: APP_CONSTANTS.SOCKET_RATE_LIMITS.TYPING_THROTTLE_SECONDS // 🔥 Uses constant

@@ -213,6 +213,21 @@ exports.groupLimiter = (req, res, next) => {
   return _groupLimiter(req, res, next);
 };
 
+let _userLimiter;
+exports.userLimiter = (req, res, next) => {
+  if (!_userLimiter) {
+    _userLimiter = rateLimit({
+      windowMs: rateLimitConfig.user.windowMs,
+      max: rateLimitConfig.user.max,
+      standardHeaders: true, legacyHeaders: false, validate: false, 
+      store: getLimiterStore('user'), 
+      keyGenerator: hybridKeyGenerator, // 🔥 Uses User ID perfectly
+      handler: createRateLimitHandler(rateLimitConfig.user.message)
+    });
+  }
+  return _userLimiter(req, res, next);
+};
+
 let _healthLimiter;
 exports.healthLimiter = (req, res, next) => {
   if (!_healthLimiter) {

@@ -28,6 +28,7 @@ const API_MESSAGES = Object.freeze({
   PUBLIC_PROFILE_FETCHED: "Public profile fetched.",
   PROFILE_UPDATED: "Profile updated successfully.",
   AVATAR_DELETED: "Avatar removed successfully.",
+  USERNAME_TAKEN: "This username is already taken. Please choose another one.",
 
   // 🔥 NEW: Upload & Media Messages
   AVATAR_UPLOADED: "Avatar uploaded successfully.",
@@ -37,6 +38,32 @@ const API_MESSAGES = Object.freeze({
   GROUP_ICON_UPLOADED: "Group icon uploaded successfully.",
   ATTACHMENT_UPLOADED: "Attachment uploaded successfully.",
   MULTIPLE_FILES_UPLOADED: "Multiple files uploaded successfully.",
+
+  // File & Upload Validation Errors
+  COVER_IMAGE_REQUIRED: "Cover image is required.",
+  MEDIA_FILE_REQUIRED: "Media file is required.",
+  VOICE_FILE_REQUIRED: "Voice file is required.",
+  GROUP_ICON_REQUIRED: "Group icon is required.",
+  ATTACHMENT_REQUIRED: "Attachment file is required.",
+  NO_FILES_PROVIDED: "No files provided.",
+  GROUP_ADMIN_ICON_ERROR: "Only group admins can update the icon.",
+
+  // Add a new USER MODULE section:
+  USER_FETCHED: "User profile retrieved successfully.",
+  USER_SEARCH_SUCCESS: "Users retrieved successfully.",
+  USER_BLOCKED_SUCCESS: "User has been blocked.",
+  USER_UNBLOCKED_SUCCESS: "User has been unblocked.",
+  USER_MUTED_SUCCESS: "User has been muted.",
+  USER_UNMUTED_SUCCESS: "User has been unmuted.",
+  MUTUAL_GROUPS_FETCHED: "Mutual groups retrieved successfully.",
+  RECENT_CONTACTS_FETCHED: "Recent contacts retrieved successfully.",
+  SUGGESTIONS_FETCHED: "User suggestions retrieved successfully.",
+
+  // 🚀 Future-Proofing
+  USER_REPORTED_SUCCESS: "User has been reported to moderation.", // Trust & Safety
+  PRIVACY_UPDATED: "Privacy settings updated successfully.",      // Settings Module integration
+  PRESENCE_UPDATED: "Presence status updated successfully.",      // Custom status message updates
+  USER_UNAVAILABLE: "This user is currently unavailable.",        // Call/Chat rejection message
 
   // Message Module
   SENT: "Message sent successfully",
@@ -53,6 +80,12 @@ const API_MESSAGES = Object.freeze({
   MARKED_SEEN: "Message marked as seen",
   SEARCH_SUCCESS: "Search completed successfully",
   HARD_DELETED: "Message permanently deleted from database",
+
+  // Message & Chat Authorization Errors
+  CHAT_ACCESS_DENIED: "Unauthorized: You do not have access to this chat.",
+  GROUP_ACCESS_DENIED: "Unauthorized: You are not a member of this group.",
+  DELETED_MESSAGE_EDIT_ERROR: "Cannot edit a deleted message.",
+  DELETED_MESSAGE_REACT_ERROR: "Cannot react to a deleted message.",
 
   // ==========================================
   // Chat Module (Conversation Containers)
@@ -115,10 +148,21 @@ const API_MESSAGES = Object.freeze({
     NAME_TOO_LONG: (max) => `Name cannot exceed ${max} characters`,
     BIO_TOO_LONG: (max) => `Bio cannot exceed ${max} characters`,
     AVATAR_TOO_LONG: (max) => `Avatar URL cannot exceed ${max} characters`,
-    COVER_IMAGE_TOO_LONG: (max) => `Cover image URL cannot exceed ${max} characters`
+    COVER_IMAGE_TOO_LONG: (max) => `Cover image URL cannot exceed ${max} characters`,
+    STATUS_MESSAGE_TOO_LONG: (max) => `Status message cannot exceed ${max} characters`,
   }),
 
+  // Dynamic Permission Errors
+  MISSING_PERMISSION: (action) => `Missing permission: ${action}`,
   // General Errors
+  // Group & User Business Logic Validation
+  CANNOT_REPORT_SELF: "You cannot report yourself.",
+  USERS_ALREADY_MEMBERS: "All provided users are already members of this group.",
+  CREATOR_LEAVE_ERROR: "Creator must transfer ownership before leaving.",
+  CREATOR_REMOVE_ERROR: "The group creator cannot be removed.",
+  INVALID_INVITE_CODE: "Invalid or expired invite code.",
+  INVALID_SOCKET_ACTION: "Invalid socket action provided.",
+  
   SERVER_ERROR: "An internal server error occurred.",
   VALIDATION_ERROR: "Validation failed. Please check your inputs.",
   NOT_FOUND: "The requested resource was not found.",

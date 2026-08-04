@@ -4,7 +4,9 @@ const {ROLES, APP_CONSTANTS, API_MESSAGES} = require("../constants");
 
 const userSchema = new mongoose.Schema(
   {
-    // 🔥 Unified 'name' field to match your profileController and validation
+    // ==========================================
+    // Core Identity Fields
+    // ==========================================
     name: { 
         type: String, 
         trim: true, 
@@ -74,17 +76,69 @@ const userSchema = new mongoose.Schema(
         default: ROLES.SYSTEM.USER 
     },
 
-    status: { 
-        type: String, 
-        enum: ["online", "offline", "away"], 
-        default: "offline" 
+    // ==========================================
+    // 🔥 TEACHER'S STRATEGY: Presence & Status
+    // ==========================================
+
+    isOnline: {
+      type: Boolean,
+      default: false,
+      index: true
+    },
+
+    presenceStatus: { 
+      type: String, 
+      enum: ["online", "offline", "away", "busy"], 
+      default: "offline" 
+    },
+
+    statusMessage: {
+      type: String,
+      trim: true,
+      maxlength: [
+        APP_CONSTANTS.VALIDATION.STATUS_MESSAGE_MAX_LENGTH,
+        API_MESSAGES.VALIDATION.STATUS_MESSAGE_TOO_LONG(APP_CONSTANTS.VALIDATION.STATUS_MESSAGE_MAX_LENGTH)
+      ],
+      default: ""
     },
     
     lastSeen: { 
-        type: Date, 
-        default: Date.now 
+      type: Date, 
+      default: null 
     },
+
+    blockedUsers: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User"
+      }
+    ],
+
+    mutedUsers: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User"
+      }
+    ],
+
+    recentContacts: [
+      {
+        userId: { 
+          type: mongoose.Schema.Types.ObjectId, 
+          ref: "User",
+          required: true
+        },
+        lastInteraction: { 
+          type: Date, 
+          default: Date.now 
+        }
+      }
+    ],
     
+    // ==========================================
+    // System & Flags
+    // ==========================================
+
     isEmailVerified: { 
         type: Boolean, 
         default: false 
@@ -102,6 +156,13 @@ const userSchema = new mongoose.Schema(
     minimize: true // Drops empty objects
   }
 );
+
+// Backward Compatibility Virtual for `status`
+userSchema.virtual("status").get(function () {
+  return this.presenceStatus;
+}).set(function (val) {
+  this.presenceStatus = val;
+});
 
 // ==========================================
 // 🔥 AUTOMATIC PASSWORD HASHING (Pre-Save Hook)

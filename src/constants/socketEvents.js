@@ -8,13 +8,38 @@ const SOCKET_EVENTS = Object.freeze({
   DISCONNECT: "disconnect",
   CONNECT_ERROR: "connect_error",
   ERROR: "error",                 // Global socket error
+  AUTH_ERROR: "auth:error",       // Authentication/Token errors over socket
   GROUP_ERROR: "group:error",     // Specific group errors
   MESSAGE_ERROR: "message:error", // Specific message errors
-  
-  // User Status
+  USER_ERROR: "user:error",       // Specific user module errors
+  CALL_ERROR: "call:error",       // Specific voice/video call errors
+  SOCKET_RATE_LIMITED: "socket:rate_limited", // 🔥 Client feedback on rate limit breaches
+
+  // ========================
+  // USER & PRESENCE MODULE
+  // ========================
+  // Connection Status
   USER_ONLINE: "user:online",
   USER_OFFLINE: "user:offline",
+  USER_LAST_SEEN: "user:last_seen",           // 🔥 Added explicit lastSeen event
+  USER_STATUS_CHANGED: "user:status_changed", // 🔥 Added explicit statusMessage change event
   
+  // 🔥 Teacher's Strategy: Presence & Status Updates
+  USER_PRESENCE_CHANGE: "user:presence_change",   // Client -> Server (Set "away", "busy", statusMessage)
+  USER_PRESENCE_UPDATED: "user:presence_updated", // Server -> Client (Broadcast presence to contacts)
+  USER_PROFILE_UPDATED: "user:profile_updated",   // Server -> Client (Sync avatar/name changes across chats)
+  USER_PRIVACY_UPDATED: "user:privacy_updated",   // Server -> Client (Sync lastSeen/readReceipts privacy changes)
+
+  // 🔥 Teacher's Strategy: User Relationships
+  USER_BLOCKED: "user:blocked",
+  USER_UNBLOCKED: "user:unblocked",
+  USER_MUTED: "user:muted",
+  USER_UNMUTED: "user:unmuted",
+  
+  // Multi-Device Session Management
+  USER_SESSION_EXPIRED: "user:session_expired",   // Forces logout on expired token
+  USER_LOGOUT_ALL: "user:logout_all",             // Forces logout across all secondary devices
+
   // Chat & Messages
   JOIN_ROOM: "room:join",
   LEAVE_ROOM: "room:leave",
@@ -23,7 +48,7 @@ const SOCKET_EVENTS = Object.freeze({
   MESSAGE_SEEN: "message:seen",
   MESSAGE_DELETED: "message:deleted",
   MESSAGE_EDITED: "message:edited",
-  
+  MESSAGE_READ_BULK: "message:read_bulk",         // 🔥 Efficient bulk mark as read
   // 🔥 NEW: Message Module Events (All Phases integrated)
   MESSAGE_SEND: "message:send",
   MESSAGE_RECEIVED: "message:receive",
@@ -33,6 +58,11 @@ const SOCKET_EVENTS = Object.freeze({
   MESSAGE_POLL: "message:poll",
   MESSAGE_STARRED: "message:starred", // 🔥 NEW (Useful if syncing across multiple devices for the same user)
   MESSAGE_PINNED: "message:pinned", // 🔥 ADD THIS LINE
+
+  // Live Location Sharing
+  LOCATION_SHARE_START: "location:share_start",
+  LOCATION_UPDATE: "location:update",
+  LOCATION_SHARE_STOP: "location:share_stop",
 
   // ========================
   // CHAT CONTAINER EVENTS
@@ -95,17 +125,37 @@ const SOCKET_EVENTS = Object.freeze({
   GROUP_SETTINGS_EDITING_STOPPED: "group:settings_editing_stopped",
   GROUP_SETTINGS_UPDATED: "group:settings_updated", // 🔥 NEW: Specific event for permissions and settings
 
+  // ========================
+  // WEBRTC CALLING MODULE (Voice & Video)
+  // ========================
+  CALL_INITIATE: "call:initiate",
+  CALL_INCOMING: "call:incoming",
+  CALL_ACCEPT: "call:accept",
+  CALL_REJECT: "call:reject",
+  CALL_END: "call:end",
+  CALL_OFFER: "call:offer",                       // WebRTC SDP Offer
+  CALL_ANSWER: "call:answer",                     // WebRTC SDP Answer
+  ICE_CANDIDATE: "call:ice_candidate",            // WebRTC ICE Candidate
+  CALL_USER_BUSY: "call:user_busy",
+  CALL_USER_OFFLINE: "call:user_offline",
+
   // Typing Indicators
   TYPING_START: "typing:start",
   TYPING_STOP: "typing:stop",
-  
+  RECORDING_VOICE_START: "voice:recording_start", // 🔥 Future-proof for voice messages
+  RECORDING_VOICE_STOP: "voice:recording_stop",
+
   // Notifications
   NEW_NOTIFICATION: "notification:new",
 
   HIGH_VOLUME_EVENTS: [
     "typing:start",
     "typing:stop",
-    "message:seen"
+    "message:seen",
+    "voice:recording_start",
+    "voice:recording_stop",
+    "location:update",
+    "call:ice_candidate"
   ]
 });
 

@@ -27,7 +27,7 @@ const messageRoutes = require("./messageRoutes");
 // all routes below automatically start with "/api/v1" (or /api)
 
 // router.use("/auth", requireMaintenanceCheck('auth'), authRoutes);
-// router.use("/users", requireMaintenanceCheck('users'), userRoutes);
+router.use("/users", requireMaintenanceCheck('users'), userRoutes);
 
 // 🔥 UPDATED: Injected the 'profile' scalpel check
 router.use("/profile", requireMaintenanceCheck("profile"), profileRoutes);

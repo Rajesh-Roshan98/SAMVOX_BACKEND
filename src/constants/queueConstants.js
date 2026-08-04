@@ -29,6 +29,10 @@ const QUEUE_CONSTANTS = Object.freeze({
     PUSH_GROUP: "send_group_push",
     PUSH_MENTION: "send_mention_push", // 🔥 ADDED THIS LINE
     GROUP_ACTIVITY_PUSH: "send_group_activity_push", // 🔥 NEW: For admin promotions, kicks, and join approvals
+    PUSH_GROUP_REMOVED: "send_group_removed_push",
+    PUSH_CHAT_CREATED: "send_chat_created_push",
+    PUSH_USER_BLOCKED: "send_user_blocked_push",
+    PUSH_USER_REPORTED: "send_user_reported_push",
     
     // 🔥 NEW: Exactly matching the names used in groupEvents.js & notificationQueue.js
     PUSH_GROUP_INVITE: "send_group_invite_push",

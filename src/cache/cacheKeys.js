@@ -8,6 +8,8 @@ const cacheKeys = {
   // Auth, User & Profile Keys
   // ==========================================
   USER_PROFILE: (userId) => `user:profile:${userId}`,
+  USER_SEARCH: (query, page = 1, limit = 10) => `user:search:${query}:page:${page}:limit:${limit}`,
+  USER_PRESENCE: (userId) => `user:presence:${userId}`,
   USER_SETTINGS: (userId) => `user:settings:${userId}`,
   USER_STATUS: (userId) => `user:status:${userId}`, 
   
@@ -15,6 +17,16 @@ const cacheKeys = {
   getPrivateProfileKey: (userId) => `profile:private:${userId}`,
   getPublicProfileKey: (username) => `profile:public:${username}`,
   
+  // 🔥 NEW: Teacher's Strategy & User Module Cache Keys
+  USER_BLOCKED: (userId) => `user:blocked:${userId}`,
+  USER_MUTED: (userId) => `user:muted:${userId}`,
+  USER_RECENT_CONTACTS: (userId) => `user:recent_contacts:${userId}`,
+  USER_SUGGESTIONS: (userId) => `user:suggestions:${userId}`,
+  USER_MUTUAL_GROUPS: (userAId, userBId) => `user:mutual_groups:${userAId}:${userBId}`,
+
+  // Wildcard Pattern for invalidating all user caches on update
+  getUserCachePattern: (userId) => `user:*:${userId}*`,
+
   USER_SESSIONS: (userId) => `auth:sessions:${userId}`,
   REFRESH_TOKEN: (token) => `auth:refresh:${token}`,
   OTP_CODE: (email) => `auth:otp:${email}`,
@@ -41,6 +53,7 @@ const cacheKeys = {
   // ==========================================
   getChatMessageKey: (targetId, page, limit) => `chat:${targetId}:messages:page:${page}:limit:${limit}`,
   getChatPatternKey: (targetId) => `chat:${targetId}:messages:*`,
+  CHAT_MESSAGES: (chatId) => `chat:${chatId}:messages`,
   
   // ==========================================
   // Rate Limiting
@@ -50,6 +63,10 @@ const cacheKeys = {
   SOCKET_CONNECTION_LIMIT: (userId) => `ratelimit:socket_conn:${userId}`,
   SOCKET_GROUP_LIMIT: (userId) => `ratelimit:socket_group:${userId}`,
   SOCKET_SEEN_LIMIT: (userId) => `ratelimit:socket_seen:${userId}`,
+  SOCKET_TYPING_LIMIT: (userId) => `ratelimit:socket_typing:${userId}`,
+  SOCKET_REACTION_LIMIT: (userId) => `ratelimit:socket_reaction:${userId}`,
+  SEEN_DEBOUNCE_LOCK: (userId, targetId) => `seen_lock:${userId}:${targetId}`,
+  TYPING_THROTTLE_LOCK: (userId, targetId) => `typing:${userId}:${targetId}`,
 };
 
 module.exports = cacheKeys;

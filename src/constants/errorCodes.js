@@ -20,6 +20,17 @@ const ERROR_CODES = Object.freeze({
   // User Errors
   USER_001: "USER_NOT_FOUND",
   USER_002: "EMAIL_ALREADY_EXISTS",
+  USER_003: "CANNOT_BLOCK_SELF",        // 🔥 Strategy Rule: Cannot block yourself
+  USER_004: "CANNOT_MUTE_SELF",         // 🔥 Strategy Rule: Cannot mute yourself
+  USER_005: "USER_ALREADY_BLOCKED",     // 🔥 Strategy Rule: Cannot block same user twice
+  USER_006: "USER_NOT_BLOCKED",         // 🔥 Strategy Rule: Cannot unblock user not blocked
+  USER_007: "USER_ALREADY_MUTED",       // 🔥 Service Rule: Double mute check
+  USER_008: "USER_NOT_MUTED",           // 🔥 Service Rule: Unmute non-muted user check
+  USER_009: "USER_BLOCKED_YOU",         // 🔥 Future: Action restricted because target blocked you
+  USER_010: "INVALID_PRESENCE_STATUS",  // 🔥 Validation: Presence enum fail
+  USER_011: "CONTACT_NOT_FOUND",        // 🔥 Recent contacts manipulation
+  USER_012: "STATUS_MESSAGE_TOO_LONG",  // 🔥 Custom status message length validation
+  USER_013: "PRIVACY_RESTRICTED",       // 🔥 Future: Profile/Presence hidden by target user privacy settings
 
   // 🔥 NEW: Profile Errors
   PROFILE_001: "PROFILE_NOT_FOUND",
@@ -51,14 +62,12 @@ const ERROR_CODES = Object.freeze({
   // Chat/Group Errors
   CHAT_001: "CHAT_NOT_FOUND",
   CHAT_002: "NOT_A_MEMBER",
-  CHAT_003: "CHAT_NOT_FOUND",
-  // 🔥 NEW: Added as per Chat Strategy Business Rules
-  CHAT_004: "CHAT_EXISTS", 
-  CHAT_005: "SELF_CHAT_NOT_ALLOWED", 
-  CHAT_006: "CHAT_ACCESS_DENIED", 
-  CHAT_007: "CHAT_BLOCKED", // Future-proofing: For when a user blocks another user
-  CHAT_008: "CHAT_PIN_LIMIT_REACHED", // User tried to pin more than the MAX_PINNED_CHATS
-  CHAT_009: "CHAT_LOCKED",            // Required because we added `isLocked` to the Chat model
+  CHAT_003: "CHAT_EXISTS", 
+  CHAT_004: "SELF_CHAT_NOT_ALLOWED", 
+  CHAT_005: "CHAT_ACCESS_DENIED", 
+  CHAT_006: "CHAT_BLOCKED", // Future-proofing: For when a user blocks another user
+  CHAT_007: "CHAT_PIN_LIMIT_REACHED", // User tried to pin more than the MAX_PINNED_CHATS
+  CHAT_008: "CHAT_LOCKED",            // Required because we added `isLocked` to the Chat model
 
   // Group Errors
   GROUP_001: "GROUP_NOT_FOUND",

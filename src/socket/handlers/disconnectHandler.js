@@ -3,6 +3,7 @@ const onlineStatusHandler = require("./onlineStatusHandler");
 const UserService = require("../../services/userService");
 const logger = require("../../config/loggerConfig");
 const CacheService = require("../../services/cacheService"); // 🔥 IMPORT CACHE SERVICE
+const {SOCKET_EVENTS} = require("../../constants"); // 🔥 TEACHER'S STRATEGY: IMPORT SOCKET EVENTS
 
 const disconnectHandler = {
   handleDisconnect: async (io, socket) => {
@@ -22,11 +23,32 @@ const disconnectHandler = {
         const isAllowed = await CacheService.checkSocketConnectionLimit(userId);
         
         if (isAllowed) {
-          await UserService.updateProfile(userId, { 
+          const disconnectTime = new Date(); // Captured to ensure DB and socket emit use the exact same timestamp
+
+          // ------------------------------------------
+          // 👈 EXISTING LOGIC RETAINED: status: "offline", lastSeen
+          // 🔥 TEACHER'S STRATEGY ADDED: isOnline: false, presenceStatus: "offline"
+          // ------------------------------------------
+          await UserService.updatePresence(userId, { 
             status: "offline", 
-            lastSeen: new Date() 
+            isOnline: false,
+            presenceStatus: "offline",
+            lastSeen: disconnectTime 
           });
+
+          // Existing broadcast handler (untouched)
           onlineStatusHandler.broadcastOffline(io, userId);
+
+          // ==========================================
+          // 🔥 TEACHER'S STRATEGY: EMIT USER_OFFLINE
+          // Broadcasts to the global room so clients instantly update UI
+          // ==========================================
+          io.to("global_presence").emit(SOCKET_EVENTS.USER_OFFLINE, {
+            userId: userId,
+            isOnline: false,
+            lastSeen: disconnectTime
+          });
+
           logger.info(`💤 User completely offline: ${userId}`);
         } else {
           logger.warn(`🛑 Disconnect toggle spam blocked for user: ${userId}`);

@@ -59,11 +59,43 @@ const APP_CONSTANTS = Object.freeze({
   OTP_EXPIRY_MINUTES: 10,
 
   // Caching (in Seconds)
-  PROFILE_CACHE_TTL: 3600, // 1 hour
-  MESSAGE_CACHE_TTL: 1800, // 🔥 NEW: 30 minutes for chat history
-  CHAT_CACHE_TTL: 300,        // 5 minutes for the inbox list (changes frequently)
-  CHAT_DETAIL_CACHE_TTL: 1800, // 30 minutes for chat settings/metadata
-  
+  TTL: {
+    ONE_MINUTE: 60,
+    FIVE_MINUTES: 300,
+    FIFTEEN_MINUTES: 900,
+    THIRTY_MINUTES: 1800,
+    ONE_HOUR: 3600,
+    ONE_DAY: 86400,
+    ONE_WEEK: 604800,
+  },
+
+  // ========================
+  // USER MODULE CONSTANTS
+  // ========================
+  USER: {
+    PRESENCE_STATES: ["online", "offline", "away", "busy"],
+    MAX_RECENT_CONTACTS: 20,       // Caps array size in User document
+    MAX_BLOCKED_USERS: 1000,       // Safety limit against array bloat
+    MAX_MUTED_USERS: 1000,         // Safety limit against array bloat
+    MAX_MUTUAL_GROUPS_LIMIT: 50,   // Max mutual groups returned in one query
+    MAX_SUGGESTIONS_LIMIT: 20,     // Max suggested users returned
+    IDLE_TIMEOUT_MINUTES: 15, // Auto-switch to "away" after 15 mins of inactivity
+    DIRECTORY_PAGE_LIMIT: 20,
+    DIRECTORY_MAX_LIMIT: 50,
+  },
+
+  // ========================
+  // DEFAULT USER PREFERENCES
+  // ========================
+  DEFAULTS: {
+  THEME: "system",
+  LANGUAGE: "en",
+  NOTIFICATION_EMAIL: true,
+  NOTIFICATION_PUSH: true,
+  PRIVACY_LAST_SEEN: true,
+  PRIVACY_READ_RECEIPTS: true
+},
+
   // ========================
   // GROUP MODULE CONSTANTS
   // ========================
@@ -96,6 +128,11 @@ const APP_CONSTANTS = Object.freeze({
     USERNAME_MIN_LENGTH: 3,
     USERNAME_MAX_LENGTH: 30,
     BIO_MAX_LENGTH: 150,
+    // User Module Validations
+    USER_SEARCH_MIN_LENGTH: 2,
+    USER_SEARCH_MAX_LENGTH: 50,
+    STATUS_MESSAGE_MAX_LENGTH: 100,
+
     // 🔥 NEW: Message Module Limits
     MESSAGE_MAX_LENGTH: 5000,
     POLL_MIN_OPTIONS: 2,
@@ -115,6 +152,7 @@ const APP_CONSTANTS = Object.freeze({
   SOCKET_RATE_LIMITS: {
     MESSAGE_SEND_LIMIT: 50,
     GROUP_LIMIT: 20,           // 🔥 Renamed from GROUP_JOIN_LIMIT to cover all group actions
+    USER_ACTION_LIMIT: 100,      // Max 100 user block/mute/presence requests per window
     REACTION_LIMIT: 100,
     CHAT_PIN_LIMIT: 20,
     GENERAL_LIMIT: 60,
