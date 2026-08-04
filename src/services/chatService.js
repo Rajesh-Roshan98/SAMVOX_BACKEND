@@ -43,7 +43,7 @@ const ChatService = {
       return new Date(timeB) - new Date(timeA); 
     });
 
-    await CacheService.set(cacheKey, combinedInbox, APP_CONSTANTS.CHAT_CACHE_TTL);
+    await CacheService.set(cacheKey, combinedInbox, APP_CONSTANTS.TTL.FIVE_MINUTES);
 
     return combinedInbox;
   },
@@ -68,7 +68,7 @@ const ChatService = {
     
     const response = ChatMapper.toInboxResponse(chat, currentUserId);
     
-    await CacheService.set(cacheKey, response, APP_CONSTANTS.CHAT_DETAIL_CACHE_TTL);
+    await CacheService.set(cacheKey, response, APP_CONSTANTS.TTL.THIRTY_MINUTES);
     return response;
   },
 

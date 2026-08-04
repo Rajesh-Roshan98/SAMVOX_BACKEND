@@ -142,7 +142,7 @@ const GroupService = {
     const uniqueUsersToAdd = userIdsToAdd.filter(id => !existingMemberIds.includes(id.toString()));
 
     if (uniqueUsersToAdd.length === 0) {
-      throw new ApiError(STATUS_CODES.BAD_REQUEST, "All users are already members of this group", [], ERROR_CODES.GROUP_003);
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.USERS_ALREADY_MEMBERS, [], ERROR_CODES.GROUP_003);
     }
 
     // Check Capacity constraints against the UNIQUE list
@@ -179,7 +179,7 @@ const GroupService = {
     if (requesterId.toString() === targetUserId.toString()) {
       // Prevent Creator from leaving without transferring
       if (group.creator.toString() === targetUserId.toString()) {
-        throw new ApiError(STATUS_CODES.BAD_REQUEST, "Creator must transfer ownership before leaving", [], ERROR_CODES.GROUP_011);
+        throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.CREATOR_LEAVE_ERROR, [], ERROR_CODES.GROUP_011);
       }
       result = await GroupRepository.removeMember(groupId, targetUserId);
       eventBus.emit(EVENT_CONSTANTS.GROUP.MEMBER_LEFT, { groupId, userId: targetUserId });
@@ -193,7 +193,7 @@ const GroupService = {
 
       // 3. Prevent kicking the Creator
       if (group.creator.toString() === targetUserId.toString()) {
-        throw new ApiError(STATUS_CODES.FORBIDDEN, "The group creator cannot be removed", [], ERROR_CODES.GROUP_009);
+        throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.CREATOR_REMOVE_ERROR, [], ERROR_CODES.GROUP_009);
       }
 
       result = await GroupRepository.removeMember(groupId, targetUserId);
@@ -315,7 +315,7 @@ const GroupService = {
 
   joinViaInvite: async (inviteCode, userId) => {
     const group = await GroupRepository.findByInviteCode(inviteCode);
-    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, "Invalid or expired invite code", [], ERROR_CODES.GROUP_007);
+    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.INVALID_INVITE_CODE, [], ERROR_CODES.GROUP_007);
     if (!group.allowMemberAdd && !group.isPublic) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_016);
 
     // Check capacity & duplication
@@ -496,7 +496,7 @@ const GroupService = {
     if (action === "promote") return await GroupService.promoteAdmin(groupId, actionBy, targetUserId);
     if (action === "demote") return await GroupService.demoteAdmin(groupId, actionBy, targetUserId);
     
-    throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid member update action provided by socket", [], ERROR_CODES.SYS_000);
+    throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.INVALID_SOCKET_ACTION, [], ERROR_CODES.SYS_000);
   }
 };
 

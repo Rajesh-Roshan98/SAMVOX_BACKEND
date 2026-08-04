@@ -6,7 +6,7 @@ const ProfileDTO = require("../dto/profile.dto");
 const ApiError = require("../utils/ApiError");
 
 // 🔥 NEW: Imported your constants for bulletproof error handling
-const { STATUS_CODES, ERROR_CODES, APP_CONSTANTS, JOBS } = require("../constants");
+const { STATUS_CODES, ERROR_CODES, APP_CONSTANTS, JOBS, API_MESSAGES } = require("../constants");
 
 // 🔥 The Ultimate Abstraction: ProfileService now ONLY talks to CacheService
 const CacheService = require("./cacheService");
@@ -25,7 +25,7 @@ const ProfileService = {
     
     if (!profileData) {
       // 🔥 FIXED: Mapped to constants!
-      throw new ApiError(STATUS_CODES.NOT_FOUND, "User profile not found", [], ERROR_CODES.PROFILE_001);
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.PROFILE_001);
     }
 
     // 🔥 Updated to new Mapper naming (handles settings internally now)
@@ -49,13 +49,13 @@ const ProfileService = {
     const user = await ProfileRepository.getProfileById(userId);
     if (!user) {
       // 🔥 FIXED
-      throw new ApiError(STATUS_CODES.NOT_FOUND, "User profile not found", [], ERROR_CODES.PROFILE_001);
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.PROFILE_001);
     }
 
     // 🔥 Updated to new Mapper naming
     const profileDTO = ProfileMapper.toPrivateProfile(user);
     // 🔥 Delegated to CacheService
-    await CacheService.set(cacheKey, profileDTO, APP_CONSTANTS.PROFILE_CACHE_TTL); 
+    await CacheService.set(cacheKey, profileDTO, APP_CONSTANTS.TTL.ONE_HOUR); 
 
     logger.info(`🟡 Profile DB hit for user: ${userId}`);
     return profileDTO;
@@ -68,7 +68,7 @@ const ProfileService = {
     const currentUser = await ProfileRepository.getProfileById(userId);
     if (!currentUser) {
       // 🔥 FIXED
-      throw new ApiError(STATUS_CODES.NOT_FOUND, "User not found", [], ERROR_CODES.PROFILE_001);
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.PROFILE_001);
     }
 
     // 🔥 P4 FIX: Only check uniqueness if the username is actually different (Case-Insensitive)
@@ -76,7 +76,7 @@ const ProfileService = {
       const existingUser = await ProfileRepository.checkUsernameExists(username);
       if (existingUser) {
         // 🔥 FIXED: Correctly maps to 409 Conflict and PROFILE_002
-        throw new ApiError(STATUS_CODES.CONFLICT, "Username already exists", [], ERROR_CODES.PROFILE_002);
+        throw new ApiError(STATUS_CODES.CONFLICT, API_MESSAGES.USERNAME_TAKEN, [], ERROR_CODES.PROFILE_002);
       }
     }
 
@@ -88,25 +88,21 @@ const ProfileService = {
     
     if (!result) {
       // 🔥 FIXED
-      throw new ApiError(STATUS_CODES.NOT_FOUND, "User not found or error updating profile", [], ERROR_CODES.PROFILE_001);
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.PROFILE_001);
     }
 
     const { oldUser, updatedUser } = result;
 
-    // 🔥 Delegated to CacheService
-    await CacheService.refreshProfileCache(updatedUser);
-    
-    // We check the oldUser's username to see if we need to clear the public cache
-    if (oldUser.username && oldUser.username !== updatedUser.username) {
-      // 🔥 Delegated to CacheService
-      await CacheService.delete(cacheKeys.getPublicProfileKey(oldUser.username));
-    }
+    const formattedProfile = ProfileMapper.toPrivateProfile(updatedUser);
+
+    // 🔥 Delegated to CacheService    
+    await CacheService.refreshProfileCache(userId, formattedProfile, oldUser.username);
 
     // 🔥 P4 FIX: Structured logging (Production Standard)
     logger.info({ userId, action: "PROFILE_UPDATED" });
     
     // 🔥 Updated to new Mapper naming
-    return ProfileMapper.toPrivateProfile(updatedUser);
+    return formattedProfile;
   },
 
   getUserProfile: async (username) => {
@@ -121,13 +117,13 @@ const ProfileService = {
     const user = await ProfileRepository.getProfileByUsername(username);
     if (!user) {
       // 🔥 FIXED
-      throw new ApiError(STATUS_CODES.NOT_FOUND, "User not found", [], ERROR_CODES.PROFILE_001);
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.PROFILE_001);
     }
 
     // 🔥 Updated to new Mapper naming
     const profileDTO = ProfileMapper.toPublicProfile(user); 
     // 🔥 Delegated to CacheService
-    await CacheService.set(cacheKey, profileDTO, APP_CONSTANTS.PROFILE_CACHE_TTL); 
+    await CacheService.set(cacheKey, profileDTO, APP_CONSTANTS.TTL.ONE_HOUR); 
 
     return profileDTO;
   },
@@ -141,7 +137,7 @@ const ProfileService = {
     
     if (!updatedUser) {
       // 🔥 FIXED
-      throw new ApiError(STATUS_CODES.NOT_FOUND, "User not found", [], ERROR_CODES.PROFILE_001);
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.PROFILE_001);
     }
 
     // 🔥 NEW: Hand the old image to the queue to be destroyed in the background
@@ -150,14 +146,16 @@ const ProfileService = {
       mediaQueue.add(JOBS.DELETE_AVATAR, { publicId }); // Applied JOBS constant
     }
 
+    const formattedProfile = ProfileMapper.toPrivateProfile(updatedUser);
+
     // 🔥 Delegated to CacheService
-    await CacheService.refreshProfileCache(updatedUser);
+    await CacheService.refreshProfileCache(userId, formattedProfile);
     
     // 🔥 P4 FIX: Structured logging (Production Standard)
     logger.info({ userId, action: "AVATAR_DELETED" });
 
     // 🔥 Updated to new Mapper naming
-    return ProfileMapper.toPrivateProfile(updatedUser);
+    return formattedProfile;
   }
 };
 

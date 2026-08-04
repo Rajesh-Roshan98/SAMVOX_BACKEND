@@ -14,7 +14,7 @@ const logger = require("../config/loggerConfig");
 
 // 🔥 UPGRADE: Imported robust error handling tools AND ERROR_CODES
 const ApiError = require("../utils/ApiError");
-const { EVENT_CONSTANTS, APP_CONSTANTS, STATUS_CODES, ERROR_CODES, MESSAGE_PERMISSIONS, MESSAGE_STATUS } = require("../constants");
+const { EVENT_CONSTANTS, APP_CONSTANTS, STATUS_CODES, ERROR_CODES, MESSAGE_PERMISSIONS, MESSAGE_STATUS, API_MESSAGES } = require("../constants");
 
 const MessageService = {
   // ==========================================
@@ -52,7 +52,7 @@ const MessageService = {
       // This prevents a hacker from sending an attachment URL to a private chat they aren't part of!
       if (target && !target.participants.some(p => (p.userId?._id || p.userId || p).toString() === messageData.sender.toString())) {
         // 🔥 UPGRADED: Added MESSAGE_002
-        throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You do not belong to this chat room", [], ERROR_CODES.MESSAGE_002);
+        throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.CHAT_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
       }
 
       // Finally, ensure the DB payload strictly uses the Chat ID
@@ -62,13 +62,13 @@ const MessageService = {
       target = await GroupRepository.findById(messageData.targetId);
       if (!target) {
         // 🔥 UPGRADED: Added MESSAGE_001
-        throw new ApiError(STATUS_CODES.NOT_FOUND, "Group not found", [], ERROR_CODES.MESSAGE_001);
+        throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
       }
 
       // Ensure sender is actually a member of the group
       if (!AccessControl.getGroupRole(target, messageData.sender)) {
         // 🔥 UPGRADED: Added MESSAGE_002
-        throw new ApiError(STATUS_CODES.FORBIDDEN, "You are not a member of this group", [], ERROR_CODES.MESSAGE_002);
+        throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.GROUP_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
       }
     }
 
@@ -99,7 +99,7 @@ const MessageService = {
     const message = await MessageRepository.getMessageById(messageId);
     if (!message) {
       // 🔥 UPGRADED: Added MESSAGE_001
-      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.MESSAGE_001);
     }
 
     // Entity-level check: Are they the sender or a System Admin?
@@ -107,7 +107,7 @@ const MessageService = {
       // 🔥 CONSTANTS WIRED IN
       throw new ApiError(
         STATUS_CODES.FORBIDDEN, 
-        `Missing permission: ${MESSAGE_PERMISSIONS.ACTIONS.DELETE_FOR_ALL}`, 
+        API_MESSAGES.MISSING_PERMISSION(MESSAGE_PERMISSIONS.ACTIONS.DELETE_FOR_ALL), 
         [], 
         ERROR_CODES.MESSAGE_003
       );
@@ -155,7 +155,7 @@ const MessageService = {
     if (!isAuthorized) {
       throw new ApiError(
         STATUS_CODES.FORBIDDEN, 
-        "Unauthorized: You do not have access to view messages in this chat", 
+        API_MESSAGES.CHAT_ACCESS_DENIED, 
         [], 
         ERROR_CODES.MESSAGE_002
       );
@@ -189,7 +189,7 @@ const MessageService = {
   getMessageById: async (messageId, currentUser) => {
     const message = await MessageRepository.getMessageById(messageId);
     if (!message) {
-      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.MESSAGE_001);
     }
 
     // 🔥 SECURITY FIX (ISSUE 2): IDOR Validation
@@ -197,12 +197,12 @@ const MessageService = {
     if (message.targetModel === "Group") {
       target = await GroupRepository.findById(message.targetId);
       if (!target || !AccessControl.getGroupRole(target, currentUser._id)) {
-        throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You are not a member of this group", [], ERROR_CODES.MESSAGE_002);
+        throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.GROUP_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
       }
     } else if (message.targetModel === "Chat") {
       target = await ChatRepository.findById(message.targetId);
       if (!target || !target.participants.some(p => (p.userId?._id || p.userId || p).toString() === currentUser._id.toString())) {
-        throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You do not belong to this chat", [], ERROR_CODES.MESSAGE_002);
+        throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.CHAT_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
       }
     }
 
@@ -214,12 +214,12 @@ const MessageService = {
     const message = await MessageRepository.getMessageById(messageId);
     if (!message) {
       // 🔥 UPGRADED: Added MESSAGE_001
-      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.MESSAGE_001);
     }
 
     // 🔥 NEW SECURITY: Cannot edit a message that has already been deleted
     if (message.isDeleted) {
-      throw new ApiError(STATUS_CODES.CONFLICT, "Cannot edit a deleted message", [], ERROR_CODES.MESSAGE_004);
+      throw new ApiError(STATUS_CODES.CONFLICT, API_MESSAGES.DELETED_MESSAGE_EDIT_ERROR, [], ERROR_CODES.MESSAGE_004);
     }
 
     // Only the exact sender can edit their own message
@@ -227,7 +227,7 @@ const MessageService = {
       // 🔥 CONSTANTS WIRED IN
       throw new ApiError(
         STATUS_CODES.FORBIDDEN, 
-        `Missing permission: ${MESSAGE_PERMISSIONS.ACTIONS.EDIT}`, 
+        API_MESSAGES.MISSING_PERMISSION(MESSAGE_PERMISSIONS.ACTIONS.EDIT), 
         [], 
         ERROR_CODES.MESSAGE_003
       );
@@ -259,7 +259,7 @@ const MessageService = {
     const message = await MessageRepository.getMessageById(messageId);
     if (!message) {
       // 🔥 UPGRADED: Added MESSAGE_001
-      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.MESSAGE_001);
     }
 
     // 🔥 DTO WIRED IN
@@ -269,7 +269,7 @@ const MessageService = {
       // 🔥 CONSTANTS WIRED IN
       throw new ApiError(
         STATUS_CODES.FORBIDDEN, 
-        `Missing permission: ${MESSAGE_PERMISSIONS.ACTIONS.DELETE_FOR_ALL}`, 
+        API_MESSAGES.MISSING_PERMISSION(MESSAGE_PERMISSIONS.ACTIONS.DELETE_FOR_ALL), 
         [], 
         ERROR_CODES.MESSAGE_003
       );
@@ -296,7 +296,7 @@ const MessageService = {
   markSeen: async (messageId, currentUser) => {
     const message = await MessageRepository.getMessageById(messageId);
     if (!message) {
-      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.MESSAGE_001);
     }
 
     // 🔥 SECURITY FIX (ISSUE 3): IDOR Validation
@@ -304,12 +304,12 @@ const MessageService = {
     if (message.targetModel === "Group") {
       target = await GroupRepository.findById(message.targetId);
       if (!target || !AccessControl.getGroupRole(target, currentUser._id)) {
-        throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You are not a member of this group", [], ERROR_CODES.MESSAGE_002);
+        throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.GROUP_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
       }
     } else if (message.targetModel === "Chat") {
       target = await ChatRepository.findById(message.targetId);
       if (!target || !target.participants.some(p => (p.userId?._id || p.userId || p).toString() === currentUser._id.toString())) {
-        throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You do not belong to this chat", [], ERROR_CODES.MESSAGE_002);
+        throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.CHAT_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
       }
     }
 
@@ -348,7 +348,7 @@ const MessageService = {
       }
 
       if (!isAuthorized) {
-        throw new Error("Unauthorized: You do not have permission to mark messages as read in this chat");
+        throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.CHAT_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
       }
 
       // Find all messages in this chat where the user is NOT the sender,
@@ -375,7 +375,11 @@ const MessageService = {
 
       return result;
     } catch (error) {
-      throw new Error(`Failed to bulk mark messages as read: ${error.message}`);
+      // 🔥 CRITICAL FIX: If it's already an ApiError (like our 403 above), let it pass through!
+      if (error instanceof ApiError) throw error;
+      
+      // Otherwise, wrap unexpected DB crashes safely
+      throw new ApiError(STATUS_CODES.INTERNAL_SERVER_ERROR, API_MESSAGES.DEFAULT_ERROR, [error.message], ERROR_CODES.SYS_000);
     }
   },
 
@@ -384,12 +388,12 @@ const MessageService = {
     const message = await MessageRepository.getMessageById(messageId);
     if (!message) {
       // 🔥 UPGRADED: Added MESSAGE_001
-      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.MESSAGE_001);
     }
 
     // 🔥 NEW SECURITY: Cannot react to a message that has already been deleted
     if (message.isDeleted) {
-      throw new ApiError(STATUS_CODES.CONFLICT, "Cannot react to a deleted message", [], ERROR_CODES.MESSAGE_004);
+      throw new ApiError(STATUS_CODES.CONFLICT, API_MESSAGES.DELETED_MESSAGE_REACT_ERROR, [], ERROR_CODES.MESSAGE_004);
     }
 
     // 🔥 DTO WIRED IN
@@ -414,7 +418,7 @@ const MessageService = {
   removeReaction: async (messageId, emoji, currentUser) => {
     const message = await MessageRepository.getMessageById(messageId);
     if (!message) {
-      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.MESSAGE_001);
     }
 
     // 🔥 DTO WIRED IN
@@ -439,7 +443,7 @@ const MessageService = {
     const message = await MessageRepository.getMessageById(messageId);
     if (!message) {
       // 🔥 UPGRADED: Added MESSAGE_001
-      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.MESSAGE_001);
     }
 
     // 🔥 ARCHITECTURE FIX: Secure Pinning Validation
@@ -454,7 +458,7 @@ const MessageService = {
       // 🔥 CONSTANTS WIRED IN: Explicitly require PIN permission
       throw new ApiError(
         STATUS_CODES.FORBIDDEN, 
-        `Missing permission: ${MESSAGE_PERMISSIONS.ACTIONS.PIN}`, 
+        API_MESSAGES.MISSING_PERMISSION(MESSAGE_PERMISSIONS.ACTIONS.PIN), 
         [], 
         ERROR_CODES.MESSAGE_003
       );
@@ -475,7 +479,7 @@ const MessageService = {
   starMessage: async (messageId, starred, currentUser) => {
     const message = await MessageRepository.getMessageById(messageId);
     if (!message) {
-      throw new ApiError(STATUS_CODES.NOT_FOUND, "Message not found", [], ERROR_CODES.MESSAGE_001);
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.MESSAGE_001);
     }
 
     // 🔥 DTO WIRED IN
@@ -506,23 +510,23 @@ const MessageService = {
     if (targetModel === "Chat") {
       const chat = await ChatRepository.findById(targetId);
       if (!chat) {
-        throw new ApiError(STATUS_CODES.NOT_FOUND, "Chat not found", [], ERROR_CODES.MESSAGE_001);
+        throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.CHAT_001);
       }
       
       // Verify the user is actually in this 1-on-1 chat
       if (!chat.participants.some(p => (p.userId?._id || p.userId || p).toString() === currentUser._id.toString())) {
-        throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You cannot search a chat you are not a part of", [], ERROR_CODES.MESSAGE_002);
+        throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.CHAT_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
       }
 
     } else if (targetModel === "Group") {
       const group = await GroupRepository.findById(targetId);
       if (!group) {
-        throw new ApiError(STATUS_CODES.NOT_FOUND, "Group not found", [], ERROR_CODES.MESSAGE_001);
+        throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
       }
 
       // Verify the user is currently a member of the group
       if (!AccessControl.getGroupRole(group, currentUser._id)) {
-        throw new ApiError(STATUS_CODES.FORBIDDEN, "Unauthorized: You cannot search a group you are not a member of", [], ERROR_CODES.MESSAGE_002);
+        throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.GROUP_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
       }
     }
 

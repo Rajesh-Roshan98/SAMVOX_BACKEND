@@ -2,7 +2,7 @@ const UserRepository = require("../repositories/userRepository");
 const GroupRepository = require("../repositories/groupRepository"); 
 const ApiError = require("../utils/ApiError");
 
-const { STATUS_CODES, ERROR_CODES, JOBS } = require("../constants");
+const { STATUS_CODES, ERROR_CODES, JOBS, API_MESSAGES } = require("../constants");
 
 const CacheService = require("./cacheService");
 
@@ -20,7 +20,7 @@ const updateUserMediaField = async (userId, field, newUrl) => {
   const user = await UserRepository.findById(userId);
   if (!user) {
     // 🔥 FIXED: Mapped to 404 and USER_001
-    throw new ApiError(STATUS_CODES.NOT_FOUND, "User not found", [], ERROR_CODES.USER_001);
+    throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.USER_001);
   }
 
   const oldUrl = user[field]; // dynamically accesses 'avatar' or 'coverImage'
@@ -52,7 +52,7 @@ const UploadService = {
     const coverUrl = file ? file.path : body.coverUrl;
     if (!coverUrl) {
       // 🔥 FIXED: Mapped to 400 and FILE_003 (FILE_MISSING)
-      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Cover image is required", [], ERROR_CODES.FILE_003); 
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.COVER_IMAGE_REQUIRED, [], ERROR_CODES.FILE_003); 
     }
     
     // 🔥 UPDATED: 95% of the old code replaced by this single helper call
@@ -66,7 +66,7 @@ const UploadService = {
   uploadChatMedia: async (userId, file, body) => {
     if (!file && !body.url) {
       // 🔥 FIXED
-      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Media file is required", [], ERROR_CODES.FILE_003); 
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.MEDIA_FILE_REQUIRED, [], ERROR_CODES.FILE_003); 
     }
 
     const cleanData = UploadDTO.toMediaAttachment(file, body);
@@ -79,7 +79,7 @@ const UploadService = {
   uploadVoiceMessage: async (userId, file, body) => {
     if (!file && !body.audioUrl) {
       // 🔥 FIXED
-      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Voice file is required", [], ERROR_CODES.FILE_003); 
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.VOICE_FILE_REQUIRED, [], ERROR_CODES.FILE_003); 
     }
 
     const cleanData = UploadDTO.toMediaAttachment(file, { url: body.audioUrl, type: 'audio/mpeg' });
@@ -98,20 +98,20 @@ const UploadService = {
     const iconUrl = file ? file.path : body.iconUrl;
     if (!iconUrl) {
       // 🔥 FIXED
-      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Group icon is required", [], ERROR_CODES.FILE_003); 
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.GROUP_ICON_REQUIRED, [], ERROR_CODES.FILE_003); 
     }
 
     const group = await GroupRepository.findById(groupId);
     if (!group) {
-      // 🔥 FIXED: Mapped to CHAT_001 (Chat/Group Not Found)
-      throw new ApiError(STATUS_CODES.NOT_FOUND, "Group not found", [], ERROR_CODES.CHAT_001); 
+      // 🔥 FIXED: Mapped to GROUP_001 (Chat/Group Not Found)
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001); 
     }
 
     // 🔥 NEW: Security Check - Verify the uploading user is an admin
     const isAdmin = group.admins && group.admins.some(adminId => adminId.toString() === userId.toString());
     if (!isAdmin) {
-      // 🔥 FIXED: Mapped to 403 Forbidden and CHAT_002 (Not A Member/Admin)
-      throw new ApiError(STATUS_CODES.FORBIDDEN, "Only group admins can update icon", [], ERROR_CODES.CHAT_002);
+      // 🔥 FIXED: Mapped to 403 Forbidden and GROUP_013 (Not A Member/Admin)
+      throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.GROUP_ADMIN_ICON_ERROR, [], ERROR_CODES.GROUP_013);
     }
 
     const oldIconUrl = group.avatar; 
@@ -132,7 +132,7 @@ const UploadService = {
   uploadAttachment: async (userId, file, body) => {
     if (!file && !body.url) {
       // 🔥 FIXED
-      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Attachment file is required", [], ERROR_CODES.FILE_003); 
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.ATTACHMENT_REQUIRED, [], ERROR_CODES.FILE_003); 
     }
 
     const cleanData = UploadDTO.toMediaAttachment(file, body);
@@ -145,7 +145,7 @@ const UploadService = {
   uploadMultipleMedia: async (userId, files, body) => {
     if (!files || files.length === 0) {
       // 🔥 FIXED: Mapped to FILE_003 (FILE_MISSING)
-      throw new ApiError(STATUS_CODES.BAD_REQUEST, "No files provided", [], ERROR_CODES.FILE_003); 
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.NO_FILES_PROVIDED, [], ERROR_CODES.FILE_003); 
     }
 
     return files.map(file => {
