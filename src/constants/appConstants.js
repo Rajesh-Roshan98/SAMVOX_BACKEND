@@ -85,16 +85,80 @@ const APP_CONSTANTS = Object.freeze({
   },
 
   // ========================
+  // 🔥 SETTINGS MODULE CONSTANTS
+  // ========================
+  SETTINGS: {
+    PRIVACY_OPTIONS: ["everyone", "contacts", "nobody"],
+    WALLPAPER_OPTIONS: ["default", "dark", "gradient", "nature", "custom"],
+    THEMES: ["light", "dark", "system"],
+    FONT_SIZES: ["small", "medium", "large"],
+    TIME_FORMATS: ["12hr", "24hr"],
+    DISAPPEARING_TIMERS: ["off", "24h", "7d", "90d"],
+    SESSION_TIMEOUTS: ["immediately", "1min", "15min", "never"],
+    MEDIA_QUALITIES: ["standard", "hd"],
+    SUPPORTED_LANGUAGES: ["en", "hi", "fr", "de"],
+    DATA_EXPORT_COOLDOWN_HOURS: 24, // Limits data export requests to once per day
+    MAX_EXPORT_FILE_AGE_DAYS: 7,
+    EXPORT_RETENTION_DAYS: 7,
+    ACCOUNT_DELETE_GRACE_DAYS: 30,
+    MAX_DEVICES_DISPLAYED: 20
+  },
+
+  // ========================
   // DEFAULT USER PREFERENCES
   // ========================
   DEFAULTS: {
-  THEME: "system",
-  LANGUAGE: "en",
-  NOTIFICATION_EMAIL: true,
-  NOTIFICATION_PUSH: true,
-  PRIVACY_LAST_SEEN: true,
-  PRIVACY_READ_RECEIPTS: true
-},
+    SETTINGS: {
+      privacy: {
+        showOnlineStatus: "everyone",
+        showLastSeen: "everyone",
+        readReceipts: true,
+        profilePhotoVisibility: "everyone",
+        bioVisibility: "everyone",
+        groupInvites: "everyone",
+        friendRequests: "everyone",
+        messageRequests: "everyone",
+        disappearingMessagesDefault: "off",
+      },
+      notifications: {
+        pushNotifications: true,
+        messageNotifications: true,
+        groupNotifications: true,
+        mentionNotifications: true,
+        emailNotifications: true,
+        securityAlerts: true,
+        sound: true,
+        vibration: true,
+        showPreview: true,
+      },
+      chat: {
+        autoDownloadImages: true,
+        autoDownloadVideos: false,
+        autoDownloadDocuments: false,
+        autoDownloadAudio: true,
+        enterToSend: false,
+        typingIndicators: true,
+        linkPreview: true,
+        wallpaper: "default",
+        fontSize: "medium",
+      },
+      security: {
+        twoFactorEnabled: false,
+        loginAlerts: true,
+        deviceNotifications: true,
+        sessionTimeout: "never",
+      },
+      appearance: {
+        theme: "system",
+        language: "en",
+        timeFormat: "12hr",
+      },
+      dataAndStorage: {
+        mediaUploadQuality: "standard",
+        lowDataUsageCalls: false,
+      },
+    },
+  },
 
   // ========================
   // GROUP MODULE CONSTANTS
@@ -146,7 +210,10 @@ const APP_CONSTANTS = Object.freeze({
     // 🔥 NEW: Added constraints for chat attachments
     ATTACHMENT_URL_MAX_LENGTH: 500,
     VOICE_URL_MAX_LENGTH: 500, // 🔥 NEW: Security for voice notes
-    VIDEO_URL_MAX_LENGTH: 500  // 🔥 NEW: Security for videos
+    VIDEO_URL_MAX_LENGTH: 500,  // 🔥 NEW: Security for videos
+    // 🔥 SETTINGS MODULE VALIDATIONS
+    WALLPAPER_MAX_LENGTH: 500, // Enforces URL/String constraints for custom wallpaper paths
+    LANGUAGE_CODE_MAX_LENGTH: 10, // Supports language tags like "en", "en-US", "hi"
   },
 
   SOCKET_RATE_LIMITS: {
@@ -162,7 +229,9 @@ const APP_CONSTANTS = Object.freeze({
     TYPING_TTL_SECONDS: 10,    // 🔥 NEW: Shorter 10s window for typing
     TTL_SECONDS: 60,           // Standard 1-minute window
     SEEN_DEBOUNCE_SECONDS: 2,  // 🔥 NEW: Lock time for read receipts
-    TYPING_THROTTLE_SECONDS: 5 // 🔥 NEW: Lock time for typing events
+    TYPING_THROTTLE_SECONDS: 5, // 🔥 NEW: Lock time for typing events
+    // 🔥 SETTINGS SOCKET RATE LIMITS
+    SETTINGS_UPDATE_LIMIT: 30, // Max 30 settings update toggles per 1-minute window
   },
 
   SOCKET_ROOMS: {

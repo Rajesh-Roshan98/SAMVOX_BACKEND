@@ -30,7 +30,7 @@ const hybridKeyGenerator = (req) => req.user?.userId || req.ip;
 /**
  * Generates a unique key based on the provided email (for login attempts) or IP address.
  */
-const authKeyGenerator = (req) => req.body?.email?.toLowerCase() || req.ip;
+const authKeyGenerator = (req) => req.ip;
 
 /**
  * Standardized Error Handler for rate limiting.
@@ -226,6 +226,21 @@ exports.userLimiter = (req, res, next) => {
     });
   }
   return _userLimiter(req, res, next);
+};
+
+let _settingsLimiter;
+exports.settingsLimiter = (req, res, next) => {
+  if (!_settingsLimiter) {
+    _settingsLimiter = rateLimit({
+      windowMs: rateLimitConfig.settings.windowMs,
+      max: rateLimitConfig.settings.max,
+      standardHeaders: true, legacyHeaders: false, validate: false, 
+      store: getLimiterStore('settings'), 
+      keyGenerator: hybridKeyGenerator, // 🔥 Uses User ID perfectly
+      handler: createRateLimitHandler(rateLimitConfig.settings.message)
+    });
+  }
+  return _settingsLimiter(req, res, next);
 };
 
 let _healthLimiter;

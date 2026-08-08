@@ -38,6 +38,21 @@ const ERROR_CODES = Object.freeze({
   PROFILE_003: "INVALID_PROFILE_DATA",
   PROFILE_004: "NO_AVATAR_TO_DELETE", // 🔥 NEW
 
+  SETTINGS_001: "SETTINGS_NOT_FOUND",            // Teacher Spec: Settings document missing
+  SETTINGS_002: "INVALID_SETTINGS",              // Teacher Spec: Payload validation failed for subsection
+  SETTINGS_003: "UNAUTHORIZED_SETTINGS_UPDATE",  // Teacher Spec: Trying to modify restricted security settings
+  
+  // 🔥 FUTURE-PROOF SETTINGS ERRORS
+  SETTINGS_004: "SETTINGS_RESET_FAILED",         // Resetting to default parameters failed
+  SETTINGS_005: "DATA_EXPORT_RATE_LIMITED",       // User requested data export too frequently
+  SETTINGS_006: "TWO_FACTOR_REQUIRED",           // Updating security settings requires 2FA confirmation
+  SETTINGS_007: "INVALID_THEME_SELECTION",        // Invalid theme value provided
+  SETTINGS_008: "INVALID_PRIVACY_OPTION",        // Invalid privacy visibility level selected
+  SETTINGS_009: "DATA_EXPORT_IN_PROGRESS",        // Export job is already running for user
+  SETTINGS_010: "CLEAR_CACHE_FAILED",            // Failed to purge local/Redis client cache
+  SETTINGS_011: "ACCOUNT_DELETE_REQUIRES_PASSWORD", // Confirmation required before account purge
+  SETTINGS_012: "SETTINGS_FEATURE_DISABLED",      // Admin feature flag disabled this setting section
+  
   // ==========================================
   // 🔥 Message Module Specific Error Codes
   // ==========================================
@@ -57,7 +72,6 @@ const ERROR_CODES = Object.freeze({
   
   // Phase 3: Expiration & Advanced
   MESSAGE_010: "MESSAGE_EXPIRED",            // (410 GONE) Disappearing message TTL expired
-  MESSAGE_011: "RATE_LIMIT_EXCEEDED",        // Spamming messages too fast
   
   // Chat/Group Errors
   CHAT_001: "CHAT_NOT_FOUND",

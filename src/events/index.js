@@ -8,6 +8,7 @@ const registerNotificationEvents = require("./notificationEvents");
 const registerGroupEvents = require("./groupEvents");
 const registerChatEvents = require("./chatEvents");
 const registerUserEvents = require("./userEvents");
+const registerSettingsEvents = require("./settingsEvents");
 
 
 /**
@@ -26,6 +27,7 @@ const initializeEvents = () => {
     registerGroupEvents(eventBus);
     registerChatEvents(eventBus);
     registerUserEvents(eventBus);
+    registerSettingsEvents(eventBus);
 
 
     logger.info("✅ All Event Listeners registered successfully.");

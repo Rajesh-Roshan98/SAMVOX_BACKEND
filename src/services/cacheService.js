@@ -69,11 +69,13 @@ const CacheService = {
   // ==========================================
   
   invalidateAllUserCaches: async (userId) => {
-    // Uses the wildcard pattern to wipe profile, presence, settings, and relationships instantly
+    // 🔥 UPGRADED: Uses explicit key array for instant O(1) deletion instead of wildcard scanning
     // Crucial for when a user updates their core profile data or gets banned.
-    const pattern = cacheKeys.getUserCachePattern(userId);
+    const keys = cacheKeys.getUserKeys(userId);
     logger.info(`🧹 Invalidating all caches for user: ${userId}`);
-    await CacheService.deletePattern(pattern);
+    
+    // Safely delete all explicit keys in parallel
+    await Promise.all(keys.map(key => CacheService.delete(key)));
   },
 
   invalidateUserPresenceCache: async (userId) => {
@@ -179,7 +181,6 @@ const CacheService = {
     await CacheService.delete(key);
   },
 
-  // 🔥 NEW: Abstracted getters/setters to protect the cacheKeys single source of truth
   getUserGroupsCache: async (userId) => {
     const key = typeof cacheKeys.getUserGroupsKey === 'function'
       ? cacheKeys.getUserGroupsKey(userId)
@@ -193,6 +194,45 @@ const CacheService = {
       : `user:${userId}:groups`;
     // Cache for 1 hour (3600 seconds)
     await CacheService.set(key, groups, APP_CONSTANTS.TTL.ONE_HOUR);
+  },
+
+  // ==========================================
+  // 🔥 NEW: Settings Module Cache Helpers
+  // ==========================================
+
+  getUserSettingsCache: async (userId) => {
+    const key = cacheKeys.USER_SETTINGS(userId);
+    return await CacheService.get(key);
+  },
+
+  setUserSettingsCache: async (userId, settings) => {
+    const key = cacheKeys.USER_SETTINGS(userId);
+    await CacheService.set(key, settings, APP_CONSTANTS.TTL.ONE_HOUR);
+  },
+
+  getUserPrivacySettingsCache: async (userId) => {
+    const key = typeof cacheKeys.USER_SETTINGS_PRIVACY === 'function'
+      ? cacheKeys.USER_SETTINGS_PRIVACY(userId)
+      : `user:settings:privacy:${userId}`;
+    return await CacheService.get(key);
+  },
+
+  setUserPrivacySettingsCache: async (userId, privacyData) => {
+    const key = typeof cacheKeys.USER_SETTINGS_PRIVACY === 'function'
+      ? cacheKeys.USER_SETTINGS_PRIVACY(userId)
+      : `user:settings:privacy:${userId}`;
+    await CacheService.set(key, privacyData, APP_CONSTANTS.TTL.ONE_HOUR);
+  },
+
+  invalidateUserSettingsCache: async (userId) => {
+    const key = cacheKeys.USER_SETTINGS(userId);
+    const privacyKey = cacheKeys.USER_SETTINGS_PRIVACY(userId);
+      
+    logger.info(`🧹 Invalidating settings & privacy cache for user: ${userId}`);
+    await Promise.all([
+      CacheService.delete(key),
+      CacheService.delete(privacyKey)
+    ]);
   },
 
   // ==========================================
@@ -270,6 +310,56 @@ const CacheService = {
       APP_CONSTANTS.SOCKET_RATE_LIMITS.TTL_SECONDS, 
       "Group Socket Rate Limit"
     );
+  },
+
+  // ==========================================
+  // 🔥 NEW: SETTINGS RATE LIMITS & COOLDOWNS
+  // ==========================================
+
+  checkSettingsUpdateLimit: async (userId) => {
+    const rateLimitKey = typeof cacheKeys.SETTINGS_UPDATE_LIMIT === 'function'
+      ? cacheKeys.SETTINGS_UPDATE_LIMIT(userId)
+      : `ratelimit:settings_update:${userId}`;
+      
+    // 🔥 Uses central TTL constant for 60 seconds
+    return await checkRateLimit(
+      rateLimitKey, 
+      20, 
+      APP_CONSTANTS.TTL.ONE_MINUTE || 60, 
+      "Settings Update Rate Limit"
+    );
+  },
+
+  checkDataExportCooldown: async (userId) => {
+    try {
+      if (!redisClient || !redisClient.isReady) return true; // Fail open
+      const key = typeof cacheKeys.DATA_EXPORT_COOLDOWN === 'function'
+        ? cacheKeys.DATA_EXPORT_COOLDOWN(userId)
+        : `settings:export_cooldown:${userId}`;
+        
+      const existing = await redisClient.get(key);
+      return existing === null; // True means no cooldown exists, ready to export
+    } catch (error) {
+      logger.error(`❌ CacheService Data Export Cooldown Check Error: ${error.message}`);
+      return true; // Fail open
+    }
+  },
+
+  setDataExportCooldown: async (userId) => {
+    try {
+      if (!redisClient || !redisClient.isReady) return;
+      const key = typeof cacheKeys.DATA_EXPORT_COOLDOWN === 'function'
+        ? cacheKeys.DATA_EXPORT_COOLDOWN(userId)
+        : `settings:export_cooldown:${userId}`;
+        
+      // 🔥 Uses APP_CONSTANTS instead of hardcoded 86400
+      await redisClient.set(key, "COOLDOWN", {
+        NX: true,
+        EX: APP_CONSTANTS.TTL.ONE_DAY
+      });
+    } catch (error) {
+      logger.error(`❌ CacheService Data Export Cooldown Set Error: ${error.message}`);
+    }
   },
 
   // ==========================================

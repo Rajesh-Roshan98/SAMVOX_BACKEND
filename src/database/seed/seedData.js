@@ -6,17 +6,16 @@ const connectWithRetry = require("../../config/dbConnect");
 const setupUserIndexes = require("../indexes/userIndexes");
 const setupChatIndexes = require("../indexes/chatIndexes");
 const setupMessageIndexes = require("../indexes/messageIndexes");
-// 🔥 Added the new group index import
 const setupGroupIndexes = require("../indexes/groupIndexes");
+const setupSettingsIndexes = require("../indexes/settingsIndexes");
 
 // 📦 Models
 const User = require("../../models/User");
 const Chat = require("../../models/Chat");
 const Message = require("../../models/Message");
 const Group = require("../../models/Group");
+const Settings = require("../../models/Settings");
 
-// 🧰 Constants
-// 🔥 UPGRADED: Imported APP_CONSTANTS to enforce schema rules for Chat seeding
 const { ROLES, MESSAGE_TYPES, APP_CONSTANTS } = require("../../constants");
 
 const seedDatabase = async () => {
@@ -30,8 +29,8 @@ const seedDatabase = async () => {
     await setupUserIndexes(mongoose);
     await setupChatIndexes(mongoose);
     await setupMessageIndexes(mongoose);
-    // 🔥 Execute the group index setup
     await setupGroupIndexes(mongoose);
+    await setupSettingsIndexes(mongoose);
 
     // 3. Clear existing development data (WARNING: Ensure you don't run this in production!)
     if (process.env.NODE_ENV === "development") {
@@ -40,6 +39,7 @@ const seedDatabase = async () => {
       await Chat.deleteMany({});
       await Message.deleteMany({});
       await Group.deleteMany({});
+      await Settings.deleteMany({});
 
       // 4. Create a default Admin User
       const salt = await bcrypt.genSalt(10);
@@ -143,6 +143,18 @@ const seedDatabase = async () => {
           isEmailVerified: true
         }
       ]);
+
+      // ==========================================
+      // 🔥 NEW: GENERATE DEFAULT SETTINGS FOR ALL USERS
+      // ==========================================
+      console.log("⚙️ Generating default Settings for all test users...");
+      const allUsers = [adminUser, ...users];
+      const settingsPayload = allUsers.map(user => ({
+        userId: user._id,
+        ...APP_CONSTANTS.DEFAULTS.SETTINGS
+      }));
+      await Settings.insertMany(settingsPayload);
+      console.log("✅ Default settings generated successfully.");
 
       // ==========================================
       // 🔥 UPGRADED: Create a 1-on-1 Chat Container
@@ -304,9 +316,11 @@ const seedDatabase = async () => {
     }
 
     console.log("🎉 Seeding completed successfully!");
+    await mongoose.connection.close();
     process.exit(0);
   } catch (error) {
     console.error("❌ Seeding failed:", error);
+    await mongoose.connection.close();
     process.exit(1);
   }
 };

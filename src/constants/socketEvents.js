@@ -12,6 +12,7 @@ const SOCKET_EVENTS = Object.freeze({
   GROUP_ERROR: "group:error",     // Specific group errors
   MESSAGE_ERROR: "message:error", // Specific message errors
   USER_ERROR: "user:error",       // Specific user module errors
+  SETTINGS_ERROR: "settings:error", // 🔥 Specific settings module errors
   CALL_ERROR: "call:error",       // Specific voice/video call errors
   SOCKET_RATE_LIMITED: "socket:rate_limited", // 🔥 Client feedback on rate limit breaches
 
@@ -39,6 +40,15 @@ const SOCKET_EVENTS = Object.freeze({
   // Multi-Device Session Management
   USER_SESSION_EXPIRED: "user:session_expired",   // Forces logout on expired token
   USER_LOGOUT_ALL: "user:logout_all",             // Forces logout across all secondary devices
+
+  // Settings
+  SETTINGS_UPDATED: "settings:updated",           // Global settings sync across user devices
+  SETTINGS_RESET: "settings:reset",               // Syncs UI when settings are restored to default
+  PRIVACY_UPDATED: "privacy:updated",             // Real-time privacy toggle update (e.g., read receipts)
+  THEME_CHANGED: "theme:changed",                 // Instant dark/light theme switch across user devices
+  NOTIFICATIONS_UPDATED: "notifications:updated", // Real-time notification preference changes
+  CHAT_SETTINGS_UPDATED: "chat_settings:updated", // Syncs enterToSend, fontSize, or wallpaper preferences
+  SECURITY_SETTINGS_UPDATED: "security_settings:updated", // Syncs 2FA, session timeouts, and security alerts
 
   // Chat & Messages
   JOIN_ROOM: "room:join",

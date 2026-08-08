@@ -19,7 +19,7 @@ const rateLimitConfig = Object.freeze({
   // 🔥 NEW: Message Rate Limit (Prevents chat spam and DB crashes)
   message: Object.freeze({
     windowMs: 60 * 1000, // 1 minute
-    max: 60,             // Max 60 messages/edits/reactions per minute per user
+    max: 120,             // Max 120 messages/edits/reactions per minute per user
     message: "You are sending messages too quickly. Please slow down.",
   }),
 
@@ -62,6 +62,13 @@ const rateLimitConfig = Object.freeze({
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 100,                 // 100 user actions (search, view, block, mute) per 15 mins
     message: "Too many user-related requests. Please slow down.",
+  }),
+
+  // 🔥 NEW: Settings Rate Limit (Protects DB from settings-update spam)
+  settings: Object.freeze({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 20,                  // 20 settings updates per 15 mins
+    message: "Too many settings updates. Please wait a moment and try again.",
   }),
 
   // 🔥 NEW: Health Rate Limit (Prevents unauthenticated ping flooding)

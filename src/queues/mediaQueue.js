@@ -36,6 +36,16 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           await CloudinaryService.deleteFile(publicId);
           break;
         }
+
+        // ==========================================
+        // 🔥 SETTINGS MODULE JOBS
+        // ==========================================
+        case JOBS.PURGE_USER_MEDIA: {
+          const { userId } = job.data;
+          logger.info(`🧹 Purging media cache for user ${userId}...`);
+          // Future Cloudinary folder/file purge logic goes here
+          break;
+        }
         
         // Future cases (e.g., case "upload_chat_image": ...) will go here
         
@@ -72,7 +82,12 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           logger.info(`🗑️ [MOCK QUEUE] Deleting old media ${publicId} from Cloudinary...`);
           await CloudinaryService.deleteFile(publicId);
           logger.info(`✅ [MOCK QUEUE] Media job completed.`);
-        } else {
+        } 
+        // 🔥 NEW: Added Settings Module mock support
+        else if (jobName === JOBS.PURGE_USER_MEDIA) {
+          logger.info(`🧹 [MOCK QUEUE] Purging media cache simulated for user ${data.userId}...`);
+        } 
+        else {
           logger.warn(`⚠️ [MOCK QUEUE] Unrecognized media job: ${jobName}`);
         }
       } catch (error) {

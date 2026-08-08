@@ -2,6 +2,7 @@ const { Queue, Worker } = require("bullmq");
 const envConfig = require("../config/envConfig");
 const logger = require("../config/loggerConfig");
 const { sendEmail } = require("../email/mailer");
+// 🔥 User model import REMOVED to keep architecture clean and decoupled!
 
 // 🔥 NEW: Imported JOBS alongside NAMES
 const { NAMES, JOBS } = require("../constants");
@@ -47,6 +48,45 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           break;
         }
 
+        // ==========================================
+        // 🔥 SETTINGS MODULE EMAIL JOBS
+        // ==========================================
+        case JOBS.SECURITY_ALERT_EMAIL: {
+          const { email, to, subject, html } = job.data;
+          const recipientEmail = email || to;
+          
+          logger.info(`🛡️ Processing security alert email job ${job.id} for ${recipientEmail}...`);
+          
+          if (recipientEmail) {
+            await sendEmail({
+              to: recipientEmail,
+              subject: subject || "SAMVOX: Security Settings Changed",
+              html: html || `<p>Your security settings were recently updated. If this was not you, please secure your account immediately.</p>`,
+            });
+          } else {
+            logger.error(`❌ Security alert email failed: No recipient email provided for job ${job.id}`);
+          }
+          break;
+        }
+
+        case JOBS.DATA_EXPORT_EMAIL: {
+          const { email, to, downloadUrl } = job.data;
+          const recipientEmail = email || to;
+          
+          logger.info(`📦 Processing data export email job ${job.id} for ${recipientEmail}...`);
+
+          if (recipientEmail) {
+            await sendEmail({
+              to: recipientEmail,
+              subject: "SAMVOX: Your Data Export is Ready",
+              html: `<p>Your requested data archive is ready. Click <a href="${downloadUrl}">here</a> to download it. This link expires soon.</p>`,
+            });
+          } else {
+            logger.error(`❌ Data export email failed: No recipient email provided for job ${job.id}`);
+          }
+          break;
+        }
+
         default: {
           // EXACT ORIGINAL LOGIC (Used for general OTPs and alerts)
           const { to, subject, html } = job.data;
@@ -79,6 +119,12 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
       try {
         if (jobName === JOBS.SEND_EMAIL_DIGEST) {
           logger.info(`✅ [MOCK QUEUE] Digest email processed for ${data.email}.`);
+        } else if (jobName === JOBS.SECURITY_ALERT_EMAIL) {
+          const recipient = data.email || data.to;
+          logger.info(`🛡️ [MOCK QUEUE] Security alert email simulated for ${recipient}.`);
+        } else if (jobName === JOBS.DATA_EXPORT_EMAIL) {
+          const recipient = data.email || data.to;
+          logger.info(`📦 [MOCK QUEUE] Data export email simulated for ${recipient}.`);
         } else {
           // EXACT ORIGINAL LOGIC
           // Send the email directly without using Redis

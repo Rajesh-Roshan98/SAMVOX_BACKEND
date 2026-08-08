@@ -8,8 +8,8 @@ const QUEUE_CONSTANTS = Object.freeze({
     EMAIL: "EmailQueue",
     MEDIA: "MediaQueue",
     NOTIFICATION: "NotificationQueue",
-    // 🔥 ADDED: A queue for automated background maintenance
     SYSTEM: "SystemQueue",
+    SETTINGS: "SettingsQueue",
   },
   
   // 2. Specific Job Names (Used in switch statements & interceptors)
@@ -18,6 +18,8 @@ const QUEUE_CONSTANTS = Object.freeze({
     WELCOME_EMAIL: "send_welcome_email",
     PASSWORD_RESET_EMAIL: "send_password_reset_email",
     GROUP_INVITE_EMAIL: "send_group_invite_email", // 🔥 NEW: For groupInviteTemplate.js
+    SECURITY_ALERT_EMAIL: "send_security_alert_email", // 🔥 Settings: 2FA / Login alerts
+    DATA_EXPORT_EMAIL: "send_data_export_email",
 
     // Media Jobs
     DELETE_AVATAR: "delete_old_avatar",
@@ -40,10 +42,17 @@ const QUEUE_CONSTANTS = Object.freeze({
     PUSH_GROUP_JOIN_REQUEST: "send_group_join_request_push",
     PUSH_GROUP_REQUEST_APPROVED: "send_group_request_approved_push",
 
-    // 🔥 ADDED: System Cleanup Jobs (For our soft-delete feature)
+    // 🔥 SETTINGS MODULE JOBS
+    EXPORT_USER_DATA: "export_user_data_archive",         // Generates downloadable .zip of user data (Section 1.F)
+    PURGE_USER_MEDIA: "purge_user_media_cache",           // Triggered on "Clear Storage" / "Delete Account"
+    SYNC_CROSS_DEVICE_SETTINGS: "sync_cross_device_settings", // Offloads multi-device Redis cache sync
+    PROCESS_ACCOUNT_DELETION: "process_account_deletion_timer", // Scheduled job for 30-day soft-delete grace period
+
+    // System Cleanup Jobs (For our soft-delete feature)
     CLEANUP_DELETED_MESSAGES: "cleanup_soft_deleted_messages",
     CLEANUP_DELETED_GROUPS: "cleanup_deleted_groups", 
     CLEANUP_EXPIRED_INVITES: "cleanup_expired_invites", // 🔥 NEW: Sweeps and deletes old pending group requests/invites
+    CLEANUP_EXPIRED_DATA_EXPORTS: "cleanup_expired_data_exports", // 🔥 Purges old export zip files after 7 days
   },
 
   // 3. Redis Connection States

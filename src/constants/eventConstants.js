@@ -14,7 +14,6 @@ const EVENT_CONSTANTS = Object.freeze({
     PROFILE_UPDATED: "internal:auth:profile_updated",
   },
 
-  // Add this right after the AUTH block in eventConstants.js
   USER: {
     BLOCKED: "internal:user:blocked",
     UNBLOCKED: "internal:user:unblocked",
@@ -27,6 +26,20 @@ const EVENT_CONSTANTS = Object.freeze({
     SESSION_TERMINATED: "internal:user:session_terminated", // Triggered on remote "Logout all devices"
     REPORTED: "internal:user:reported",                  // Future trust & safety/moderation system
     DELETED: "internal:user:deleted"
+  },
+
+  SETTINGS: {
+    UPDATED: "internal:settings:updated",
+    RESET: "internal:settings:reset",
+    PRIVACY_UPDATED: "internal:settings:privacy_updated",
+    NOTIFICATION_UPDATED: "internal:settings:notification_updated",
+    APPEARANCE_UPDATED: "internal:settings:appearance_updated",
+    SECURITY_UPDATED: "internal:settings:security_updated",
+    // Future Production & BullMQ Background Worker Events
+    DATA_EXPORT_REQUESTED: "internal:settings:data_export_requested",
+    DATA_EXPORT_COMPLETED: "internal:settings:data_export_completed",
+    DATA_EXPORT_FAILED: "internal:settings:data_export_failed",
+    TWO_FACTOR_TOGGLED: "internal:settings:2fa_toggled",
   },
 
   // ==========================================

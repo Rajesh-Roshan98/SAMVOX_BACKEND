@@ -63,7 +63,24 @@ const API_MESSAGES = Object.freeze({
   USER_REPORTED_SUCCESS: "User has been reported to moderation.", // Trust & Safety
   PRIVACY_UPDATED: "Privacy settings updated successfully.",      // Settings Module integration
   PRESENCE_UPDATED: "Presence status updated successfully.",      // Custom status message updates
-  USER_UNAVAILABLE: "This user is currently unavailable.",        // Call/Chat rejection message
+  USER_UNAVAILABLE: "This user is currently unavailable.",   
+  
+  // Settings Module
+  SETTINGS_FETCHED: "User settings retrieved successfully.",
+  SETTINGS_UPDATED: "Settings updated successfully.",
+  SETTINGS_RESET: "Settings restored to baseline defaults.",
+
+  NOTIFICATION_SETTINGS_UPDATED: "Notification preferences updated successfully.",
+  CHAT_SETTINGS_UPDATED: "Chat preferences updated successfully.",
+  APPEARANCE_UPDATED: "Appearance settings updated successfully.",
+  SECURITY_UPDATED: "Security settings updated successfully.",
+  DATA_STORAGE_UPDATED: "Data & storage preferences updated successfully.",
+
+  // Future-Proof Settings Operations
+  DATA_EXPORT_INITIATED: "Data export process initiated. You will be notified when your archive is ready.",
+  CACHE_CLEARED_SUCCESS: "Client application cache cleared successfully.",
+  TWO_FACTOR_ENABLED: "Two-factor authentication enabled successfully.",
+  TWO_FACTOR_DISABLED: "Two-factor authentication disabled successfully.",// Call/Chat rejection message
 
   // Message Module
   SENT: "Message sent successfully",

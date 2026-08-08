@@ -24,12 +24,30 @@ const cacheKeys = {
   USER_SUGGESTIONS: (userId) => `user:suggestions:${userId}`,
   USER_MUTUAL_GROUPS: (userAId, userBId) => `user:mutual_groups:${userAId}:${userBId}`,
 
-  // Wildcard Pattern for invalidating all user caches on update
-  getUserCachePattern: (userId) => `user:*:${userId}*`,
+  // 🔥 UPGRADED: Explicit Pattern for invalidating all user caches safely (O(1) deletion)
+  getUserKeys: (userId) => [
+    `user:settings:${userId}`,
+    `user:settings:privacy:${userId}`,
+    `user:profile:${userId}`,
+    `user:presence:${userId}`,
+    `user:status:${userId}`,
+    `user:blocked:${userId}`,
+    `user:muted:${userId}`,
+    `user:recent_contacts:${userId}`,
+    `user:suggestions:${userId}`,
+    `user:${userId}:groups`,
+    `chat:list:${userId}`
+  ],
 
   USER_SESSIONS: (userId) => `auth:sessions:${userId}`,
   REFRESH_TOKEN: (token) => `auth:refresh:${token}`,
   OTP_CODE: (email) => `auth:otp:${email}`,
+
+  // ==========================================
+  // 🔥 SETTINGS MODULE KEYS
+  // ==========================================
+  USER_SETTINGS_PRIVACY: (userId) => `user:settings:privacy:${userId}`,
+  DATA_EXPORT_COOLDOWN: (userId) => `settings:export_cooldown:${userId}`,
 
   // ==========================================
   // Chat & Group Metadata Keys

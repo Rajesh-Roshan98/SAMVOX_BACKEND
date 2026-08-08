@@ -6,16 +6,19 @@ const NOTIFICATION_TYPES = Object.freeze({
   GROUP_INVITE: "group_invite",
   USER_MENTIONED: "user_mentioned", // e.g., @username
   MISSED_CALL: "missed_call",
-  SYSTEM_ALERT: "system_alert", // e.g., maintenance warnings
+  // 🔥 Service-level technical warnings (e.g., scheduled downtime, server maintenance)
+  SYSTEM_ALERT: "system_alert",
 
   // ========================
   // CHAT MODULE NOTIFICATIONS
   // ========================
   CHAT_CREATED: "chat_created", // "User [X] started a new chat with you"
-  SECURITY_ALERT: "security_alert",       // e.g., "New login from Windows PC in Mumbai"
+  // 🔥 Account-level security events (e.g., "New login from Windows PC in Mumbai", password changes)
+  SECURITY_ALERT: "security_alert",   
   MISSED_VOICE_CALL: "missed_voice_call", // Future WebRTC calling phase
   MISSED_VIDEO_CALL: "missed_video_call", // Future WebRTC calling phase
-  SYSTEM_ANNOUNCEMENT: "system_announcement", // e.g., "Welcome to the new SAMVOX update!"
+  // 🔥 Non-urgent product news & release notes (e.g., "Welcome to the new SAMVOX update!")
+  SYSTEM_ANNOUNCEMENT: "system_announcement",
   // ========================
   // NEW: GROUP MODULE NOTIFICATIONS
   // ========================
@@ -28,7 +31,16 @@ const NOTIFICATION_TYPES = Object.freeze({
   REMOVED_FROM_GROUP: "removed_from_group",         // "You were removed from [Group]"
 
   USER_BLOCKED: "user_blocked",
-  USER_REPORTED: "user_reported"
+  USER_REPORTED: "user_reported",
+
+  SETTINGS_UPDATED: "settings_updated",           // "Your account preferences were updated"
+  PRIVACY_SETTINGS_CHANGED: "privacy_updated",    // "Privacy settings modified (e.g., Read Receipts / Last Seen)"
+  TWO_FACTOR_TOGGLED: "2fa_toggled",              // "Two-Factor Authentication was enabled/disabled"
+  NEW_DEVICE_LOGIN: "new_device_login",           // "New login detected on Chrome on Windows"
+  ACTIVE_SESSION_REVOKED: "session_revoked",      // "A remote session was terminated from another device"
+  DATA_EXPORT_READY: "data_export_ready",         // "Your requested account data archive is ready for download"
+  DATA_EXPORT_FAILED: "data_export_failed",       // "Data export generation encountered an error"
+  ACCOUNT_DELETION_SCHEDULED: "account_delete_pending", // "Your account is scheduled for deletion"
 });
 
 module.exports = NOTIFICATION_TYPES;
