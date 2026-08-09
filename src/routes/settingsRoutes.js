@@ -82,11 +82,4 @@ router.post(
   settingsController.revokeSession
 );
 
-// POST /api/settings/delete-account - Schedule account deletion with password verification & grace period
-router.post(
-  "/delete-account",
-  validate(settingsValidation.deleteAccountSchema),
-  settingsController.deleteAccount
-);
-
 module.exports = router;

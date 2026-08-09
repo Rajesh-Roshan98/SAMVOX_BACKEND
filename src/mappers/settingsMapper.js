@@ -151,18 +151,6 @@ const SettingsMapper = {
       revokedAt: new Date().toISOString(),
       status: "success"
     };
-  },
-
-  /**
-   * Maps the response for an account deletion request, explicitly formatting the grace period.
-   */
-  toAccountDeletionResponse: (deletionData = {}) => {
-    return {
-      status: "scheduled_for_deletion",
-      scheduledAt: new Date().toISOString(),
-      gracePeriodEndsAt: deletionData.gracePeriodEndsAt ? new Date(deletionData.gracePeriodEndsAt).toISOString() : null,
-      message: "Account scheduled for deletion. Login before the grace period ends to cancel."
-    };
   }
 };
 

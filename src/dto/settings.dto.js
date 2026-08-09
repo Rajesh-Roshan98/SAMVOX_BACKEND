@@ -123,13 +123,6 @@ const SettingsDTO = {
     return pickDefined(data, ["deviceId"]);
   },
 
-  /**
-   * Sanitizes payload for Account Deletion
-   */
-  deleteAccountDto: (data = {}) => {
-    return pickDefined(data, ["password", "reason"]);
-  },
-
   // ==========================================
   // OUTPUT DTO (For sanitizing responses before sending to client)
   // Note: Detailed output mapping also happens in mappers/settingsMapper.js

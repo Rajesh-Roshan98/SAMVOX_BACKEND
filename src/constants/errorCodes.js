@@ -16,6 +16,8 @@ const ERROR_CODES = Object.freeze({
   AUTH_002: "TOKEN_INVALID",
   AUTH_003: "SESSION_REVOKED",
   AUTH_004: "ACCOUNT_LOCKED",
+  AUTH_005: "PASSWORD_REQUIRED_FOR_DELETION",    // 🔥 When password payload is missing on deletion
+  AUTH_006: "INVALID_PASSWORD_CONFIRMATION",      // 🔥 When bcrypt compare fails during deletion confirmation
   
   // User Errors
   USER_001: "USER_NOT_FOUND",
@@ -50,8 +52,7 @@ const ERROR_CODES = Object.freeze({
   SETTINGS_008: "INVALID_PRIVACY_OPTION",        // Invalid privacy visibility level selected
   SETTINGS_009: "DATA_EXPORT_IN_PROGRESS",        // Export job is already running for user
   SETTINGS_010: "CLEAR_CACHE_FAILED",            // Failed to purge local/Redis client cache
-  SETTINGS_011: "ACCOUNT_DELETE_REQUIRES_PASSWORD", // Confirmation required before account purge
-  SETTINGS_012: "SETTINGS_FEATURE_DISABLED",      // Admin feature flag disabled this setting section
+  SETTINGS_011: "SETTINGS_FEATURE_DISABLED",      // Admin feature flag disabled this setting section
   
   // ==========================================
   // 🔥 Message Module Specific Error Codes

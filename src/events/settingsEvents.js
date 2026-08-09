@@ -150,15 +150,6 @@ const registerSettingsEvents = (eventBus) => {
     }
   });
 
-  eventBus.on(EVENT_CONSTANTS.USER.DELETED, async (payload) => {
-    try {
-      // payload expects: { userId, gracePeriodEndsAt, timestamp }
-      logger.warn(`⚠️ Account deletion scheduled for user ${payload.userId}. Grace period ends: ${payload.gracePeriodEndsAt}`);
-    } catch (error) {
-      logger.error(`❌ Error in USER.DELETED event: ${error?.message || String(error)}`);
-    }
-  });
-
 };
 
 module.exports = registerSettingsEvents;

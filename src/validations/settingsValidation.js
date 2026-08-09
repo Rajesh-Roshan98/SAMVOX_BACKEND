@@ -149,16 +149,6 @@ const settingsValidation = {
       "any.required": "Device ID is required to revoke a session."
     })
   }),
-
-  // C. Delete Account / Deactivate
-  // Requires password verification to prevent accidental or malicious deletion
-  deleteAccountSchema: Joi.object({
-    password: Joi.string().min(APP_CONSTANTS.PASSWORD_MIN_LENGTH || 8).required().messages({
-      "string.min": "Password does not meet the minimum length requirement.",
-      "any.required": "Password is required to confirm account deletion."
-    }),
-    reason: Joi.string().max(250).optional().allow("", null)
-  })
 };
 
 module.exports = settingsValidation;

@@ -14,7 +14,6 @@ const logger = require("../config/loggerConfig");
 const SettingsDTO = require("../dto/settings.dto");
 const SettingsMapper = require("../mappers/settingsMapper");
 
-// 🔥 FIX: Added APP_CONSTANTS here so deleteAccount doesn't crash!
 const { EVENT_CONSTANTS, STATUS_CODES, API_MESSAGES, ERROR_CODES, APP_CONSTANTS } = require("../constants");
 
 const SettingsService = {
@@ -306,38 +305,6 @@ const SettingsService = {
     
     // 🔥 MAPPER WIRED IN
     return SettingsMapper.toDeviceRevocationResponse({ deviceId });
-  },
-
-  deleteAccount: async (userId, bodyData = {}) => {
-    const sanitizedData = SettingsDTO.deleteAccountDto(bodyData);
-
-    if (!userId || !sanitizedData.password) {
-      throw new ApiError(
-        STATUS_CODES.BAD_REQUEST,
-        "Password verification is required for account deletion.",
-        [],
-        ERROR_CODES.SETTINGS_011 || "SETTINGS_011"
-      );
-    }
-
-    // Calculate 30-day grace period end date
-    const gracePeriodEndsAt = new Date(
-      Date.now() + (APP_CONSTANTS.SETTINGS.ACCOUNT_DELETE_GRACE_DAYS || 30) * 24 * 60 * 60 * 1000
-    );
-
-    // Emit event to schedule cleanup job and notify queues
-    eventBus.emit(EVENT_CONSTANTS.USER.DELETED, {
-      userId,
-      reason: sanitizedData.reason,
-      gracePeriodEndsAt: gracePeriodEndsAt.toISOString(),
-      timestamp: new Date().toISOString(),
-    });
-
-    logger.warn(`⚠️ Account deletion scheduled for user ${userId}. Grace period ends: ${gracePeriodEndsAt.toISOString()}`);
-
-    return SettingsMapper.toAccountDeletionResponse({
-      gracePeriodEndsAt: gracePeriodEndsAt.toISOString(),
-    });
   },
 
   // ==========================================

@@ -146,19 +146,6 @@ const revokeSession = asyncHandler(async (req, res) => {
     .json(new ApiResponse(STATUS_CODES.OK, result, API_MESSAGES.SUCCESS));
 });
 
-/**
- * POST /api/v1/settings/delete-account
- * FUTURE NEED: Schedules account deletion with password verification and grace period.
- */
-const deleteAccount = asyncHandler(async (req, res) => {
-  const userId = getUserId(req);
-  const result = await SettingsService.deleteAccount(userId, req.body);
-
-  return res
-    .status(STATUS_CODES.OK)
-    .json(new ApiResponse(STATUS_CODES.OK, result, API_MESSAGES.SUCCESS));
-});
-
 // 🔥 Exporting matching your preferred style 
 module.exports = {
   getUserSettings,
@@ -171,5 +158,4 @@ module.exports = {
   updateDataAndStorage,
   requestDataExport,
   revokeSession,
-  deleteAccount
 };
