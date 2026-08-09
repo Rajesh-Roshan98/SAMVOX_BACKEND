@@ -17,7 +17,7 @@ const registerUserEvents = (eventBus) => {
    * ==========================================
    */
 
-  eventBus.on(EVENT_CONSTANTS.USER.PROFILE_UPDATED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.USER.PROFILE_UPDATED, async (payload) => {
     try {
       // payload expects: { userId, updatedData, oldAvatarPublicId }
 
@@ -34,15 +34,15 @@ const registerUserEvents = (eventBus) => {
     }
   });
 
-    eventBus.on(EVENT_CONSTANTS.USER.ONLINE, (payload) => {
-        // payload expects: { userId, lastSeen }
-        logger.info(`🟢 USER.ONLINE event processed for user: ${payload?.userId}`);
-    });
+  eventBus.onUnique(EVENT_CONSTANTS.USER.ONLINE, (payload) => {
+      // payload expects: { userId, lastSeen }
+      logger.info(`🟢 USER.ONLINE event processed for user: ${payload?.userId}`);
+  });
 
-    eventBus.on(EVENT_CONSTANTS.USER.OFFLINE, (payload) => {
-        // payload expects: { userId, lastSeen }
-        logger.info(`🔴 USER.OFFLINE event processed for user: ${payload?.userId}`);
-    });
+  eventBus.onUnique(EVENT_CONSTANTS.USER.OFFLINE, (payload) => {
+      // payload expects: { userId, lastSeen }
+      logger.info(`🔴 USER.OFFLINE event processed for user: ${payload?.userId}`);
+  });
 
   /**
    * ==========================================
@@ -50,7 +50,7 @@ const registerUserEvents = (eventBus) => {
    * ==========================================
    */
 
-  eventBus.on(EVENT_CONSTANTS.USER.BLOCKED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.USER.BLOCKED, async (payload) => {
     try {
       // payload expects: { userId, targetUserId }
 
@@ -68,12 +68,12 @@ const registerUserEvents = (eventBus) => {
     }
   });
 
-  eventBus.on(EVENT_CONSTANTS.USER.UNBLOCKED, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.USER.UNBLOCKED, (payload) => {
     // payload expects: { userId, targetUserId }
     logger.info(`✅ USER.UNBLOCKED event processed: ${payload.userId} unblocked ${payload.targetUserId}`);
   });
 
-  eventBus.on(EVENT_CONSTANTS.USER.REPORTED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.USER.REPORTED, async (payload) => {
     try {
       // payload expects: { reporterId, reportedUserId, reason, details }
 
@@ -98,7 +98,7 @@ const registerUserEvents = (eventBus) => {
    * ==========================================
    */
 
-  eventBus.on(EVENT_CONSTANTS.USER.DELETED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.USER.DELETED, async (payload) => {
     try {
       // payload expects: { userId, avatarPublicId, coverImagePublicId }
 
@@ -113,7 +113,7 @@ const registerUserEvents = (eventBus) => {
     }
   });
 
-  eventBus.on(EVENT_CONSTANTS.USER.PRIVACY_UPDATED, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.USER.PRIVACY_UPDATED, (payload) => {
     // payload expects: { userId, privacySettings }
     logger.info(`✅ USER.PRIVACY_UPDATED event processed for user: ${payload?.userId}`);
   });

@@ -20,7 +20,7 @@ const registerSettingsEvents = (eventBus) => {
    * 🔥 Phase 1: General Updates & Cross-Device Sync
    * ==========================================
    */
-  eventBus.on(EVENT_CONSTANTS.SETTINGS.UPDATED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.SETTINGS.UPDATED, async (payload) => {
     try {
       // payload expects: { userId, section, data, timestamp }
       
@@ -33,7 +33,7 @@ const registerSettingsEvents = (eventBus) => {
     }
   });
 
-  eventBus.on(EVENT_CONSTANTS.SETTINGS.RESET, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.SETTINGS.RESET, async (payload) => {
     try {
       // payload expects: { userId, timestamp }
       SettingsEmitters.emitSettingsReset(payload.userId, payload.settings);
@@ -48,7 +48,7 @@ const registerSettingsEvents = (eventBus) => {
    * 🔥 Phase 2: Privacy, Notifications & Appearance
    * ==========================================
    */
-  eventBus.on(EVENT_CONSTANTS.SETTINGS.PRIVACY_UPDATED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.SETTINGS.PRIVACY_UPDATED, async (payload) => {
     try {
       // payload expects: { userId, showOnlineStatus, showLastSeen, timestamp }
       
@@ -60,7 +60,7 @@ const registerSettingsEvents = (eventBus) => {
     }
   });
 
-  eventBus.on(EVENT_CONSTANTS.SETTINGS.NOTIFICATION_UPDATED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.SETTINGS.NOTIFICATION_UPDATED, async (payload) => {
     try {
       // payload expects: { userId, pushEnabled, timestamp }
       logger.info(`🔔 Notification preferences updated for user ${payload.userId}`);
@@ -69,7 +69,7 @@ const registerSettingsEvents = (eventBus) => {
     }
   });
 
-  eventBus.on(EVENT_CONSTANTS.SETTINGS.APPEARANCE_UPDATED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.SETTINGS.APPEARANCE_UPDATED, async (payload) => {
     try {
       // payload expects: { userId, theme, timestamp }
       logger.info(`🎨 Appearance (Theme: ${payload.theme}) updated for user ${payload.userId}`);
@@ -83,7 +83,7 @@ const registerSettingsEvents = (eventBus) => {
    * 🔥 Phase 3: Security & Audit Logs
    * ==========================================
    */
-  eventBus.on(EVENT_CONSTANTS.SETTINGS.SECURITY_UPDATED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.SETTINGS.SECURITY_UPDATED, async (payload) => {
     try {
       // payload expects: { userId, twoFactorEnabled, loginAlerts, timestamp }
       
@@ -96,7 +96,7 @@ const registerSettingsEvents = (eventBus) => {
     }
   });
 
-  eventBus.on(EVENT_CONSTANTS.SETTINGS.TWO_FACTOR_TOGGLED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.SETTINGS.TWO_FACTOR_TOGGLED, async (payload) => {
     try {
       // payload expects: { userId, isEnabled, timestamp }
       logger.info(`🔑 2FA Toggled to [${payload.isEnabled}] for user ${payload.userId}`);
@@ -106,7 +106,7 @@ const registerSettingsEvents = (eventBus) => {
   });
 
   // Reused USER constants for core session/account actions
-  eventBus.on(EVENT_CONSTANTS.USER.SESSION_TERMINATED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.USER.SESSION_TERMINATED, async (payload) => {
     try {
       // payload expects: { userId, deviceId, timestamp }
       SettingsEmitters.emitForceLogout(payload.deviceId);
@@ -121,7 +121,7 @@ const registerSettingsEvents = (eventBus) => {
    * 🔥 Phase 4: Future BullMQ Background Jobs
    * ==========================================
    */
-  eventBus.on(EVENT_CONSTANTS.SETTINGS.DATA_EXPORT_REQUESTED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.SETTINGS.DATA_EXPORT_REQUESTED, async (payload) => {
     try {
       // payload expects: { userId, format, timestamp }
       // Note: Future workerQueue implementation goes here
@@ -131,7 +131,7 @@ const registerSettingsEvents = (eventBus) => {
     }
   });
 
-  eventBus.on(EVENT_CONSTANTS.SETTINGS.DATA_EXPORT_COMPLETED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.SETTINGS.DATA_EXPORT_COMPLETED, async (payload) => {
     try {
       // payload expects: { userId, downloadUrl, expiresAt, timestamp }
       await emailQueue.add(JOBS.DATA_EXPORT_EMAIL, payload);
@@ -141,7 +141,7 @@ const registerSettingsEvents = (eventBus) => {
     }
   });
 
-  eventBus.on(EVENT_CONSTANTS.SETTINGS.DATA_EXPORT_FAILED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.SETTINGS.DATA_EXPORT_FAILED, async (payload) => {
     try {
       // payload expects: { userId, reason, timestamp }
       logger.error(`❌ Data export failed for user ${payload.userId}: ${payload.reason}`);

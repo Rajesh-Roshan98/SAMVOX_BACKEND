@@ -22,7 +22,7 @@ const registerMessageEvents = (eventBus) => {
    * 🔥 Phase 1: Core Messaging (Existing Logic preserved)
    * ==========================================
    */
-  eventBus.on(EVENT_CONSTANTS.MESSAGE.NEW, async (message) => {
+  eventBus.onUnique(EVENT_CONSTANTS.MESSAGE.NEW, async (message) => {
     try {
       // 1. Safe Database Update (No dangerous dynamic model injection!)
       if (message.targetModel === "Chat") {
@@ -59,29 +59,29 @@ const registerMessageEvents = (eventBus) => {
    * ==========================================
    */
   
-  eventBus.on(EVENT_CONSTANTS.MESSAGE.DELIVERED, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.MESSAGE.DELIVERED, (payload) => {
     // payload expects: { messageId, targetId, userId }
     MessageEmitters.emitMessageDelivered(payload.targetId, payload);
   });
 
-  eventBus.on(EVENT_CONSTANTS.MESSAGE.READ, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.MESSAGE.READ, (payload) => {
     // payload expects: { messageId, targetId, userId, seenAt }
     MessageEmitters.emitMessageSeen(payload.targetId, payload);
   });
 
   // 🔥 NEW: Added to support the new markSeen controller logic cleanly
-  eventBus.on(EVENT_CONSTANTS.MESSAGE.SEEN, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.MESSAGE.SEEN, (payload) => {
     // payload expects: { messageId, targetId, userId, seenAt }
     MessageEmitters.emitMessageSeen(payload.targetId, payload);
   });
 
-  eventBus.on(EVENT_CONSTANTS.MESSAGE.DELETED, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.MESSAGE.DELETED, (payload) => {
     // payload expects: { messageId, targetId, deletedForEveryone }
     MessageEmitters.emitMessageDeleted(payload.targetId, payload);
   });
 
   // 🔥 UPDATED: Now uses the official EVENT_CONSTANTS.MESSAGE.EDITED
-  eventBus.on(EVENT_CONSTANTS.MESSAGE.EDITED, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.MESSAGE.EDITED, (payload) => {
     // payload expects: { messageId, targetId, content, editedAt }
     MessageEmitters.emitMessageEdited(payload.targetId, payload);
   });
@@ -93,25 +93,25 @@ const registerMessageEvents = (eventBus) => {
    */
 
   // 🔥 UPDATED: Now uses the official EVENT_CONSTANTS.MESSAGE.REACTION
-  eventBus.on(EVENT_CONSTANTS.MESSAGE.REACTION, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.MESSAGE.REACTION, (payload) => {
     // payload expects: { messageId, targetId, userId, emoji }
     MessageEmitters.emitMessageReaction(payload.targetId, payload);
   });
 
   // 🔥 NEW: Emits the reaction removal to the frontend
-  eventBus.on(EVENT_CONSTANTS.MESSAGE.REACTION_REMOVED, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.MESSAGE.REACTION_REMOVED, (payload) => {
     // payload expects: { messageId, targetId, userId, emoji }
     MessageEmitters.emitMessageReactionRemoved(payload.targetId, payload);
   });
 
   // 🔥 NEW: Emits the starring action to sync across user devices
-  eventBus.on(EVENT_CONSTANTS.MESSAGE.STARRED, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.MESSAGE.STARRED, (payload) => {
     // payload expects: { messageId, targetId, userId, starred }
     MessageEmitters.emitMessageStarred(payload.targetId, payload);
   });
 
   // 🔥 UPDATED: Now uses the official EVENT_CONSTANTS.MESSAGE.MENTION
-  eventBus.on(EVENT_CONSTANTS.MESSAGE.MENTION, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.MESSAGE.MENTION, async (payload) => {
     try {
       // Phase 2: Pushing explicit notifications when someone is @mentioned
       await notificationQueue.add(JOBS.PUSH_MENTION || "push_mention", payload);

@@ -14,7 +14,7 @@ const registerNotificationEvents = (eventBus) => {
   /**
    * Triggered when a user is added to a new group, receives a system alert, etc.
    */
-  eventBus.on(EVENT_CONSTANTS.NOTIFICATION.CREATE, async (notificationData) => {
+  eventBus.onUnique(EVENT_CONSTANTS.NOTIFICATION.CREATE, async (notificationData) => {
     try {
       // 1. Save to MongoDB via the Repository (No direct DB Models!)
       const notification = await NotificationRepository.create(notificationData);

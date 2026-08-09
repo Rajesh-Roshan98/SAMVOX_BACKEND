@@ -19,4 +19,13 @@ eventBus.on("error", (error) => {
   logger.error(`⚠️ Unhandled Native EventEmitter Error: ${error?.message || String(error)}`);
 });
 
+/**
+ * Custom wrapper to guarantee only ONE active listener exists for an event.
+ * Automatically clears previous listeners to prevent duplicate triggers during HMR/reloads.
+ */
+eventBus.onUnique = function (event, listener) {
+  this.removeAllListeners(event);
+  return this.on(event, listener);
+};
+
 module.exports = eventBus;

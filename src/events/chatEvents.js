@@ -18,7 +18,7 @@ const registerChatEvents = (eventBus) => {
    * ==========================================
    */
   
-  eventBus.on(EVENT_CONSTANTS.CHAT.CREATED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.CHAT.CREATED, async (payload) => {
     try {
       // payload expects: { chatId, chatData, creatorId }
       
@@ -41,7 +41,7 @@ const registerChatEvents = (eventBus) => {
     }
   });
 
-  eventBus.on(EVENT_CONSTANTS.CHAT.UPDATED, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.CHAT.UPDATED, (payload) => {
     // payload expects: { chatId, updateData, updatedBy }
     MessageEmitters.emitChatUpdated(payload.chatId, payload);
   });
@@ -52,17 +52,17 @@ const registerChatEvents = (eventBus) => {
    * ==========================================
    */
   
-  eventBus.on(EVENT_CONSTANTS.CHAT.ARCHIVED, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.CHAT.ARCHIVED, (payload) => {
     // payload expects: { chatId, userId, isArchived }
     MessageEmitters.emitChatArchived(payload.chatId, payload);
   });
 
-  eventBus.on(EVENT_CONSTANTS.CHAT.MUTED, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.CHAT.MUTED, (payload) => {
     // payload expects: { chatId, userId, isMuted }
     MessageEmitters.emitChatMuted(payload.chatId, payload);
   });
 
-  eventBus.on(EVENT_CONSTANTS.CHAT.PINNED, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.CHAT.PINNED, (payload) => {
     // payload expects: { chatId, userId, isPinned }
     MessageEmitters.emitChatPinned(payload.chatId, payload);
   });
@@ -73,18 +73,18 @@ const registerChatEvents = (eventBus) => {
    * ==========================================
    */
 
-  eventBus.on(EVENT_CONSTANTS.CHAT.DELETED, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.CHAT.DELETED, (payload) => {
     // payload expects: { chatId, userId, isDeleted }
     MessageEmitters.emitChatDeleted(payload.chatId, payload);
   });
 
   // 🔥 NEW: Added listener for restored chats
-  eventBus.on(EVENT_CONSTANTS.CHAT.RESTORED, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.CHAT.RESTORED, (payload) => {
     // payload expects: { chatId, userId }
     MessageEmitters.emitChatRestored(payload.chatId, payload);
   });
 
-  eventBus.on(EVENT_CONSTANTS.CHAT.CLEARED, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.CHAT.CLEARED, (payload) => {
     // payload expects: { chatId, userId, clearedAt }
     MessageEmitters.emitChatCleared(payload.chatId, payload);
   });

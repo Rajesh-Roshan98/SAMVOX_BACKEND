@@ -16,11 +16,11 @@ const registerAuthEvents = (eventBus) => {
   /**
    * Triggered immediately after a user successfully registers.
    */
-  eventBus.on(EVENT_CONSTANTS.AUTH.REGISTERED, async (user) => {
+  eventBus.onUnique(EVENT_CONSTANTS.AUTH.REGISTERED, async (user) => {
     try {
       // 1. Create default settings using the Repository (No direct DB Models!)
       // Note: Adjust the method name (e.g., .create) based on your repository logic
-      await SettingsRepository.create({ user: user._id }); 
+      await SettingsRepository.createDefaultSettings(user._id);
       logger.info(`✅ Default settings created for user: ${user._id}`);
 
       // 2. Fire off the welcome email to the background Queue (No direct SMTP calls!)
@@ -41,7 +41,7 @@ const registerAuthEvents = (eventBus) => {
   /**
    * Triggered when a user requests a password reset.
    */
-  eventBus.on(EVENT_CONSTANTS.AUTH.PASSWORD_RESET_REQUESTED, async ({ email, otp }) => {
+  eventBus.onUnique(EVENT_CONSTANTS.AUTH.PASSWORD_RESET_REQUESTED, async ({ email, otp }) => {
     try {
       // Instantly pass the task to BullMQ and free up the Node thread
       // 🔥 UPDATED: Using the strict JOBS constant

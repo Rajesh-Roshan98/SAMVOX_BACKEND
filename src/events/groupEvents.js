@@ -22,7 +22,7 @@ const registerGroupEvents = (eventBus) => {
    * ==========================================
    */
   
-  eventBus.on(EVENT_CONSTANTS.GROUP.CREATED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.GROUP.CREATED, async (payload) => {
     try {
       // payload expects: { groupId, groupData, creatorId }
       
@@ -42,19 +42,19 @@ const registerGroupEvents = (eventBus) => {
     }
   });
 
-  eventBus.on(EVENT_CONSTANTS.GROUP.UPDATED, (payload) => {
-    // payload expects: { groupId, updateData, updatedBy }
+  eventBus.onUnique(EVENT_CONSTANTS.GROUP.UPDATED, (payload) => {
+    // payload expects: { groupId, updateData, updatedBy, oldAvatarPublicId }
     GroupEmitters.emitGroupUpdated(payload.groupId, payload);
 
-    // 🔥 NEW: Check if avatar was updated, queue old avatar for deletion
+    // 🔥 FIX: Read directly from payload.oldAvatarPublicId
     if (payload.oldAvatarPublicId) {
-      mediaQueue.add(JOBS.DELETE_GROUP_AVATAR, { publicId: payload.updateData.oldAvatarPublicId }).catch(err => {
+      mediaQueue.add(JOBS.DELETE_GROUP_AVATAR, { publicId: payload.oldAvatarPublicId }).catch(err => {
         logger.error(`❌ Error queueing avatar deletion for updated group: ${err.message}`);
       });
     }
   });
 
-  eventBus.on(EVENT_CONSTANTS.GROUP.DELETED, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.GROUP.DELETED, (payload) => {
     // payload expects: { groupId, deletedBy, groupData (optional) }
     GroupEmitters.emitGroupDeleted(payload.groupId, payload);
 
@@ -74,7 +74,7 @@ const registerGroupEvents = (eventBus) => {
    */
 
   // 🔥 CORRECTED: Matches teacher's exact 'MEMBER_ADDED'
-  eventBus.on(EVENT_CONSTANTS.GROUP.MEMBER_ADDED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.GROUP.MEMBER_ADDED, async (payload) => {
     try {
       // payload expects: { groupId, addedUsersIds, addedBy }
       GroupEmitters.emitMemberAdded(payload.groupId, payload);
@@ -92,7 +92,7 @@ const registerGroupEvents = (eventBus) => {
 
   // 🔥 CORRECTED: Matches teacher's exact 'MEMBER_REMOVED'
   // UPDATED to include the Push Notification queue addition
-  eventBus.on(EVENT_CONSTANTS.GROUP.MEMBER_REMOVED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.GROUP.MEMBER_REMOVED, async (payload) => {
     try {
       // payload expects: { groupId, removedUserId, removedBy }
       // Emit to the group that someone was kicked/removed
@@ -109,14 +109,14 @@ const registerGroupEvents = (eventBus) => {
     }
   });
 
-  eventBus.on(EVENT_CONSTANTS.GROUP.MEMBER_LEFT, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.GROUP.MEMBER_LEFT, (payload) => {
     // payload expects: { groupId, userId }
     // Distinguishes between being kicked vs leaving voluntarily
     GroupEmitters.emitMemberLeft(payload.groupId, payload);
   });
 
   // 🔥 ADDED: Matches teacher's exact 'OWNER_TRANSFERRED' requirement
-  eventBus.on(EVENT_CONSTANTS.GROUP.OWNER_TRANSFERRED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.GROUP.OWNER_TRANSFERRED, async (payload) => {
     try {
       // payload expects: { groupId, previousOwnerId, newOwnerId }
       GroupEmitters.emitOwnershipTransferred(payload.groupId, payload);
@@ -133,7 +133,7 @@ const registerGroupEvents = (eventBus) => {
   });
 
   // 🔥 ADDED: Matches teacher's exact 'ADMIN_PROMOTED' requirement
-  eventBus.on(EVENT_CONSTANTS.GROUP.ADMIN_PROMOTED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.GROUP.ADMIN_PROMOTED, async (payload) => {
     try {
       // payload expects: { groupId, targetUserId, promotedBy }
       GroupEmitters.emitAdminPromoted(payload.groupId, payload);
@@ -144,7 +144,7 @@ const registerGroupEvents = (eventBus) => {
   });
 
   // 🔥 ADDED: The logical counterpart to Admin Promoted
-  eventBus.on(EVENT_CONSTANTS.GROUP.ADMIN_DEMOTED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.GROUP.ADMIN_DEMOTED, async (payload) => {
     try {
       // payload expects: { groupId, targetUserId, demotedBy }
       GroupEmitters.emitAdminDemoted(payload.groupId, payload);
@@ -160,7 +160,7 @@ const registerGroupEvents = (eventBus) => {
    * ==========================================
    */
 
-  eventBus.on(EVENT_CONSTANTS.GROUP.JOIN_REQUEST_RECEIVED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.GROUP.JOIN_REQUEST_RECEIVED, async (payload) => {
     try {
       // payload expects: { groupId, userId, adminIds }
       GroupEmitters.emitJoinRequestReceived(payload.groupId, payload);
@@ -176,7 +176,7 @@ const registerGroupEvents = (eventBus) => {
     }
   });
 
-  eventBus.on(EVENT_CONSTANTS.GROUP.JOIN_REQUEST_APPROVED, async (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.GROUP.JOIN_REQUEST_APPROVED, async (payload) => {
     try {
       // payload expects: { groupId, userId, approvedBy }
       GroupEmitters.emitJoinRequestApproved(payload.groupId, payload);
@@ -188,7 +188,7 @@ const registerGroupEvents = (eventBus) => {
     }
   });
   
-  eventBus.on(EVENT_CONSTANTS.GROUP.JOIN_REQUEST_REJECTED, (payload) => {
+  eventBus.onUnique(EVENT_CONSTANTS.GROUP.JOIN_REQUEST_REJECTED, (payload) => {
     // payload expects: { groupId, userId, rejectedBy }
     // Usually, we only emit a socket event for rejection, no push notification to avoid spam
     GroupEmitters.emitJoinRequestRejected(payload.groupId, payload);
