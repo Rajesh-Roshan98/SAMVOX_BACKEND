@@ -149,20 +149,6 @@ const reportUser = asyncHandler(async (req, res) => {
   );
 });
 
-// ==========================================
-// 🔥 4. Account Lifecycle
-// ==========================================
-
-const deleteAccount = asyncHandler(async (req, res) => {
-  const userId = req.user._id;
-
-  const result = await UserService.deleteAccount(userId);
-
-  return res.status(STATUS_CODES.OK).json(
-    new ApiResponse(STATUS_CODES.OK, null, result.message)
-  );
-});
-
 module.exports = {
   searchUsers,
   getRecentContacts,
@@ -176,5 +162,4 @@ module.exports = {
   muteUser,
   unmuteUser,
   reportUser,
-  deleteAccount
 };

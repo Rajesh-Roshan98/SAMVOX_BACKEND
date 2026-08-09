@@ -21,9 +21,10 @@ const startNotificationJob = () => {
       // Find users who have been offline for more than 1 hour
       const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
       const offlineUsers = await User.find({
-        status: "offline",
+        isDeleted: false, // 🔥 FIX: Never send digests to soft-deleted or scheduled-for-deletion accounts
+        isOnline: false, // 🔥 FIXED: Using the correct boolean from the User schema instead of the deprecated 'status' string
         lastSeen: { $lt: oneHourAgo },
-      }).select("_id email firstName");
+      }).select("_id email name username"); // 🔥 FIXED: Replaced 'firstName' with 'name username' to match your schema
 
       if (offlineUsers.length === 0) return;
 
@@ -33,8 +34,9 @@ const startNotificationJob = () => {
       const offlineUserIds = offlineUsers.map(user => user._id);
 
       // 1. Fetch all settings in ONE query
-      const settingsBatch = await Settings.find({ user: { $in: offlineUserIds } });
-      const settingsMap = new Map(settingsBatch.map(s => [s.user.toString(), s]));
+      // 🔥 FIXED: Changed 'user' to 'userId' to perfectly match your Settings.js schema
+      const settingsBatch = await Settings.find({ userId: { $in: offlineUserIds } });
+      const settingsMap = new Map(settingsBatch.map(s => [s.userId.toString(), s]));
 
       // 2. Fetch all unread counts in ONE query using Aggregation
       const unreadCountsBatch = await Notification.aggregate([
@@ -59,7 +61,9 @@ const startNotificationJob = () => {
         // 🔥 Check if the user actually wants digest emails. 
         // Solved N+1: Using memory map instead of database lookup
         const userSettings = settingsMap.get(userIdStr);
-        if (userSettings && userSettings.emailNotifications === false) {
+        
+        // 🔥 FIXED: Correctly targeted the nested 'notifications.emailNotifications' field
+        if (userSettings && userSettings.notifications && userSettings.notifications.emailNotifications === false) {
           continue; 
         }
 
@@ -71,7 +75,7 @@ const startNotificationJob = () => {
           // 🔥 UPDATED: Pushes to your Redis BullMQ email queue using centralized JOB constant
           emailQueue.add(JOBS.SEND_EMAIL_DIGEST || "sendDigest", {
             email: user.email,
-            name: user.firstName,
+            name: user.name || user.username, // 🔥 FIXED: Passing the correct name property to the email worker
             count: unreadCount
           });
 

@@ -13,6 +13,15 @@ const userIdParam = Joi.object({
   })
 });
 
+const emailSchema = Joi.string()
+  .email()
+  .lowercase()
+  .trim()
+  .messages({
+    "string.email": "Please provide a valid email address.",
+    "string.empty": "Email address cannot be empty."
+  });
+
 const userValidation = {
   // ==========================================
   // 🔥 FIX 1: Exact Name (searchUsersSchema) + Min 2 Chars
@@ -51,6 +60,8 @@ const userValidation = {
       .max(APP_CONSTANTS.VALIDATION.STATUS_MESSAGE_MAX_LENGTH)
       .allow("", null)
       .optional()
+  }).min(1).messages({
+    "object.min": "You must provide at least one presence field to update."
   }),
 
   // ==========================================
@@ -61,6 +72,7 @@ const userValidation = {
       .min(APP_CONSTANTS.VALIDATION.NAME_MIN_LENGTH)
       .max(APP_CONSTANTS.VALIDATION.NAME_MAX_LENGTH)
       .optional(),
+    email: emailSchema.optional(),
     bio: Joi.string()
       .max(APP_CONSTANTS.VALIDATION.BIO_MAX_LENGTH)
       .allow("", null)
@@ -79,6 +91,8 @@ const userValidation = {
       .allow("", null)
       .optional()
       .messages({ "string.pattern.base": "Cover image must be a valid Cloudinary image URL" })
+  }).min(1).messages({
+    "object.min": "You must provide at least one profile field to update."
   }),
 
   // ==========================================
@@ -95,6 +109,25 @@ const userValidation = {
       .min(1)
       .max(APP_CONSTANTS.USER.DIRECTORY_MAX_LIMIT)
       .default(APP_CONSTANTS.USER.DIRECTORY_PAGE_LIMIT)
+      .optional()
+  }),
+
+  // ==========================================
+  // REPORT USER SCHEMA
+  // ==========================================
+  reportUserSchema: Joi.object({
+    reason: Joi.string()
+      .trim()
+      .max(100)
+      .required()
+      .messages({
+        "string.empty": "Report reason cannot be empty",
+        "any.required": "Report reason is required"
+      }),
+    details: Joi.string()
+      .trim()
+      .max(500)
+      .allow("", null)
       .optional()
   })
 };

@@ -155,6 +155,12 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           break;
         }
 
+        // ==========================================
+        // 🔥 FUTURE: Settings Module Push Notifications
+        // ==========================================
+        // If you ever want to send OS-level push notifications for security alerts
+        // (e.g., JOBS.PUSH_SECURITY_ALERT for "New Login Detected"), add them here.
+
         default:
           logger.warn(`⚠️ Unrecognized notification job: ${job.name}`);
           break;
@@ -178,11 +184,61 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
   notificationQueue.on("error", (err) => logger.error(`⚠️ NotificationQueue Redis Error: ${err.message}`));
 
 } else {
-  // THE MOCK QUEUE: Redundant startup warning removed to keep the console clean
   notificationQueue = {
     add: async (jobName, data) => {
-      // Just log the intent so it doesn't crash your API when controllers try to trigger a push
-      logger.info(`[MOCK QUEUE] Bypassing Redis. Simulated push notification for: ${jobName}`);
+      logger.info(`[MOCK QUEUE] Bypassing Redis for job: ${jobName}. Executing in-app notifications directly...`);
+      try {
+        switch (jobName) {
+          case JOBS.PUSH_MENTION: {
+            const { targetId, mentions, sender, _id } = data;
+            if (mentions && sender) {
+              await NotificationService.notifyMentionedInGroup(mentions, sender, _id, targetId);
+            }
+            break;
+          }
+          case JOBS.PUSH_GROUP_INVITE: {
+            const { groupId, targetUsers, senderId } = data;
+            if (targetUsers && senderId) {
+              await NotificationService.notifyAddedToGroup(targetUsers, senderId, groupId);
+            }
+            break;
+          }
+          case JOBS.PUSH_GROUP_ROLE_CHANGE: {
+            const { groupId, targetUserId, newRole } = data;
+            if (newRole === "creator") {
+              await NotificationService.notifyOwnershipTransferred(targetUserId, groupId, groupId);
+            }
+            break;
+          }
+          case JOBS.PUSH_CHAT_CREATED: {
+            const { chatId, targetUsers, senderId } = data;
+            if (targetUsers && senderId) {
+              await NotificationService.notifyAddedToChat(targetUsers, senderId, chatId);
+            }
+            break;
+          }
+          case JOBS.PUSH_GROUP_REMOVED: {
+            const { groupId, targetUserId, senderId } = data;
+            if (targetUserId && senderId) {
+              await NotificationService.notifyRemovedFromGroup(targetUserId, senderId, groupId);
+            }
+            break;
+          }
+          case JOBS.PUSH_USER_REPORTED: {
+            logger.warn(`🚨 [MOCK QUEUE] User ${data.reporterId} reported ${data.reportedUserId}. Reason: ${data.reason}`);
+            break;
+          }
+          case JOBS.PUSH_USER_BLOCKED: {
+            logger.info(`🛡️ [MOCK QUEUE] User ${data.blockerId} blocked ${data.blockedId}`);
+            break;
+          }
+          default:
+            logger.info(`🔔 [MOCK QUEUE] Simulated push notification for: ${jobName}`);
+            break;
+        }
+      } catch (error) {
+        logger.error(`❌ [MOCK QUEUE] Failed notification job: ${error.message}`);
+      }
     }
   };
 }

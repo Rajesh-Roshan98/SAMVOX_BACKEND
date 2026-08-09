@@ -35,6 +35,7 @@ const QUEUE_CONSTANTS = Object.freeze({
     PUSH_CHAT_CREATED: "send_chat_created_push",
     PUSH_USER_BLOCKED: "send_user_blocked_push",
     PUSH_USER_REPORTED: "send_user_reported_push",
+    SEND_EMAIL_DIGEST: "send_email_digest",
     
     // 🔥 NEW: Exactly matching the names used in groupEvents.js & notificationQueue.js
     PUSH_GROUP_INVITE: "send_group_invite_push",

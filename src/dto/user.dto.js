@@ -72,16 +72,18 @@ const UserDTO = {
    * Sanitizes presence status updates and custom status messages.
    */
   userPresenceDto: (bodyData = {}) => {
-    const rawMessage = bodyData.statusMessage || "";
-    const cleanMessage = SanitizeData ? SanitizeData.escapeHtml(rawMessage.trim()) : rawMessage.trim();
-
     const sanitizedObj = {
       presenceStatus: bodyData.presenceStatus || undefined,
-      statusMessage: cleanMessage,
       isOnline: bodyData.isOnline !== undefined ? bodyData.isOnline : undefined,
       status: bodyData.status || undefined,
       lastSeen: bodyData.lastSeen !== undefined ? bodyData.lastSeen : undefined
     };
+
+    // 🔥 FIX: Only update statusMessage if it is explicitly provided in the payload
+    if (bodyData.statusMessage !== undefined) {
+      const rawMessage = bodyData.statusMessage || "";
+      sanitizedObj.statusMessage = SanitizeData ? SanitizeData.escapeHtml(rawMessage.trim()) : rawMessage.trim();
+    }
 
     return SanitizeData ? SanitizeData.cleanObject(sanitizedObj) : sanitizedObj;
   },

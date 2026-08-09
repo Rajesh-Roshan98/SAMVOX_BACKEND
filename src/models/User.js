@@ -7,73 +7,71 @@ const userSchema = new mongoose.Schema(
     // ==========================================
     // Core Identity Fields
     // ==========================================
-    name: { 
-        type: String, 
-        trim: true, 
-        maxlength: [ 
-            APP_CONSTANTS.VALIDATION.NAME_MAX_LENGTH, 
-            API_MESSAGES.VALIDATION.NAME_TOO_LONG(APP_CONSTANTS.VALIDATION.NAME_MAX_LENGTH) 
-        ] // 🔥 Dynamic from constants
+    name: {
+      type: String,
+      trim: true,
+      maxlength: [
+        APP_CONSTANTS.VALIDATION.NAME_MAX_LENGTH,
+        API_MESSAGES.VALIDATION.NAME_TOO_LONG(APP_CONSTANTS.VALIDATION.NAME_MAX_LENGTH)
+      ] // 🔥 Dynamic from constants
     },
 
-    username: { 
-        type: String, 
-        required: true, 
-        unique: true, 
-        trim: true, 
-        lowercase: true,
-        index: true // 🚀 Teacher's Fix: Prevents full collection scans!
+    username: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+      lowercase: true,
     },
 
-    email: { 
-        type: String, 
-        required: true, 
-        unique: true, 
-        trim: true, 
-        lowercase: true,
-        index: true // 🚀 Added for fast login lookups
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+      lowercase: true,
     },
 
-    password: { 
-        type: String, 
-        required: true, 
-        select: false 
+    password: {
+      type: String,
+      required: true,
+      select: false
     }, // Excluded from queries by default
 
     // 🔥 Added bio (required by your profileValidation)
     bio: {
-        type: String,
-        trim: true,
-        maxlength: [ 
-            APP_CONSTANTS.VALIDATION.BIO_MAX_LENGTH, 
-            API_MESSAGES.VALIDATION.BIO_TOO_LONG(APP_CONSTANTS.VALIDATION.BIO_MAX_LENGTH) 
-        ], // 🔥 Dynamic from constants
-        default: ""
+      type: String,
+      trim: true,
+      maxlength: [
+        APP_CONSTANTS.VALIDATION.BIO_MAX_LENGTH,
+        API_MESSAGES.VALIDATION.BIO_TOO_LONG(APP_CONSTANTS.VALIDATION.BIO_MAX_LENGTH)
+      ], // 🔥 Dynamic from constants
+      default: ""
     },
 
-    avatar: { 
-        type: String, 
-        default: "",
-        maxlength: [ 
-            APP_CONSTANTS.VALIDATION.AVATAR_URL_MAX_LENGTH, 
-            API_MESSAGES.VALIDATION.AVATAR_TOO_LONG(APP_CONSTANTS.VALIDATION.AVATAR_URL_MAX_LENGTH) 
-        ] // 🔥 Dynamic from constants
+    avatar: {
+      type: String,
+      default: "",
+      maxlength: [
+        APP_CONSTANTS.VALIDATION.AVATAR_URL_MAX_LENGTH,
+        API_MESSAGES.VALIDATION.AVATAR_TOO_LONG(APP_CONSTANTS.VALIDATION.AVATAR_URL_MAX_LENGTH)
+      ] // 🔥 Dynamic from constants
     }, // URL to Cloudinary
     
     // 🔥 Added coverImage (required by your profileValidation)
     coverImage: {
-        type: String,
-        default: "",
-        maxlength: [ 
-            APP_CONSTANTS.VALIDATION.COVER_IMAGE_URL_MAX_LENGTH, 
-            API_MESSAGES.VALIDATION.COVER_IMAGE_TOO_LONG(APP_CONSTANTS.VALIDATION.COVER_IMAGE_URL_MAX_LENGTH) 
-        ] // 🔥 Dynamic from constants
+      type: String,
+      default: "",
+      maxlength: [
+        APP_CONSTANTS.VALIDATION.COVER_IMAGE_URL_MAX_LENGTH,
+        API_MESSAGES.VALIDATION.COVER_IMAGE_TOO_LONG(APP_CONSTANTS.VALIDATION.COVER_IMAGE_URL_MAX_LENGTH)
+      ] // 🔥 Dynamic from constants
     },
 
-    role: { 
-        type: String, 
-        enum: Object.values(ROLES.SYSTEM), 
-        default: ROLES.SYSTEM.USER 
+    role: {
+      type: String,
+      enum: Object.values(ROLES.SYSTEM),
+      default: ROLES.SYSTEM.USER
     },
 
     // ==========================================
@@ -82,13 +80,12 @@ const userSchema = new mongoose.Schema(
 
     isOnline: {
       type: Boolean,
-      default: false,
-      index: true
+      default: false
     },
 
     presenceStatus: { 
       type: String, 
-      enum: ["online", "offline", "away", "busy"], 
+      enum: APP_CONSTANTS.USER.PRESENCE_STATES,
       default: "offline" 
     },
 
@@ -139,17 +136,18 @@ const userSchema = new mongoose.Schema(
     // System & Flags
     // ==========================================
 
-    isEmailVerified: { 
-        type: Boolean, 
-        default: false 
+    isEmailVerified: {
+      type: Boolean,
+      default: false
     },
 
     // 🔥 Added isDeleted (CRITICAL: Your profileRepository relies on this!)
     isDeleted: {
-        type: Boolean,
-        default: false,
-        index: true // 🚀 Indexed because every single query filters by this
-    }
+      type: Boolean,
+      default: false,
+    },
+
+    deletionScheduledAt: { type: Date, default: null }
   },
   { 
     timestamps: true,

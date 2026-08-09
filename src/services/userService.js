@@ -87,24 +87,30 @@ const UserService = {
   updateProfile: async (userId, updateData) => {
     const cleanParams = UserDTO.userResponseDto({ userId });
     
-    // Apply DTO safely: Sanitize bio/name/avatar, but keep socket system fields (isOnline) intact
-    const sanitizedData = UserDTO.userProfileDto(updateData);
-
-    const updatedUser = await UserRepository.updateUser(cleanParams.userId, sanitizedData);
-    
-    if (!updatedUser) {
+    // 1. Fetch old user FIRST to get the old avatar URL before it gets overwritten
+    const oldUser = await UserRepository.findById(cleanParams.userId);
+    if (!oldUser) {
       throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.USER_001);
     }
+
+    const sanitizedData = UserDTO.userProfileDto(updateData);
+    const updatedUser = await UserRepository.updateUser(cleanParams.userId, sanitizedData);
 
     // 🔥 Cache Invalidation (Delegated to CacheService)
     await CacheService.invalidateAllUserCaches(cleanParams.userId);
 
-    // Event Triggers
-    if (sanitizedData.isOnline === true) {
-      eventBus.emit(EVENT_CONSTANTS.USER.ONLINE, { userId: cleanParams.userId, lastSeen: null });
-    } else if (sanitizedData.isOnline === false) {
-      eventBus.emit(EVENT_CONSTANTS.USER.OFFLINE, { userId: cleanParams.userId, lastSeen: sanitizedData.lastSeen });
+    // 2. Check if avatar changed, so we can tell the worker to delete the old one
+    let oldAvatarPublicId = null;
+    if (sanitizedData.avatar && oldUser.avatar && sanitizedData.avatar !== oldUser.avatar) {
+      oldAvatarPublicId = oldUser.avatar; 
     }
+
+    // 🔥 FIX: Emit the correct PROFILE_UPDATED event to trigger Cloudinary garbage collection
+    eventBus.emit(EVENT_CONSTANTS.USER.PROFILE_UPDATED, {
+      userId: cleanParams.userId,
+      updatedData: sanitizedData,
+      oldAvatarPublicId
+    });
 
     return updatedUser;
   },
@@ -119,6 +125,13 @@ const UserService = {
     }
 
     await CacheService.invalidateUserPresenceCache(cleanParams.userId);
+
+    // 🔥 FIX: Emit the correct ONLINE/OFFLINE internal events for worker queues & logging
+    if (cleanData.isOnline === true) {
+      eventBus.emit(EVENT_CONSTANTS.USER.ONLINE, { userId: cleanParams.userId, lastSeen: null });
+    } else if (cleanData.isOnline === false) {
+      eventBus.emit(EVENT_CONSTANTS.USER.OFFLINE, { userId: cleanParams.userId, lastSeen: cleanData.lastSeen });
+    }
 
     eventBus.emit(EVENT_CONSTANTS.USER.PRIVACY_UPDATED, {
       userId: cleanParams.userId,
@@ -255,7 +268,7 @@ const UserService = {
   // 🔥 Account Lifecycle
   // ==========================================
 
-  deleteAccount: async (userId) => {
+  scheduleAccountDeletion: async (userId) => {
     const clean = UserDTO.userResponseDto({ userId });
     
     const user = await UserRepository.findById(clean.userId);
@@ -263,16 +276,31 @@ const UserService = {
       throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.USER_001);
     }
 
-    await UserRepository.updateUser(clean.userId, { isDeleted: true, isOnline: false, presenceStatus: "offline" });
+    // Calculate 30-day grace period end date from constants
+    const graceDays = APP_CONSTANTS.USER.ACCOUNT_DELETE_GRACE_DAYS || 30;
+    const gracePeriodEndsAt = new Date(Date.now() + graceDays * 24 * 60 * 60 * 1000);
+
+    // Update DB with soft-delete flag and grace period timestamp
+    const updatedUser = await UserRepository.scheduleAccountDeletion(clean.userId, gracePeriodEndsAt);
+
+    // Invalidate all Redis caches instantly
     await CacheService.invalidateAllUserCaches(clean.userId);
 
+    // Emit event for background workers (BullMQ queues, media cleanup, socket disconnects)
     eventBus.emit(EVENT_CONSTANTS.USER.DELETED, {
       userId: clean.userId,
+      gracePeriodEndsAt: gracePeriodEndsAt.toISOString(),
       avatarPublicId: user.avatar || null,
       coverImagePublicId: user.coverImage || null
     });
 
-    return { success: true, message: API_MESSAGES.DELETED };
+    logger.warn(`⚠️ Account scheduled for deletion for user ${clean.userId}. Grace period ends: ${gracePeriodEndsAt.toISOString()}`);
+
+    return { 
+      success: true, 
+      gracePeriodEndsAt: gracePeriodEndsAt.toISOString(),
+      message: "Account scheduled for deletion. You can log back in within 30 days to cancel." 
+    };
   }
 };
 

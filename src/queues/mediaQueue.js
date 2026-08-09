@@ -32,6 +32,10 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
         case JOBS.DELETE_AVATAR:
         case JOBS.DELETE_GROUP_AVATAR: { // 🔥 NEW: Seamlessly handles group avatars using identical logic
           const { publicId } = job.data;
+          if (!publicId) {
+            logger.warn(`⚠️ Media deletion skipped: No publicId provided for job ${job.id}`);
+            break;
+          }
           logger.info(`🗑️ Deleting old media ${publicId} from Cloudinary...`);
           await CloudinaryService.deleteFile(publicId);
           break;
@@ -77,12 +81,15 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
       try {
         // 🔥 NEW: Added group avatar support here too
         if (jobName === JOBS.DELETE_AVATAR || jobName === JOBS.DELETE_GROUP_AVATAR) {
-          // Runs your exact working logic directly
           const { publicId } = data;
+          if (!publicId) {
+            logger.warn(`⚠️ [MOCK QUEUE] Media deletion skipped: No publicId provided.`);
+            return;
+          }
           logger.info(`🗑️ [MOCK QUEUE] Deleting old media ${publicId} from Cloudinary...`);
           await CloudinaryService.deleteFile(publicId);
           logger.info(`✅ [MOCK QUEUE] Media job completed.`);
-        } 
+        }
         // 🔥 NEW: Added Settings Module mock support
         else if (jobName === JOBS.PURGE_USER_MEDIA) {
           logger.info(`🧹 [MOCK QUEUE] Purging media cache simulated for user ${data.userId}...`);

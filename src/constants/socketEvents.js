@@ -40,6 +40,7 @@ const SOCKET_EVENTS = Object.freeze({
   // Multi-Device Session Management
   USER_SESSION_EXPIRED: "user:session_expired",   // Forces logout on expired token
   USER_LOGOUT_ALL: "user:logout_all",             // Forces logout across all secondary devices
+  FORCE_LOGOUT: "user:force_logout",              // 🔥 FIX: Added for remote session revocation
 
   // Settings
   SETTINGS_UPDATED: "settings:updated",           // Global settings sync across user devices

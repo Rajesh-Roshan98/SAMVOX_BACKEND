@@ -12,8 +12,11 @@ const dateHelpers = require("../utils/dateHelpers");
 const Otp = require("../models/Otp");
 const Session = require("../models/Session");
 const Notification = require("../models/Notification");
+const Settings = require("../models/Settings"); // 🔥 NEW: Added Settings model
 
 const logger = require("../config/loggerConfig");
+const { APP_CONSTANTS, JOBS } = require("../constants"); // 🔥 NEW: For grace period lookup
+const { mediaQueue } = require("../queues/mediaQueue"); // 🔥 NEW: To purge media on deletion
 
 // Import Cloudinary to allow the scanner to talk to your bucket
 const cloudinary = require("../config/cloudinaryConfig");
@@ -31,13 +34,21 @@ const startCleanupJob = () => {
       const oneDayAgo = dateHelpers.subtractHours(24);
 
       // 🔥 OPTIMIZATION: Delete unverified users to protect the 512MB limit
-      const result = await User.deleteMany({
+      // First, get the IDs so we can delete their settings too
+      const unverifiedUsers = await User.find({
         isEmailVerified: false,
         createdAt: { $lt: oneDayAgo },
-      });
+      }).select("_id");
 
-      if (result.deletedCount > 0) {
-        logger.info(`✅ [CRON] Cleanup complete: Purged ${result.deletedCount} unverified zombie accounts.`);
+      if (unverifiedUsers.length > 0) {
+        const unverifiedIds = unverifiedUsers.map(u => u._id);
+        
+        await User.deleteMany({ _id: { $in: unverifiedIds } });
+        
+        // 🔥 NEW: Clean up orphaned settings for unverified accounts
+        const settingsResult = await Settings.deleteMany({ userId: { $in: unverifiedIds } });
+        
+        logger.info(`✅ [CRON] Cleanup complete: Purged ${unverifiedIds.length} unverified zombie accounts and ${settingsResult.deletedCount} orphaned settings.`);
       } else {
         logger.info("✅ [CRON] Cleanup complete: No zombie accounts found.");
       }
@@ -60,6 +71,32 @@ const startCleanupJob = () => {
         expiresAt: { $lt: new Date() }
       });
       if (messageResult.deletedCount > 0) logger.info(`✅ [CRON] Purged ${messageResult.deletedCount} expired disappearing messages.`);
+
+      // ==========================================
+      // 🔥 NEW: Account Deletion Execution (User Module)
+      // ==========================================
+      // Find all accounts marked for deletion where the 30-day grace period has officially expired
+      const expiredAccounts = await User.find({ 
+        isDeleted: true, 
+        deletionScheduledAt: { $lte: new Date() } 
+      }).select("_id avatar coverImage");
+
+      if (expiredAccounts.length > 0) {
+        const expiredIds = expiredAccounts.map(user => user._id);
+
+        // 1. Queue media for permanent deletion from Cloudinary
+        for (const user of expiredAccounts) {
+          if (user.avatar) await mediaQueue.add(JOBS.DELETE_AVATAR, { publicId: user.avatar });
+          if (user.coverImage) await mediaQueue.add(JOBS.DELETE_AVATAR, { publicId: user.coverImage });
+        }
+
+        // 2. Cascade Hard Delete the user records and their associated metadata
+        await User.deleteMany({ _id: { $in: expiredIds } });
+        await Settings.deleteMany({ userId: { $in: expiredIds } });
+        await Session.deleteMany({ userId: { $in: expiredIds } });
+        
+        logger.info(`✅ [CRON] Purged ${expiredIds.length} accounts that exceeded their 30-day deletion grace period.`);
+      }
 
       // ==========================================
       // 🔥 OPTIMIZATION: Non-Blocking File Cleanup 
@@ -134,17 +171,13 @@ const startCleanupJob = () => {
       if (groupsToDelete.length > 0) {
         const groupIds = groupsToDelete.map(g => g._id);
         
-        // Step A: Clear all messages belonging to these groups
-        const clearedGroupMsgs = await Message.deleteMany({ groupId: { $in: groupIds } });
-        if (clearedGroupMsgs.deletedCount > 0) logger.info(`✅ [CRON] Cascade cleared ${clearedGroupMsgs.deletedCount} messages from deleted groups.`);
-
-        // Step B: Hard-delete the group containers
+        // Step A: Hard-delete the group containers FIRST
         const deletedGroupsResult = await Group.deleteMany({ _id: { $in: groupIds } });
         logger.info(`✅ [CRON] Purged ${deletedGroupsResult.deletedCount} permanently deleted groups (older than 30 days).`);
       }
 
       // ==========================================
-      // 🔥 UPGRADED: Cascade Clear & Delete Direct Chats
+      // 🔥 UPGRADED: Cascade Clear & Delete Unified Chats (Direct & Group Containers)
       // ==========================================
       const chatsToDelete = await Chat.find({ 
         isDeleted: true, 
@@ -154,14 +187,23 @@ const startCleanupJob = () => {
       if (chatsToDelete.length > 0) {
         const chatIds = chatsToDelete.map(c => c._id);
         
-        // Step A: Clear all messages belonging to these direct chats
-        const clearedChatMsgs = await Message.deleteMany({ chatId: { $in: chatIds } });
-        if (clearedChatMsgs.deletedCount > 0) logger.info(`✅ [CRON] Cascade cleared ${clearedChatMsgs.deletedCount} messages from deleted direct chats.`);
+        // Step A: Clear all messages belonging to these chat containers using targetId/targetModel
+        const clearedChatMsgs = await Message.deleteMany({ 
+          targetId: { $in: chatIds },
+          targetModel: "Chat"
+        });
+        if (clearedChatMsgs.deletedCount > 0) logger.info(`✅ [CRON] Cascade cleared ${clearedChatMsgs.deletedCount} messages from deleted chats.`);
 
         // Step B: Hard-delete the direct chat containers
         const deletedChatsResult = await Chat.deleteMany({ _id: { $in: chatIds } });
         logger.info(`✅ [CRON] Purged ${deletedChatsResult.deletedCount} permanently deleted direct chats (older than 30 days).`);
       }
+
+      // ==========================================
+      // 🔥 NEW: Cleanup Expired Data Exports
+      // ==========================================
+      // Note: Full implementation requires storing export metadata in a DB collection.
+      // This is a placeholder for when you implement the data export generation.
 
       // Note for future implementation:
       // 1. Query your MongoDB (Users, Groups, Messages) for all active Cloudinary URLs.

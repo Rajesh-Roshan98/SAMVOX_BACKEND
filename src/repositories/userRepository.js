@@ -262,6 +262,26 @@ const UserRepository = {
         }
       }
     );
+  },
+
+  /**
+   * Schedules a user account for soft-deletion with a 30-day grace period.
+   * @param {String} userId - The MongoDB ObjectId of the user.
+   * @param {Date} gracePeriodEndsAt - The calculated expiration date.
+   */
+  scheduleAccountDeletion: async (userId, gracePeriodEndsAt) => {
+    return await User.findOneAndUpdate(
+      { _id: userId, isDeleted: false },
+      { 
+        $set: { 
+          isDeleted: true, 
+          isOnline: false, 
+          presenceStatus: "offline",
+          deletionScheduledAt: gracePeriodEndsAt 
+        } 
+      },
+      { new: true, lean: true }
+    );
   }
 };
 

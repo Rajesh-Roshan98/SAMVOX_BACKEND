@@ -82,6 +82,7 @@ const APP_CONSTANTS = Object.freeze({
     IDLE_TIMEOUT_MINUTES: 15, // Auto-switch to "away" after 15 mins of inactivity
     DIRECTORY_PAGE_LIMIT: 20,
     DIRECTORY_MAX_LIMIT: 50,
+    ACCOUNT_DELETE_GRACE_DAYS: 30,
   },
 
   // ========================

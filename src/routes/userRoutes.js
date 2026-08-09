@@ -51,13 +51,6 @@ router.patch(
   userController.updatePresence
 );
 
-// @route   DELETE /api/v1/users/
-// @desc    Soft-delete the authenticated user's account
-router.delete(
-  "/",
-  userController.deleteAccount
-);
-
 // ==========================================
 // 🔥 2. DYNAMIC ROUTES (/:id)
 // ==========================================
