@@ -4,11 +4,16 @@ const envConfig = require("./envConfig");
 const validateEnv = () => {
   // 1. Core Required Variables (Must exist for the app to boot)
   const requiredVariables = [
-    { key: "DB_URL", value: envConfig.dbUrl }, // 🔥 Fixed to match new config
-    { key: "CLIENT_URL", value: envConfig.clientUrl }, // 🔥 Critical for secure CORS
+    { key: "PORT", value: envConfig.port },
+    { key: "NODE_ENV", value: envConfig.nodeEnv },
+    { key: "CLIENT_URL", value: envConfig.clientUrl },
+    { key: "DB_URL", value: envConfig.dbUrl },
     { key: "JWT_ACCESS_SECRET", value: envConfig.jwt.accessSecret },
     { key: "JWT_REFRESH_SECRET", value: envConfig.jwt.refreshSecret },
-    { key: "ENCRYPTION_KEY", value: envConfig.encryptionKey }, // 🔥 Critical for secure payloads
+    { key: "JWT_ACCESS_EXPIRES_IN", value: envConfig.jwt.accessExpiresIn },
+    { key: "JWT_REFRESH_EXPIRES_IN", value: envConfig.jwt.refreshExpiresIn },
+    { key: "ENCRYPTION_KEY", value: envConfig.encryptionKey },
+    { key: "STORAGE_PROVIDER", value: envConfig.storageProvider },
   ];
 
   // 2. Conditional: Redis (Triggers if caching or queues are enabled)
@@ -29,13 +34,14 @@ const validateEnv = () => {
   if (envConfig.features.enableEmails) {
     requiredVariables.push(
       { key: "SMTP_HOST", value: envConfig.email.smtpHost },
+      { key: "SMTP_PORT", value: envConfig.email.smtpPort },
       { key: "SMTP_USER", value: envConfig.email.smtpUser },
       { key: "SMTP_PASS", value: envConfig.email.smtpPass },
       { key: "FROM_EMAIL", value: envConfig.email.fromEmail }
     );
   }
 
-  const missingVariables = requiredVariables.filter((env) => !env.value);
+  const missingVariables = requiredVariables.filter((env) => !env.value || Number.isNaN(env.value));
 
   if (missingVariables.length > 0) {
     const missingKeys = missingVariables.map((env) => env.key).join(", ");
@@ -60,10 +66,45 @@ const validateEnv = () => {
     }
   }
 
-  // 7. SMTP Port Number Safety Check
+  // 7. Port Number Safety Checks
+  if (isNaN(envConfig.port)) {
+    console.error("❌ FATAL ERROR: PORT must be a valid integer port number (e.g., 5000).");
+    process.exit(1);
+  }
+
   if (envConfig.features.enableEmails && isNaN(envConfig.email.smtpPort)) {
     console.error("❌ FATAL ERROR: SMTP_PORT must be a valid integer port number (e.g., 587 or 465).");
     process.exit(1);
+  }
+
+  // 8. Maintenance Disabled Endpoints Format Check (Must be METHOD:PATH)
+  if (envConfig.features.maintenanceDisabledEndpoints) {
+    const endpoints = envConfig.features.maintenanceDisabledEndpoints
+      .split(",")
+      .map((e) => e.trim())
+      .filter(Boolean);
+
+    const validMethods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"];
+
+    for (const endpoint of endpoints) {
+      const colonIndex = endpoint.indexOf(":");
+      if (colonIndex === -1) {
+        console.error(
+          `❌ FATAL ERROR: Invalid endpoint in MAINTENANCE_DISABLED_ENDPOINTS: "${endpoint}". Missing ":" separator.`
+        );
+        process.exit(1);
+      }
+
+      const method = endpoint.slice(0, colonIndex).trim().toUpperCase();
+      const path = endpoint.slice(colonIndex + 1).trim();
+
+      if (!validMethods.includes(method) || !path.startsWith("/")) {
+        console.error(
+          `❌ FATAL ERROR: Invalid endpoint in MAINTENANCE_DISABLED_ENDPOINTS: "${endpoint}". Must follow format "METHOD:/path" (e.g., "GET:/api/v1/settings/contact").`
+        );
+        process.exit(1);
+      }
+    }
   }
 
   console.log("✅ Environment variables validated successfully.");

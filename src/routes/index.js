@@ -32,7 +32,7 @@ router.use("/users", requireMaintenanceCheck('users'), userRoutes);
 // 🔥 UPDATED: Injected the 'profile' scalpel check
 router.use("/profile", requireMaintenanceCheck("profile"), profileRoutes);
 
-router.use("/chats", requireMaintenanceCheck("chat"), chatRoutes);
+router.use("/chats", requireMaintenanceCheck("chats"), chatRoutes);
 router.use("/groups", requireMaintenanceCheck("groups"), groupRoutes);
 
 // 🚀 Pre-configured mount points

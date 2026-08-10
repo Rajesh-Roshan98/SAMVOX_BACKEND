@@ -40,14 +40,14 @@ app.use(loggerMiddleware);
 // 3. Global Rate Limiter
 app.use(globalLimiter);
 
-// 4. Health Check Route 
-// Placed at the top so load balancers can ALWAYS hit it, even during maintenance
-app.use("/health", healthRoutes);
-
 // 🔥 UPDATED: The Global Master Switch
 // Notice the '()' ! Because it is a factory function, we execute it here with no arguments 
 // to enforce the "Global Sledgehammer" check before any other API routes are hit.
 app.use(requireMaintenanceCheck());
+
+// 4. Health Check Route 
+// Placed at the top so load balancers can ALWAYS hit it, even during maintenance
+app.use("/health", healthRoutes);
 
 // 5. API Routes (The Master Hub)
 // If global maintenance is false, the request safely trickles down to here.

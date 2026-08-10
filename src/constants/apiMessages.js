@@ -190,6 +190,7 @@ const API_MESSAGES = Object.freeze({
   CONNECTION_RATE_LIMIT: "Rate limit exceeded: Too many connection attempts.",
   SOCKET_RATE_LIMIT: "You are sending requests too quickly. Please slow down.",
   MAINTENANCE_ACTIVE: "SAMVOX is currently undergoing scheduled maintenance. Please try again later.",
+  ENDPOINT_MAINTENANCE_ACTIVE: "This feature is currently unavailable. Please try again later.",
 });
 
 module.exports = API_MESSAGES;

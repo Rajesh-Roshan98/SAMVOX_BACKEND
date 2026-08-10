@@ -6,7 +6,8 @@ const asyncHandler = require("../utils/asyncHandler");
 
 // 🔥 NEW: Import your constants and features
 const {STATUS_CODES} = require("../constants");
-const features = require("../config/features"); // The Informant
+const envConfig = require("../config/envConfig");
+const features = require("../config/features");
 
 // 🔥 Cached at startup so it doesn't query the hardware OS layer on every request
 const cachedCpuCount = os.cpus().length;
@@ -30,14 +31,15 @@ const checkStatus = asyncHandler(async (req, res) => {
     // 🔥 NEW: Broadcast the exact maintenance state to the frontend
     globalMaintenance: features.globalMaintenance, 
     disabledModules: Object.keys(features.modules).filter(key => features.modules[key]),
+    disabledEndpoints: features.disabledEndpoints || [],
     
-    version: process.env.npm_package_version || "1.0.0",
+    version: envConfig.appVersion,
     server: "Online",
-    environment: process.env.NODE_ENV || "development",
+    environment: envConfig.nodeEnv,
     database: dbStatus,
     cache: cacheStatus,
     socket: global.io ? "Connected" : "Disconnected",
-    cloudinary: process.env.CLOUDINARY_CLOUD_NAME ? "Configured" : "Not Configured",
+    cloudinary: features.enableMediaUploads ? "Configured" : "Not Configured",
     cpuCount: cachedCpuCount, // 🔥 Using the cached value
     uptimeSeconds: Math.floor(process.uptime()),
     memory: {

@@ -1,14 +1,23 @@
 const envConfig = require("./envConfig");
 
-// 🔥 NEW: Parse the disabled modules string into a clean, searchable array
+// 🔥 Parse the disabled modules string into a clean, searchable array
 const disabledModules = envConfig.features.maintenanceDisabledModules
   .split(",")
   .map(mod => mod.trim().toLowerCase());
 
+// 🔥 NEW: Parse disabled endpoints into an array of uppercase "METHOD:PATH" strings
+const disabledEndpoints = envConfig.features.maintenanceDisabledEndpoints
+  .split(",")
+  .map(endpoint => endpoint.trim().toUpperCase())
+  .filter(Boolean);
+
 // Feature flags allow you to turn features on/off without changing core logic
 const features = {
-  ...envConfig.features, // Automatically pulls in enableCache, globalMaintenance, etc.
+  ...envConfig.features,
   
+  // 🔥 NEW: Expose parsed endpoints array for middleware checks
+  disabledEndpoints,
+
   // Your brilliant auto-disable logic, kept perfectly intact!
   enableMediaUploads: !!envConfig.cloudinary.cloudName, 
 
@@ -17,8 +26,12 @@ const features = {
   modules: {
     auth: disabledModules.includes("auth"),
     profile: disabledModules.includes("profile"),
-    chat: disabledModules.includes("chat"),
+    chat: disabledModules.includes("chats"),
     uploads: disabledModules.includes("uploads"),
+    message: disabledModules.includes("messages"),
+    group: disabledModules.includes("groups"),
+    user: disabledModules.includes("users"),
+    settings: disabledModules.includes("settings"),
     notifications: disabledModules.includes("notifications"),
   }
 };

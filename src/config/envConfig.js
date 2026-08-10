@@ -3,9 +3,10 @@ require("dotenv").config();
 // Centralized source of truth for all environment variables
 const envConfig = {
   // Core Server
-  port: process.env.PORT || 5000,
-  nodeEnv: process.env.NODE_ENV || "development",
-  clientUrl: process.env.CLIENT_URL || "http://localhost:3000",
+  port: parseInt(process.env.PORT, 10),
+  nodeEnv: process.env.NODE_ENV,
+  clientUrl: process.env.CLIENT_URL,
+  appVersion: process.env.npm_package_version,
   
   // Databases & Cache
   dbUrl: process.env.DB_URL, // 🔥 Fixed: Matched to your .env.example
@@ -16,13 +17,13 @@ const envConfig = {
   jwt: {
     accessSecret: process.env.JWT_ACCESS_SECRET,
     refreshSecret: process.env.JWT_REFRESH_SECRET,
-    accessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || "15m",
-    refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || "7d",
+    accessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN,
+    refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN,
   },
   encryptionKey: process.env.ENCRYPTION_KEY,
   
   // File Storage Factory
-  storageProvider: process.env.STORAGE_PROVIDER || "cloudinary",
+  storageProvider: process.env.STORAGE_PROVIDER,
   cloudinary: {
     cloudName: process.env.CLOUDINARY_CLOUD_NAME,
     apiKey: process.env.CLOUDINARY_API_KEY,
@@ -32,7 +33,7 @@ const envConfig = {
   // Email Dispatch (BullMQ)
   email: {
     smtpHost: process.env.SMTP_HOST,
-    smtpPort: parseInt(process.env.SMTP_PORT, 10) || 587,
+    smtpPort: parseInt(process.env.SMTP_PORT, 10),
     smtpUser: process.env.SMTP_USER,
     smtpPass: process.env.SMTP_PASS,
     fromEmail: process.env.FROM_EMAIL,
@@ -43,10 +44,11 @@ const envConfig = {
   features: {
     enableCache: process.env.ENABLE_CACHE === "true",
     enableEmails: process.env.ENABLE_EMAILS === "true",
-    enableEmailVerification: process.env.ENABLE_EMAIL_VERIFICATION === "true", // 🔥 Added
-    enablePushNotifications: process.env.ENABLE_PUSH_NOTIFICATIONS === "true", // 🔥 Added
-    maintenanceMode: process.env.MAINTENANCE_MODE === "true", // 🔥 Added
+    enableEmailVerification: process.env.ENABLE_EMAIL_VERIFICATION === "true",
+    enablePushNotifications: process.env.ENABLE_PUSH_NOTIFICATIONS === "true",
+    globalMaintenance: process.env.MAINTENANCE_MODE === "true",
     maintenanceDisabledModules: process.env.MAINTENANCE_DISABLED_MODULES || "", // e.g., "chat,uploads"
+    maintenanceDisabledEndpoints: process.env.MAINTENANCE_DISABLED_ENDPOINTS || "", // 🔥 NEW: e.g., "GET:/api/v1/settings/contact"
   }
 };
 
