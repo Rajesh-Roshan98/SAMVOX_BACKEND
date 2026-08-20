@@ -1,12 +1,16 @@
 /**
  * Generates an HTML email template for inviting external users to a group.
  *
- * @param {string} inviterName - The name of the user sending the invite.
- * @param {string} groupName - The name of the group/chat they are being invited to.
- * @param {string} inviteLink - The unique registration or join link.
- * @returns {string} The fully compiled HTML string ready to be sent.
+ * @param {Object} payload - The data payload for the template.
+ * @param {string} payload.inviterName - The name of the user sending the invite.
+ * @param {string} payload.groupName - The name of the group/chat they are being invited to.
+ * @param {string} payload.inviteLink - The unique registration or join link.
+ * @returns {Object} An object containing the compiled `subject` and `html` strings.
  */
-const inviteTemplate = (inviterName, groupName, inviteLink) => `
+const groupInviteTemplate = ({ inviterName, groupName, inviteLink }) => {
+  const subject = `${inviterName} invited you to join ${groupName} on SAMVOX`;
+
+  const html = `
 <!DOCTYPE html>
 <html>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f9fafb; margin: 0; padding: 40px 0;">
@@ -17,7 +21,7 @@ const inviteTemplate = (inviterName, groupName, inviteLink) => `
         <strong>${inviterName}</strong> has invited you to join the group <strong>"${groupName}"</strong> on SAMVOX.
       </p>
       <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-        SAMVOX is a real-time communication platform built for seamless team collaboration. Create an account to join the conversation and connect with your team instantly.
+        SAMVOX is a real-time communication platform built for seamless team collaboration. Create an account or sign in to join the conversation and connect with your team instantly.
       </p>
       
       <div style="margin-top: 32px; text-align: center;">
@@ -28,9 +32,15 @@ const inviteTemplate = (inviterName, groupName, inviteLink) => `
         If you don't know ${inviterName}, you can safely ignore this email.
       </p>
     </div>
+    <div style="background-color: #f3f4f6; padding: 20px 40px; text-align: center;">
+      <p style="color: #6b7280; font-size: 14px; margin: 0;">&copy; ${new Date().getFullYear()} SAMVOX. All rights reserved.</p>
+    </div>
   </div>
 </body>
 </html>
 `;
 
-module.exports = inviteTemplate;
+  return { subject, html };
+};
+
+module.exports = groupInviteTemplate;

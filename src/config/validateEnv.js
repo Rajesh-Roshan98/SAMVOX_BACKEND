@@ -13,6 +13,7 @@ const validateEnv = () => {
     { key: "JWT_ACCESS_EXPIRES_IN", value: envConfig.jwt.accessExpiresIn },
     { key: "JWT_REFRESH_EXPIRES_IN", value: envConfig.jwt.refreshExpiresIn },
     { key: "ENCRYPTION_KEY", value: envConfig.encryptionKey },
+    { key: "CSRF_HMAC_SECRET", value: envConfig.csrfHmacSecret },
     { key: "STORAGE_PROVIDER", value: envConfig.storageProvider },
   ];
 
@@ -59,8 +60,9 @@ const validateEnv = () => {
   if (envConfig.nodeEnv === "production") {
     const accessLen = envConfig.jwt.accessSecret?.length || 0;
     const refreshLen = envConfig.jwt.refreshSecret?.length || 0;
+    const csrfLen = envConfig.csrfHmacSecret?.length || 0;
 
-    if (accessLen < 32 || refreshLen < 32) {
+    if (accessLen < 32 || refreshLen < 32 || csrfLen < 32) {
       console.error("❌ FATAL ERROR: JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be at least 32 characters long in production.");
       process.exit(1);
     }

@@ -8,10 +8,41 @@ const EVENT_CONSTANTS = Object.freeze({
   // ==========================================
   AUTH: {
     REGISTERED: "internal:auth:registered",
-    PASSWORD_RESET_REQUESTED: "internal:auth:password_reset_requested",
+    EMAIL_VERIFIED: "internal:auth:email_verified",
+    OTP_SENT: "internal:auth:otp_sent",
+    OTP_GENERATED: "internal:auth:otp_generated",
     LOGGED_IN: "internal:auth:logged_in",
     LOGGED_OUT: "internal:auth:logged_out",
-    PROFILE_UPDATED: "internal:auth:profile_updated",
+    TOKEN_REFRESHED: "internal:auth:token_refreshed",
+    TOKEN_REUSED: "internal:auth:token_reused",               // Security alert: Triggered when token reuse detected
+    PASSWORD_RESET_REQUESTED: "internal:auth:password_reset_requested",
+    PASSWORD_RESET: "internal:auth:password_reset",
+    PASSWORD_CHANGED: "internal:auth:password_changed",
+    LOCKOUT_TRIGGERED: "internal:auth:lockout_triggered",     // Triggered on brute-force detection
+    
+    // Scheduled Account Deletion (30-day grace period)
+    ACCOUNT_DELETION_SCHEDULED: "internal:auth:account_deletion_scheduled",
+    ACCOUNT_DELETION_INITIATED: "internal:auth:account_deletion_initiated",
+    ACCOUNT_DELETION_CANCELLED: "internal:auth:account_deletion_cancelled",
+    ACCOUNT_PERMANENTLY_DELETED: "internal:auth:account_permanently_deleted",
+    ACCOUNT_RESTORED: "internal:auth:account_restored",
+
+    // Phase 2/3 Additions
+    TWO_FACTOR_ENABLED: "internal:auth:2fa_enabled",
+    TWO_FACTOR_DISABLED: "internal:auth:2fa_disabled",
+    OAUTH_LOGGED_IN: "internal:auth:oauth_logged_in",
+  },
+
+  // ==========================================
+  // Session Module Events (Device Management)
+  // ==========================================
+  SESSION: {
+    CREATED: "internal:session:created",
+    REVOKED: "internal:session:revoked",                   // Triggers socketRegistry to force-disconnect specific device
+    ALL_OTHERS_REVOKED: "internal:session:others_revoked",     // Triggers disconnect for all sockets except current
+    ALL_REVOKED: "internal:session:all_revoked",           // Triggers disconnect for all sockets
+    EXPIRED: "internal:session:expired",
+    SUSPICIOUS_ACTIVITY: "internal:session:suspicious_activity", // Location hop / security alert trigger
   },
 
   USER: {
@@ -25,6 +56,8 @@ const EVENT_CONSTANTS = Object.freeze({
     PRIVACY_UPDATED: "internal:user:privacy_updated",   // Triggered when toggling Last Seen/Read Receipts
     SESSION_TERMINATED: "internal:user:session_terminated", // Triggered on remote "Logout all devices"
     REPORTED: "internal:user:reported",                  // Future trust & safety/moderation system
+    DELETION_SCHEDULED: "internal:user:deletion_scheduled",       // Soft deletion initiated (30-day grace period)
+    PERMANENTLY_DELETED: "internal:user:permanently_deleted",     // 30 days elapsed -> purge MongoDB record & Cloudinary media
     DELETED: "internal:user:deleted"
   },
 

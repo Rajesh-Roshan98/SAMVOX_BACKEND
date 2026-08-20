@@ -5,32 +5,46 @@ const UserService = require("../../services/userService");
 const logger = require("../../config/loggerConfig");
 const groupRooms = require("../rooms/groupRooms");
 const GroupRepository = require("../../repositories/groupRepository");
-const CacheService = require("../../services/cacheService"); // 🔥 IMPORT CACHE SERVICE
-const {SOCKET_EVENTS} = require("../../constants"); // 🔥 TEACHER'S STRATEGY: IMPORT SOCKET EVENTS
+const CacheService = require("../../services/cacheService");
+const SessionService = require("../../services/sessionService");
+const {SOCKET_EVENTS} = require("../../constants");
 
 const connectionHandler = {
   handleConnection: async (io, socket) => {
-    // 🔥 TWEAK: Safely extract userId identically to your other handlers
-    const userId = socket.user?._id || socket.user?.userId;
+    // Safely extract userId from socket auth context
+    const userId = (socket.userId || socket.user?._id || socket.user?.userId)?.toString();
 
-    // Safety net: If they somehow connected without a userId, just return
+    // Safety net: If they somehow connected without a userId, abort
     if (!userId) return;
 
-    // 1. Add to the multi-device registry
-    SocketRegistry.addSocket(userId, socket.id);
-    
-    // 🔥 Get the current number of active connections for this user
+    // 1. Pass the entire socket instance for multi-device & session tracking
+    const activeConnectionCount = SocketRegistry.addSocket(userId, socket);
     const userSockets = SocketRegistry.getSockets(userId);
 
     // 2. Join core rooms
     presenceRooms.joinPersonalRoom(socket, userId);
     presenceRooms.joinGlobalPresence(socket);
+    
+    // Join device-specific room if deviceId is present
+    if (socket.deviceId) {
+      socket.join(`user:${userId}:device:${socket.deviceId}`);
+    }
+
+    // 🔥 Update session activity timestamp and metadata on socket connection
+    if (socket.sessionId) {
+      const clientIp = socket.handshake.address || socket.handshake.headers["x-forwarded-for"] || null;
+      const userAgent = socket.handshake.headers["user-agent"] || null;
+
+      SessionService.updateSessionActivity(socket.sessionId, clientIp, userAgent).catch((err) =>
+        logger.warn(`Failed to update socket session activity for user ${userId}: ${err.message}`)
+      );
+    }
 
     // ==========================================
-    // 🔥 RATE LIMIT DB UPDATES (Teacher's Fix)
+    // RATE LIMIT DB UPDATES
     // Only hit the DB and rate limit if this is their FIRST active connection
     // ==========================================
-    if (userSockets && userSockets.size === 1) {
+    if (activeConnectionCount === 1) {
       const isAllowed = await CacheService.checkSocketConnectionLimit(userId);
       if (isAllowed) {
         

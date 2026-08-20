@@ -21,10 +21,15 @@ const features = {
   // Your brilliant auto-disable logic, kept perfectly intact!
   enableMediaUploads: !!envConfig.cloudinary.cloudName, 
 
+  // 🔥 Read directly from .env via envConfig
+  enable2FA: envConfig.features.enable2FA ?? false,
+  enableOAuth: envConfig.features.enableOAuth ?? false,
+
   // 🔥 NEW: The Surgical Feature Toggles Map (The Scalpel)
   // If a module's name is in the .env string, it evaluates to `true` (Maintenance Active)
   modules: {
     auth: disabledModules.includes("auth"),
+    session: disabledModules.includes("sessions"),
     profile: disabledModules.includes("profile"),
     chat: disabledModules.includes("chats"),
     uploads: disabledModules.includes("uploads"),

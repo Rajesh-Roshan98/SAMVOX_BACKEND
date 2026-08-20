@@ -17,6 +17,30 @@ const SOCKET_EVENTS = Object.freeze({
   SOCKET_RATE_LIMITED: "socket:rate_limited", // 🔥 Client feedback on rate limit breaches
 
   // ========================
+  // AUTH MODULE SOCKET EVENTS
+  // ========================
+  // Client -> Server & Handshake
+  AUTH_LOGIN: "auth:login",                 // Client socket authentication request
+  AUTH_LOGOUT: "auth:logout",               // Client socket logout initiation
+  AUTH_REFRESH: "auth:refresh",             // Client token refresh notification over socket
+
+  // Server -> Client Security Alerts
+  ACCOUNT_LOCKED: "auth:account_locked",     // Pushed when account gets locked due to failed logins
+  SECURITY_ALERT: "auth:security_alert",     // Pushed on suspicious activity / password reset
+  NEW_DEVICE_LOGIN: "auth:new_device_login", // Pushed to active devices when login occurs on new hardware
+  PASSWORD_CHANGED: "auth:password_changed", // Forces re-authentication across active sessions
+
+  // ========================
+  // SESSION MODULE SOCKET EVENTS
+  // ========================
+  // Server -> Client Real-Time Session Pushes
+  SESSION_CREATED: "session:created",         // Pushed to update active session lists on other devices
+  SESSION_REVOKED: "session:revoked",         // Pushed to target socket to execute immediate remote logout
+  OTHER_SESSIONS_REVOKED: "session:others_revoked", // Notifies all secondary devices they were terminated
+  ALL_SESSIONS_REVOKED: "session:all_revoked", // Notifies all active sockets to terminate
+  SESSION_ACTIVITY_UPDATED: "session:activity_updated", // Syncs last active time/IP across devices
+
+  // ========================
   // USER & PRESENCE MODULE
   // ========================
   // Connection Status

@@ -10,14 +10,52 @@ const ERROR_CODES = Object.freeze({
   SYS_003: "INVALID_ID_FORMAT",     // 🔥 NEW: Mongoose CastError
   SYS_004: "DUPLICATE_RESOURCE",    // 🔥 NEW: Mongoose 11000 Duplicate Key
   SYS_005: "DATABASE_VALIDATION_ERROR", // 🔥 NEW: Mongoose Model Validation Failure
+  SYS_006: "TEMPLATE_NOT_FOUND",    // Triggered when an email template file is missing or failed to import
+  SYS_007: "EMAIL_DELIVERY_FAILED", // Triggered when SMTP/NodeMailer fails to dispatch the email
+  SYS_008: "INVALID_PAYLOAD",       // Missing required parameters in service layer
+  SYS_009: "TEMPLATE_CONTENT_MISSING",
+  SYS_010: "FEATURE_DISABLED",
 
-  // Auth Errors
+  // ==========================================
+  // Auth Module Errors (Expanded)
+  // ==========================================
   AUTH_001: "TOKEN_EXPIRED",
   AUTH_002: "TOKEN_INVALID",
   AUTH_003: "SESSION_REVOKED",
-  AUTH_004: "ACCOUNT_LOCKED",
-  AUTH_005: "PASSWORD_REQUIRED_FOR_DELETION",    // 🔥 When password payload is missing on deletion
-  AUTH_006: "INVALID_PASSWORD_CONFIRMATION",      // 🔥 When bcrypt compare fails during deletion confirmation
+  AUTH_004: "ACCOUNT_LOCKED",                  // Triggered when failed login attempts exceed max limit
+  AUTH_005: "PASSWORD_REQUIRED_FOR_DELETION",
+  AUTH_006: "INVALID_PASSWORD_CONFIRMATION",
+  AUTH_007: "INVALID_CREDENTIALS",            // Generic email/password mismatch (prevents enumeration)
+  AUTH_008: "EMAIL_NOT_VERIFIED",              // Triggered when user tries to login before OTP verification
+  AUTH_009: "OTP_INVALID",                    // OTP mismatch
+  AUTH_010: "OTP_EXPIRED",                    // OTP TTL limit exceeded
+  AUTH_011: "OTP_MAX_ATTEMPTS_EXCEEDED",      // Invalidate OTP after 3 failed tries
+  AUTH_012: "OTP_RESEND_COOLDOWN",            // User requested resend too quickly
+  AUTH_013: "REFRESH_TOKEN_INVALID",          // Missing, expired, or tampered refresh token
+  AUTH_014: "REFRESH_TOKEN_REUSED",           // Token reuse detected (potential theft -> purge family)
+  AUTH_015: "UNAUTHORIZED_ACCESS",            // Protected route hit without Bearer token
+  AUTH_016: "FORBIDDEN_ACTION",               // Role check failed
+  
+  // Phase 2/3 Future Auth Additions
+  AUTH_017: "TWO_FACTOR_REQUIRED",            // Login requires 2FA OTP verification
+  AUTH_018: "INVALID_TWO_FACTOR_CODE",        // 2FA authenticator code failed
+  AUTH_019: "OAUTH_AUTHENTICATION_FAILED",     // Google/GitHub OAuth handshake failed
+  AUTH_020: "MAGIC_LINK_EXPIRED",             // Passwordless link TTL expired
+  AUTH_021: "EMAIL_ALREADY_VERIFIED",         // Attempting to verify an already verified account
+  AUTH_022: "INVALID_OLD_PASSWORD",           // Password change: Current password mismatch
+  AUTH_023: "SAME_PASSWORD_ERROR",            // Password change: New password equals old password
+  AUTH_024: "ACCOUNT_DISABLED",               // Account is deactivated/disabled
+  AUTH_025: "ACCOUNT_DELETION_PENDING",       // Account is currently in the 30-day deletion grace period
+  
+  // ==========================================
+  // Session Module Errors (Device Management)
+  // ==========================================
+  SESSION_001: "SESSION_NOT_FOUND",           // Target session ID does not exist in DB
+  SESSION_002: "SESSION_ACCESS_DENIED",       // Attempting to revoke a session belonging to another user
+  SESSION_003: "CURRENT_SESSION_REVOKE_ERROR",// Attempting to revoke current device via 'revoke-others' endpoint
+  SESSION_004: "MAX_SESSIONS_REACHED",        // User exceeded MAX_ACTIVE_SESSIONS_PER_USER limit
+  SESSION_005: "DEVICE_NOT_TRUSTED",          // Action requires a registered trusted device
+  SESSION_006: "SUSPICIOUS_LOGIN_DETECTED",   // Flagged for unusual IP / country jump
   
   // User Errors
   USER_001: "USER_NOT_FOUND",

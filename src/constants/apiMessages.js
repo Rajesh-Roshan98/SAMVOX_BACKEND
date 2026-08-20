@@ -11,17 +11,69 @@ const API_MESSAGES = Object.freeze({
   DEFAULT_SUCCESS: "Success",
   DEFAULT_ERROR: "Something went wrong",
 
-  // Auth Messages
+  // ==========================================
+  // Auth Module (Authentication & Security)
+  // ==========================================
+  REGISTER_SUCCESS: "Registration successful. Please verify your email with the OTP sent.",
+  EMAIL_VERIFIED: "Email address verified successfully.",
+  OTP_SENT: "Verification code sent to your email.",
   LOGIN_SUCCESS: "Logged in successfully.",
-  LOGOUT_SUCCESS: "Logged out successfully.",
-  TOKEN_REFRESHED: "Token refreshed successfully.",
+  LOGOUT_SUCCESS: "Logged out successfully from this device.",
+  LOGOUT_ALL_SUCCESS: "Logged out from all active devices successfully.",
+  TOKEN_REFRESHED: "Access token refreshed successfully.",
   UNAUTHORIZED: "Unauthorized access. Please log in.",
   FORBIDDEN: "You do not have permission to perform this action.",
   INVALID_CREDENTIALS: "Invalid email or password.",
-  // 🔥 NEW: Added for socketAuthMiddleware
+  CURRENT_USER_FETCHED: "Current authenticated user profile fetched successfully.",
+
+  // Password Management
+  FORGOT_PASSWORD_OTP_SENT: "Password reset OTP sent to your registered email.",
+  PASSWORD_RESET_SUCCESS: "Password reset successfully. Please log in with your new password.",
+  PASSWORD_CHANGED: "Password changed successfully.",
+  ACCOUNT_DELETED: "Account deleted successfully.",
+
+  // Password / Account Management section:
+  ACCOUNT_DELETION_SCHEDULED: "Account deletion scheduled. You have 30 days to log back in to restore your account.",
+  ACCOUNT_DELETION_CANCELLED: "Account deletion request cancelled. Your account has been fully restored.",
+
+  // Token & Socket Security
   TOKEN_MISSING: "Authentication error: Token missing.",
   TOKEN_INVALID: "Authentication error: Invalid or expired token.",
   SOCKET_AUTH_FAILED: "Socket authentication failed.",
+  SESSION_EXPIRED: "Session expired or logged out from another device.",
+  USER_NOT_FOUND: "User account no longer exists.",
+
+  // Phase 2: Advanced Auth (2FA & Device Alerts)
+  TWO_FACTOR_VERIFIED: "Two-factor authentication code verified successfully.",
+  TWO_FACTOR_ENABLED_SUCCESS: "Two-factor authentication enabled successfully.",
+  TWO_FACTOR_DISABLED_SUCCESS: "Two-factor authentication disabled successfully.",
+
+  // Phase 3: Enterprise Auth (OAuth & Passwordless)
+  OAUTH_LOGIN_SUCCESS: "Authenticated successfully via social provider.",
+  MAGIC_LINK_SENT: "Magic login link sent to your email.",
+
+  // ==========================================
+  // Session Module (Device & Active Connections)
+  // ==========================================
+  SESSIONS_FETCHED: "Active sessions retrieved successfully.",
+  SESSION_DETAILS_FETCHED: "Session details retrieved successfully.",
+  SESSION_REVOKED: "Device session terminated successfully.",
+  OTHER_SESSIONS_REVOKED: "All other active device sessions terminated successfully.",
+  ALL_SESSIONS_REVOKED: "All active device sessions terminated successfully.",
+
+  // Future Session Features
+  SESSION_NAME_UPDATED: "Device session renamed successfully.",
+  DEVICE_TRUSTED: "Device marked as trusted.",
+  DEVICE_UNTRUSTED: "Device removed from trusted list.",
+  SESSION_STATS_FETCHED: "Session activity statistics retrieved successfully.",
+
+  // Account Lockout & Security Monitoring
+  ACCOUNT_LOCKED_MSG: "Account temporarily locked due to multiple failed login attempts. Please try again later.",
+  
+  // Phase 2/3 Future Additions
+  BACKUP_CODES_GENERATED: "Backup recovery codes generated successfully.",
+  EMAIL_CHANGE_INITIATED: "Verification code sent to your new email address.",
+  EMAIL_CHANGED_SUCCESS: "Email address changed successfully.",
   
   // 🔥 NEW: Profile Messages
   PROFILE_FETCHED: "Profile fetched successfully.",
@@ -80,7 +132,7 @@ const API_MESSAGES = Object.freeze({
   DATA_EXPORT_INITIATED: "Data export process initiated. You will be notified when your archive is ready.",
   CACHE_CLEARED_SUCCESS: "Client application cache cleared successfully.",
   TWO_FACTOR_ENABLED: "Two-factor authentication enabled successfully.",
-  TWO_FACTOR_DISABLED: "Two-factor authentication disabled successfully.",// Call/Chat rejection message
+  TWO_FACTOR_DISABLED: "Two-factor authentication disabled successfully.",
 
   // Message Module
   SENT: "Message sent successfully",
@@ -181,16 +233,43 @@ const API_MESSAGES = Object.freeze({
   INVALID_SOCKET_ACTION: "Invalid socket action provided.",
   
   SERVER_ERROR: "An internal server error occurred.",
+  DB_ERROR: "Database unavailable. Please try again.",
+  SERVICE_UNAVAILABLE: "Service temporarily unavailable. Please try again later.",
   VALIDATION_ERROR: "Validation failed. Please check your inputs.",
   NOT_FOUND: "The requested resource was not found.",
   ROUTE_NOT_FOUND: "API route does not exist.",
+  
+  // Account Status & Middleware Interceptions
+  ACCOUNT_DELETION_PENDING: "Your account is scheduled for deletion. Please restore your account to continue.",
+  ACCOUNT_SUSPENDED: "Your account has been suspended. Please contact support.",
+
   // ==========================================
   // Security & Rate Limiting Messages
   // ==========================================
+  GLOBAL_RATE_LIMIT: "Too many requests detected. Please try again later.",
+  HEALTH_RATE_LIMIT: "Too many health check requests.",
+  AUTH_RATE_LIMIT: "Too many login attempts. Account temporarily locked.",
+  OTP_RATE_LIMIT: "Too many OTP requests. Please wait an hour before requesting another.",
+  PASSWORD_RESET_RATE_LIMIT: "Too many password reset attempts. Please try again later.",
+  SESSION_RATE_LIMIT: "Too many session operations. Please wait a moment and try again.",
+  MESSAGE_RATE_LIMIT: "You are sending messages too quickly. Please slow down.",
+  CHAT_RATE_LIMIT: "Too many chat actions. Please wait a moment and try again.",
+  UPLOAD_RATE_LIMIT: "Upload limit reached. Please wait before sharing more media.",
+  PROFILE_RATE_LIMIT: "You have updated your profile too many times. Please try again later.",
+  GROUP_RATE_LIMIT: "Too many group actions. Please slow down.",
+  USER_RATE_LIMIT: "Too many user-related requests. Please slow down.",
+  SETTINGS_RATE_LIMIT: "Too many settings updates. Please wait a moment and try again.",
+  DATA_EXPORT_RATE_LIMIT: "Data export request limit reached. You can only request data archives periodically.",
   CONNECTION_RATE_LIMIT: "Rate limit exceeded: Too many connection attempts.",
   SOCKET_RATE_LIMIT: "You are sending requests too quickly. Please slow down.",
+  
+  // ==========================================
+  // Maintenance Messages
+  // ==========================================
   MAINTENANCE_ACTIVE: "SAMVOX is currently undergoing scheduled maintenance. Please try again later.",
   ENDPOINT_MAINTENANCE_ACTIVE: "This feature is currently unavailable. Please try again later.",
+  OAUTH_DISABLED: "Social authentication is currently unavailable.",
+  TWO_FACTOR_FEATURE_DISABLED: "Two-Factor Authentication is currently unavailable.",
 });
 
 module.exports = API_MESSAGES;

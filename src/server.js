@@ -7,6 +7,9 @@ const { connectDB } = require("./config/dbConnect");
 const validateEnv = require("./config/validateEnv");
 const { connectRedis, disconnectRedis } = require("./cache/redisClient");
 const { initializeSocketServer } = require("./socket/socketServer");
+const initializeJobs = require("./jobs/index");
+const initializeEvents = require("./events/index");
+const initializeIndexes = require("./database/indexes/index");
 
 /**
  * Uncaught Exception Handler
@@ -34,10 +37,16 @@ const startServer = async () => {
     await connectDB();
     await connectRedis();
 
-    // 2. Initialize Socket.io ONLY after core services are ready
+    await initializeIndexes();
+
+    // 2. Initialize Event Listeners and Scheduled Cron Jobs AFTER data sources are ready
+    initializeEvents();
+    initializeJobs();
+
+    // 3. Initialize Socket.io ONLY after core services are ready
     initializeSocketServer(server);
 
-    // 3. Start Listening to traffic
+    // 4. Start Listening to traffic
     server.listen(PORT, () => {
       logger.info(
         `🚀 Server running in ${process.env.NODE_ENV || "development"} mode on port ${PORT}`

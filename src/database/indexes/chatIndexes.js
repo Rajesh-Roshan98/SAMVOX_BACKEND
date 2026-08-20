@@ -6,8 +6,6 @@ const setupChatIndexes = async (mongoose) => {
   const db = mongoose.connection.db;
   const collection = db.collection("chats");
 
-  console.log("⏳ Building Chat indexes...");
-
   // 🔥 UPGRADED: 'participants' is now an array of objects, so we index the nested 'userId'
   await collection.createIndex({ "participants.userId": 1 });
   
@@ -32,7 +30,6 @@ const setupChatIndexes = async (mongoose) => {
     { unique: true, sparse: true }
   );
 
-  console.log("✅ Chat indexes built.");
 };
 
 module.exports = setupChatIndexes;

@@ -18,6 +18,29 @@ const requestContext = (req, res, next) => {
   // Attach it to the response headers so the frontend can display it in error popups
   res.setHeader("x-request-id", reqId);
 
+  // ==========================================
+  // 🔥 NEW: Multi-Device & Security Context
+  // ==========================================
+  
+  // 1. Extract IP Address securely (Bypasses proxies/load balancers like Cloudflare)
+  const clientIp = req.headers["x-forwarded-for"]?.split(',')[0]?.trim() 
+    || req.socket?.remoteAddress 
+    || req.ip 
+    || "Unknown IP";
+
+  // 2. Extract standard User-Agent (Browser/OS info)
+  const userAgent = req.headers["user-agent"] || "Unknown Device";
+
+  // 3. Extract custom Multi-Session headers (Frontend will send these)
+  const deviceId = req.headers["x-device-id"] || null;
+  const deviceName = req.headers["x-device-name"] || null;
+
+  // Attach all metadata to the request object so DTOs and Services can grab them instantly
+  req.clientIp = clientIp;
+  req.userAgent = userAgent;
+  req.deviceId = deviceId;
+  req.deviceName = deviceName;
+  
   next();
 };
 

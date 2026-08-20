@@ -14,6 +14,21 @@ const QUEUE_CONSTANTS = Object.freeze({
   
   // 2. Specific Job Names (Used in switch statements & interceptors)
   JOBS: {
+    // Auth & Session Email Jobs
+    OTP_EMAIL: "send_otp_email",                               // Registration, email verification, & resend OTP
+    LOGIN_ALERT_EMAIL: "send_login_alert_email",               // Security alert when logging in from a new device/IP
+    ACCOUNT_DELETION_EMAIL: "send_account_deletion_email",     // Email notifying user of the 30-day grace period
+    ACCOUNT_RESTORED_EMAIL: "send_account_restored_email",     // Email confirming account cancellation/restoration
+    
+    // Phase 2/3 Advanced Auth Email Jobs
+    TWO_FACTOR_OTP_EMAIL: "send_two_factor_otp_email",         // Phase 2: 2FA authentication code email
+    MAGIC_LINK_EMAIL: "send_magic_link_email",                 // Phase 3: Passwordless magic login link email
+
+    // Auth & Session Background Workers
+    CLEANUP_EXPIRED_OTPS: "cleanup_expired_otps",             // Daily worker to purge used or expired OTP documents
+    CLEANUP_EXPIRED_SESSIONS: "cleanup_expired_sessions",     // Sweeps revoked or stale sessions past 30 days
+    PERMANENTLY_DELETE_USER_ACCOUNTS: "permanently_delete_user_accounts", // Purges accounts & data after 30-day grace period
+
     // 🔥 ADD THESE: Email Jobs
     WELCOME_EMAIL: "send_welcome_email",
     PASSWORD_RESET_EMAIL: "send_password_reset_email",
@@ -37,6 +52,9 @@ const QUEUE_CONSTANTS = Object.freeze({
     PUSH_USER_REPORTED: "send_user_reported_push",
     SEND_EMAIL_DIGEST: "send_email_digest",
     
+    PUSH_NEW_LOGIN: "send_new_login_push",
+    PUSH_ACCOUNT_DELETION_INITIATED: "send_account_deletion_push",
+
     // 🔥 NEW: Exactly matching the names used in groupEvents.js & notificationQueue.js
     PUSH_GROUP_INVITE: "send_group_invite_push",
     PUSH_GROUP_ROLE_CHANGE: "send_group_role_change_push",

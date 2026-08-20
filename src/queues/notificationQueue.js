@@ -161,6 +161,25 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
         // If you ever want to send OS-level push notifications for security alerts
         // (e.g., JOBS.PUSH_SECURITY_ALERT for "New Login Detected"), add them here.
 
+        // ==========================================
+        // 🔥 AUTH & SESSION MODULE NOTIFICATIONS
+        // ==========================================
+        
+        case JOBS.PUSH_NEW_LOGIN: {
+          const { userId, deviceName, ipAddress, location } = job.data;
+          logger.info(`🔔 Processed new login push notification for user ${userId} from ${deviceName}`);
+          
+          // Future Phase 2: Send actual OS-level push notification using FCM/APNs
+          // await fcm.send({ token: userToken, notification: { title: "New Login", body: `Login from ${deviceName}` }});
+          break;
+        }
+
+        case JOBS.PUSH_ACCOUNT_DELETION_INITIATED: {
+          const { userId, deletionExpiresAt } = job.data;
+          logger.info(`🔔 Processed account deletion push notification for user ${userId}`);
+          break;
+        }
+
         default:
           logger.warn(`⚠️ Unrecognized notification job: ${job.name}`);
           break;
@@ -230,6 +249,14 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           }
           case JOBS.PUSH_USER_BLOCKED: {
             logger.info(`🛡️ [MOCK QUEUE] User ${data.blockerId} blocked ${data.blockedId}`);
+            break;
+          }
+          case JOBS.PUSH_NEW_LOGIN: {
+            logger.info(`🛡️ [MOCK QUEUE] Simulated new login push notification for user ${data.userId}`);
+            break;
+          }
+          case JOBS.PUSH_ACCOUNT_DELETION_INITIATED: {
+            logger.info(`⚠️ [MOCK QUEUE] Simulated account deletion push notification for user ${data.userId}`);
             break;
           }
           default:

@@ -6,8 +6,6 @@ const setupMessageIndexes = async (mongoose) => {
   const db = mongoose.connection.db;
   const collection = db.collection("messages");
 
-  console.log("⏳ Building Message indexes...");
-
   // ==========================================
   // EXISTING LOGIC (DO NOT TOUCH)
   // ==========================================
@@ -39,7 +37,6 @@ const setupMessageIndexes = async (mongoose) => {
   // this index ensures that database scan takes milliseconds instead of seconds.
   await collection.createIndex({ isDisappearing: 1, expiresAt: 1 });
 
-  console.log("✅ Message indexes built.");
 };
 
 module.exports = setupMessageIndexes;

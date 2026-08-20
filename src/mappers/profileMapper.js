@@ -1,40 +1,37 @@
 const UserMapper = require("./userMapper");
 
 const ProfileMapper = {
-  // ==========================================
-  // Private Profile (What the logged-in user sees)
-  // ==========================================
+  /**
+   * Private Profile (Logged-in user viewing their own profile)
+   * Uses Option 1 to avoid duplicate field declarations.
+   */
   toPrivateProfile: (user) => {
     if (!user) return null;
 
+    const doc = user.toObject ? user.toObject() : user;
+    const baseUser = UserMapper.toUserResponse(doc);
+
     return {
-      // Inherit public fields
-      ...UserMapper.toUserResponse(user),
-      
-      // Add private fields
-      email: user.email,
-      role: user.role,
-      isEmailVerified: user.isEmailVerified,
-      createdAt: user.createdAt,
-      
-      // Inject settings safely if they exist in the user object
-      settings: user.settings ? {
-        theme: user.settings.theme,
-        notifications: user.settings.notifications,
-        privacy: user.settings.privacy,
-      } : null,
+      ...baseUser,
+      settings: doc.settings
+        ? {
+            theme: doc.settings.theme,
+            notifications: doc.settings.notifications,
+            privacy: doc.settings.privacy,
+          }
+        : null,
     };
   },
 
-  // ==========================================
-  // Public Profile (What other users see)
-  // ==========================================
-  toPublicProfile: (user) => {
+  /**
+   * Public Profile (Viewing another user's profile)
+   * Defers to UserMapper.toPublicProfile to keep email private.
+   */
+  toPublicProfile: (user, stats = {}) => {
     if (!user) return null;
-    
-    // Defers strictly to UserMapper to guarantee no private fields leak
-    return UserMapper.toUserResponse(user);
-  }
+
+    return UserMapper.toPublicProfile(user, stats);
+  },
 };
 
 module.exports = ProfileMapper;

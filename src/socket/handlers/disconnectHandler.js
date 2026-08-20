@@ -6,11 +6,13 @@ const CacheService = require("../../services/cacheService"); // 🔥 IMPORT CACH
 const {SOCKET_EVENTS} = require("../../constants"); // 🔥 TEACHER'S STRATEGY: IMPORT SOCKET EVENTS
 
 const disconnectHandler = {
-  handleDisconnect: async (io, socket) => {
-    const userId = socket.user?._id || socket.user?.userId;
+  handleDisconnect: async (io, socket, reason = "unknown") => {
+    const userId = (socket.userId || socket.user?._id || socket.user?.userId)?.toString();
 
-    // Remove this specific device from the registry
-    // isCompletelyOffline is exactly equivalent to checking if userSockets.size === 0
+    // Safety guard
+    if (!userId) return;
+
+    // Remove this specific socket from the multi-device registry
     const isCompletelyOffline = SocketRegistry.removeSocket(userId, socket.id);
 
     // ==========================================
@@ -49,7 +51,7 @@ const disconnectHandler = {
             lastSeen: disconnectTime
           });
 
-          logger.info(`💤 User completely offline: ${userId}`);
+          logger.info(`💤 User completely offline: ${userId} | Device: ${socket.deviceId || "N/A"} | Reason: ${reason}`);
         } else {
           logger.warn(`🛑 Disconnect toggle spam blocked for user: ${userId}`);
         }
@@ -57,9 +59,8 @@ const disconnectHandler = {
         logger.error(`Error updating disconnect status for ${userId}: ${error.message}`);
       }
     } else {
-      // User closed a tab, but still has other tabs/devices open. 
-      // They are still online! No DB spam happens.
-      logger.info(`📱 User ${userId} closed a connection, but remains online on other devices.`);
+      // User closed a tab/device, but still has other sessions active
+      logger.info(`📱 User ${userId} closed connection [Device: ${socket.deviceId || "N/A"}, Reason: ${reason}], but remains online on other devices.`);
     }
   }
 };

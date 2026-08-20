@@ -1,7 +1,20 @@
 const features = require("../config/features");
 
-// 🔥 Constants imported perfectly
 const { STATUS_CODES, API_MESSAGES, ERROR_CODES } = require("../constants");
+
+// Mapping table for Phase 2 & 3 feature flags and their centralized messages
+const AUTH_FEATURE_MAP = {
+  oauth: {
+    flag: "enableOAuth",
+    message: API_MESSAGES.OAUTH_DISABLED,
+    paths: ["/google", "/github"],
+  },
+  "2fa": {
+    flag: "enable2FA",
+    message: API_MESSAGES.TWO_FACTOR_FEATURE_DISABLED,
+    paths: ["/2fa"],
+  },
+};
 
 /**
  * Advanced Maintenance Mode Middleware Factory
@@ -25,7 +38,7 @@ const requireMaintenanceCheck = (moduleName = null) => {
 
     // 2. ENDPOINT CHECK: Surgical block for specific API endpoints (e.g. GET:/API/V1/SETTINGS/CONTACT)
     // Strip trailing slash if present (except for root '/')
-    const cleanPath = req.originalUrl.split('?')[0].replace(/\/$/, "") || "/";
+    const cleanPath = req.originalUrl.split('?')[0].toLowerCase().replace(/\/$/, "") || "/";
     const currentRequestKey = `${req.method}:${cleanPath}`.toUpperCase();
 
     if (features.disabledEndpoints && features.disabledEndpoints.includes(currentRequestKey)) {
@@ -39,7 +52,32 @@ const requireMaintenanceCheck = (moduleName = null) => {
       });
     }
 
-    // 3. FEATURE CHECK: Surgical block for specific modules
+    // 3. AUTH FEATURE FLAGS CHECK: Surgical block for upcoming phase features (OAuth & 2FA)
+    // ✅ Intercepts routes globally based on .env feature toggles
+    // ✅ Sets official RFC 7231 header alongside JSON payload
+    if (!features.enableOAuth && (cleanPath.includes("/google") || cleanPath.includes("/github"))) {
+      res.setHeader("Retry-After", 300); // 5 minutes in seconds
+
+      return res.status(STATUS_CODES.SERVICE_UNAVAILABLE).json({
+        success: false,
+        message: AUTH_FEATURE_MAP.oauth.message,
+        errorCode: ERROR_CODES.SYS_010,
+        retryAfter: 300
+      });
+    }
+
+    if (!features.enable2FA && cleanPath.includes("/2fa")) {
+      res.setHeader("Retry-After", 300); // 5 minutes in seconds
+
+      return res.status(STATUS_CODES.SERVICE_UNAVAILABLE).json({
+        success: false,
+        message: AUTH_FEATURE_MAP["2fa"].message,
+        errorCode: ERROR_CODES.SYS_010,
+        retryAfter: 300
+      });
+    }
+
+    // 4. FEATURE CHECK: Surgical block for specific modules
     if (moduleName && features.modules[moduleName]) {
       res.setHeader("Retry-After", 300); // RFC 7231 standard (seconds)
 
@@ -52,7 +90,7 @@ const requireMaintenanceCheck = (moduleName = null) => {
       });
     }
 
-    // 4. ALL CLEAR: If neither maintenance flag is tripped, proceed normally.
+    // 5. ALL CLEAR: If neither maintenance flag is tripped, proceed normally.
     next();
   };
 };

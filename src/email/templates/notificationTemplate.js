@@ -1,36 +1,58 @@
 /**
- * Generates an HTML email template for general notifications (e.g., unread message digests).
+ * Generates an HTML email template for periodic unread message and activity digests.
  *
- * @param {string} title - The header title of the notification email.
- * @param {string} message - The main body text/content of the notification.
- * @param {string} [actionText="View Dashboard"] - The text displayed on the call-to-action button (Defaults to "View Dashboard").
- * @param {string} [actionLink=process.env.CLIENT_URL] - The URL the button redirects to (Defaults to the frontend client URL).
- * @returns {string} The fully compiled HTML string ready to be sent via Nodemailer.
+ * @param {Object} payload - The data payload for the template.
+ * @param {string} payload.name - The recipient's display name.
+ * @param {number|string} payload.count - Total number of unread notifications/messages.
+ * @returns {Object} An object containing the compiled `subject` and `html` strings.
  */
-const notificationTemplate = (
-  title,
-  message,
-  actionText = "View Dashboard",
-  actionLink = process.env.CLIENT_URL,
-) => `
+const notificationTemplate = ({ name, count }) => {
+  const numericCount = Number(count) || 0;
+  const itemLabel = numericCount === 1 ? "notification" : "notifications";
+  const subject = `You have ${numericCount} unread ${itemLabel} on SAMVOX`;
+
+  const html = `
 <!DOCTYPE html>
 <html>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f9fafb; margin: 0; padding: 40px 0;">
   <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
     <div style="padding: 40px;">
-      <div style="border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 24px;">
-        <h2 style="color: #111827; font-size: 18px; font-weight: 600; margin: 0;">SAMVOX | ${title}</h2>      
-      </div>
+      <h2 style="color: #111827; font-size: 20px; font-weight: 600; margin-top: 0;">Unread Activity Digest</h2>
       <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-        ${message}
+        Hi ${name},
       </p>
-      <div style="margin-top: 32px;">
-        <a href="${actionLink}" style="background-color: #2563eb; color: #ffffff; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: 500; display: inline-block; font-size: 14px;">${actionText}</a>
+      <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
+        Here is a quick summary of the updates you missed while you were away:
+      </p>
+      
+      <div style="background-color: #f3f4f6; border-left: 4px solid #2563eb; padding: 20px; border-radius: 4px; margin: 24px 0;">
+        <span style="font-size: 28px; font-weight: 700; color: #111827;">${numericCount}</span>
+        <p style="margin: 4px 0 0 0; color: #4b5563; font-size: 15px;">
+          Unread ${itemLabel} waiting in your inbox and channels.
+        </p>
       </div>
+
+      <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
+        Log back in to review your direct messages, group mentions, and collaborate with your team.
+      </p>
+      
+      <div style="margin-top: 32px; text-align: center;">
+        <a href="${process.env.CLIENT_URL || "#"}/dashboard" style="background-color: #2563eb; color: #ffffff; padding: 12px 28px; text-decoration: none; border-radius: 6px; font-weight: 500; display: inline-block;">View Notifications</a>
+      </div>
+      
+      <p style="color: #9ca3af; font-size: 13px; text-align: center; margin-top: 32px;">
+        You can customize digest frequency anytime in your account notification settings.
+      </p>
+    </div>
+    <div style="background-color: #f3f4f6; padding: 20px 40px; text-align: center;">
+      <p style="color: #6b7280; font-size: 14px; margin: 0;">&copy; ${new Date().getFullYear()} SAMVOX. All rights reserved.</p>
     </div>
   </div>
 </body>
 </html>
 `;
+
+  return { subject, html };
+};
 
 module.exports = notificationTemplate;

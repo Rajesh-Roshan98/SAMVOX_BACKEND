@@ -2,6 +2,21 @@
  * Triggers for in-app or push notifications
  */
 const NOTIFICATION_TYPES = Object.freeze({
+  // ========================
+  // AUTH MODULE NOTIFICATIONS
+  // ========================
+  PASSWORD_CHANGED: "password_changed",                   // "Your password was changed successfully"
+  ACCOUNT_LOCKED: "account_locked",                       // "Your account was temporarily locked due to multiple failed login attempts"
+  ACCOUNT_RESTORED: "account_restored",                   // "Your account deletion request was cancelled and your account is restored"
+  SUSPICIOUS_LOGIN_DETECTED: "suspicious_login_detected", // "Unusual login attempt blocked from [Location/IP]"
+  EMAIL_CHANGED: "email_changed",                         // "Your primary email address was updated"
+
+  // ========================
+  // SESSION MODULE NOTIFICATIONS
+  // ========================
+  ALL_SESSIONS_REVOKED: "all_sessions_revoked",           // "You were logged out from all other active devices"
+  TRUSTED_DEVICE_ADDED: "trusted_device_added",           // "A new device was added to your trusted list"
+  
   NEW_MESSAGE: "new_message",
   GROUP_INVITE: "group_invite",
   USER_MENTIONED: "user_mentioned", // e.g., @username

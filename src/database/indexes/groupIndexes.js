@@ -6,8 +6,6 @@ const setupGroupIndexes = async (mongoose) => {
   const db = mongoose.connection.db;
   const collection = db.collection("groups");
 
-  console.log("⏳ Building Group indexes...");
-
   // 1. The Inbox Index: Quickly finds every group a specific user is a part of.
   // 🔥 UPDATED: Matches teacher's requirement for members.user array of objects
   await collection.createIndex({ "members.user": 1 });
@@ -43,7 +41,6 @@ const setupGroupIndexes = async (mongoose) => {
   // 5. Soft-Delete Optimization: Speeds up database queries by quickly filtering out deleted groups.
   await collection.createIndex({ isDeleted: 1 });
 
-  console.log("✅ Group indexes built.");
 };
 
 module.exports = setupGroupIndexes;

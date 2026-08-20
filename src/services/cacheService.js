@@ -47,6 +47,81 @@ const CacheService = {
   // Domain-Specific Cache Helpers
   // ==========================================
   
+  // ==========================================
+  // 🔥 NEW: Auth Security & Rate Limiting Helpers
+  // ==========================================
+
+  checkOtpCooldown: async (email) => {
+    try {
+      if (!redisClient || !redisClient.isReady) return true; // Fail open
+      const key = cacheKeys.OTP_COOLDOWN(email);
+        
+      const existing = await redisClient.get(key);
+      return existing === null; // True means no cooldown exists, ready to send OTP
+    } catch (error) {
+      logger.error(`❌ CacheService OTP Cooldown Check Error: ${error.message}`);
+      return true; // Fail open
+    }
+  },
+
+  setOtpCooldown: async (email) => {
+    try {
+      if (!redisClient || !redisClient.isReady) return;
+      const key = cacheKeys.OTP_COOLDOWN(email);
+        
+      await redisClient.set(key, "COOLDOWN", {
+        NX: true,
+        EX: APP_CONSTANTS.TTL.ONE_MINUTE // 60 seconds cooldown for resending OTPs
+      });
+    } catch (error) {
+      logger.error(`❌ CacheService OTP Cooldown Set Error: ${error.message}`);
+    }
+  },
+
+  checkLoginAttempts: async (identifier) => {
+    const key = cacheKeys.LOGIN_ATTEMPTS(identifier);
+    // Max 5 attempts per 15 minutes
+    return await checkRateLimit(
+      key, 
+      5, 
+      APP_CONSTANTS.TTL.FIFTEEN_MINUTES, 
+      "Login Brute Force Limit"
+    );
+  },
+
+  blacklistToken: async (tokenSignature, expiresAt) => {
+    try {
+      if (!redisClient || !redisClient.isReady) return;
+      const key = cacheKeys.TOKEN_BLACKLIST(tokenSignature);
+      
+      // Calculate remaining TTL for the token in seconds
+      const now = Math.floor(Date.now() / 1000);
+      const remainingTtl = expiresAt - now;
+
+      // Only store it if it hasn't already expired natively
+      if (remainingTtl > 0) {
+        await redisClient.set(key, "REVOKED", {
+          EX: remainingTtl
+        });
+      }
+    } catch (error) {
+      logger.error(`❌ CacheService Token Blacklist Error: ${error.message}`);
+    }
+  },
+
+  isTokenBlacklisted: async (tokenSignature) => {
+    try {
+      if (!redisClient || !redisClient.isReady) return false; // Fail open (allow if redis is down)
+      const key = cacheKeys.TOKEN_BLACKLIST(tokenSignature);
+      
+      const isBlacklisted = await redisClient.get(key);
+      return isBlacklisted !== null;
+    } catch (error) {
+      logger.error(`❌ CacheService Token Blacklist Check Error: ${error.message}`);
+      return false; 
+    }
+  },
+
   refreshProfileCache: async (userId, formattedProfile, oldUsername = null) => {
     if (!userId || !formattedProfile) return;
 

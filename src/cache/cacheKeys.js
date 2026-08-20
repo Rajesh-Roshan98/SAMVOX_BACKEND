@@ -42,6 +42,11 @@ const cacheKeys = {
   USER_SESSIONS: (userId) => `auth:sessions:${userId}`,
   REFRESH_TOKEN: (token) => `auth:refresh:${token}`,
   OTP_CODE: (email) => `auth:otp:${email}`,
+  // 🔥 NEW: Auth Security & Rate Limiting Keys
+  OTP_COOLDOWN: (email) => `auth:otp_cooldown:${email}`, 
+  LOGIN_ATTEMPTS: (identifier) => `auth:login_attempts:${identifier}`, // Tracks failed attempts by IP or Email
+  TOKEN_BLACKLIST: (tokenSignature) => `auth:blacklist:${tokenSignature}`, // For revoking access tokens
+  MFA_SESSION: (userId) => `auth:mfa_session:${userId}`, // Future: Temp state before 2FA is verified
 
   // ==========================================
   // 🔥 SETTINGS MODULE KEYS

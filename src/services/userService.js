@@ -99,17 +99,22 @@ const UserService = {
     // 🔥 Cache Invalidation (Delegated to CacheService)
     await CacheService.invalidateAllUserCaches(cleanParams.userId);
 
-    // 2. Check if avatar changed, so we can tell the worker to delete the old one
+    // 2. Check if avatar or cover image changed to clean up old assets in Cloudinary
     let oldAvatarPublicId = null;
     if (sanitizedData.avatar && oldUser.avatar && sanitizedData.avatar !== oldUser.avatar) {
       oldAvatarPublicId = oldUser.avatar; 
     }
 
-    // 🔥 FIX: Emit the correct PROFILE_UPDATED event to trigger Cloudinary garbage collection
+    let oldCoverImagePublicId = null;
+    if (sanitizedData.coverImage && oldUser.coverImage && sanitizedData.coverImage !== oldUser.coverImage) {
+      oldCoverImagePublicId = oldUser.coverImage;
+    }
+
     eventBus.emit(EVENT_CONSTANTS.USER.PROFILE_UPDATED, {
       userId: cleanParams.userId,
       updatedData: sanitizedData,
-      oldAvatarPublicId
+      oldAvatarPublicId,
+      oldCoverImagePublicId
     });
 
     return updatedUser;
@@ -281,17 +286,24 @@ const UserService = {
     const gracePeriodEndsAt = new Date(Date.now() + graceDays * 24 * 60 * 60 * 1000);
 
     // Update DB with soft-delete flag and grace period timestamp
-    const updatedUser = await UserRepository.scheduleAccountDeletion(clean.userId, gracePeriodEndsAt);
+    await UserRepository.scheduleAccountDeletion(clean.userId, gracePeriodEndsAt);
 
     // Invalidate all Redis caches instantly
     await CacheService.invalidateAllUserCaches(clean.userId);
 
-    // Emit event for background workers (BullMQ queues, media cleanup, socket disconnects)
-    eventBus.emit(EVENT_CONSTANTS.USER.DELETED, {
+    // 🔥 FIX: Emit AUTH.ACCOUNT_DELETION_INITIATED so authEvents queues the warning email
+    eventBus.emit(EVENT_CONSTANTS.AUTH.ACCOUNT_DELETION_INITIATED, {
       userId: clean.userId,
+      email: user.email,
+      name: user.name || user.username,
       gracePeriodEndsAt: gracePeriodEndsAt.toISOString(),
-      avatarPublicId: user.avatar || null,
-      coverImagePublicId: user.coverImage || null
+      gracePeriodDays: graceDays
+    });
+
+    // Notify User domain of scheduled state (without deleting media)
+    eventBus.emit(EVENT_CONSTANTS.USER.DELETION_SCHEDULED, {
+      userId: clean.userId,
+      gracePeriodEndsAt: gracePeriodEndsAt.toISOString()
     });
 
     logger.warn(`⚠️ Account scheduled for deletion for user ${clean.userId}. Grace period ends: ${gracePeriodEndsAt.toISOString()}`);
@@ -299,7 +311,7 @@ const UserService = {
     return { 
       success: true, 
       gracePeriodEndsAt: gracePeriodEndsAt.toISOString(),
-      message: "Account scheduled for deletion. You can log back in within 30 days to cancel." 
+      message: `Account scheduled for deletion. You can log back in within ${graceDays} days to cancel.` 
     };
   }
 };

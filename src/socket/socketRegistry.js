@@ -2,77 +2,62 @@
 const { redisClient } = require("../cache/redisClient"); 
 const logger = require("../config/loggerConfig");
 
-// Map to track userId -> Set of socketIds (Kept exactly as it was!)
+// Map to track userId -> Map(socketId -> { socket, deviceId, sessionId })
 const userSockets = new Map();
 
 const SocketRegistry = {
-  addSocket: (userId, socketId) => {
-    // ==========================================
-    // 1. EXACT EXISTING LOGIC (Synchronous)
-    // ==========================================
-    if (!userSockets.has(userId)) {
-      userSockets.set(userId, new Set());
-    }
-    userSockets.get(userId).add(socketId);
+  addSocket: (userId, socket) => {
+    const socketId = socket.id;
 
-    // ==========================================
-    // 2. 🔥 TEACHER FIX: REDIS PRESENCE STORE
-    // ==========================================
-    // Fire-and-forget background task. Does not slow down the connection!
+    if (!userSockets.has(userId)) {
+      userSockets.set(userId, new Map());
+    }
+
+    // Store socket instance with device and session metadata
+    userSockets.get(userId).set(socketId, {
+      socket,
+      deviceId: socket.deviceId,
+      sessionId: socket.sessionId,
+    });
+
+    // Redis Presence Store (Background sync)
     if (redisClient && redisClient.isReady) {
-      // Add socket to Redis Set
       redisClient.sAdd(`presence:${userId}`, socketId).catch(err => 
         logger.error(`Redis Presence Add Error: ${err.message}`)
       );
-      // 🔥 The Magic Fix: Set a 24-hour expiration timer. 
-      // If the server crashes, stale entries auto-delete!
       redisClient.expire(`presence:${userId}`, 86400).catch(() => {});
     }
 
-    // 🔥 TEACHER FIX: Return the count of active sockets for this user
-    // so onlineStatusHandler knows if this is the FIRST connection (count === 1)
     return userSockets.get(userId).size;
   },
 
   removeSocket: (userId, socketId) => {
-    // ==========================================
-    // 1. 🔥 TEACHER FIX: REDIS PRESENCE STORE
-    // ==========================================
-    // Remove from Redis in the background
     if (redisClient && redisClient.isReady) {
       redisClient.sRem(`presence:${userId}`, socketId).catch(err => 
         logger.error(`Redis Presence Remove Error: ${err.message}`)
       );
     }
 
-    // ==========================================
-    // 2. EXACT EXISTING LOGIC (Synchronous)
-    // ==========================================
     if (userSockets.has(userId)) {
-      const sockets = userSockets.get(userId);
+      const socketMap = userSockets.get(userId);
       
-      // ==========================================
-      // 🔥 TEACHER FIX #1: RACE CONDITION GUARD
-      // Prevents crashing or double-execution if two tabs disconnect simultaneously
-      // ==========================================
-      if (!sockets.has(socketId)) {
-          return false;
+      if (!socketMap.has(socketId)) {
+        return false;
       }
 
-      sockets.delete(socketId);
+      socketMap.delete(socketId);
       
-      // If the user closed their last active tab/device, clean up the map
-      if (sockets.size === 0) {
+      if (socketMap.size === 0) {
         userSockets.delete(userId);
-        return true; // Indicates the user is completely offline (last socket closed)
+        return true; // User is completely offline (last socket closed)
       }
     }
     return false; // User still has other active devices
   },
 
   getSockets: (userId) => {
-    // EXACT EXISTING LOGIC
-    return userSockets.get(userId) || new Set();
+    const socketMap = userSockets.get(userId);
+    return socketMap ? new Set(socketMap.keys()) : new Set();
   },
 
   isUserOnline: (userId) => {
@@ -92,6 +77,86 @@ const SocketRegistry = {
   refreshPresenceTTL: (userId) => {
     if (redisClient && redisClient.isReady && userSockets.has(userId)) {
       redisClient.expire(`presence:${userId}`, 86400).catch(() => {});
+    }
+  },
+
+  // ==========================================
+  // 🔥 TARGETED REMOTE DISCONNECTIONS
+  // ==========================================
+
+  /**
+   * Disconnects a specific device session for a user
+   */
+  disconnectDevice: (userId, deviceId) => {
+    const uid = userId?.toString();
+    const socketMap = userSockets.get(uid);
+    if (!socketMap) return;
+
+    for (const [socketId, entry] of socketMap.entries()) {
+      if (entry.deviceId === deviceId || entry.sessionId === deviceId) {
+        entry.socket.emit("session:revoked", {
+          reason: "This device session has been logged out or revoked."
+        });
+        entry.socket.disconnect(true);
+        socketMap.delete(socketId);
+
+        if (redisClient && redisClient.isReady) {
+          redisClient.sRem(`presence:${uid}`, socketId).catch(() => {});
+        }
+      }
+    }
+
+    if (socketMap.size === 0) {
+      userSockets.delete(uid);
+    }
+  },
+
+  /**
+   * Disconnects all other devices EXCEPT the preserved deviceId
+   */
+  disconnectOtherDevices: (userId, preservedDeviceId) => {
+    const uid = userId?.toString();
+    const socketMap = userSockets.get(uid);
+    if (!socketMap) return;
+
+    for (const [socketId, entry] of socketMap.entries()) {
+      if (entry.deviceId !== preservedDeviceId) {
+        entry.socket.emit("session:revoked", {
+          reason: "Your session was terminated remotely from another device."
+        });
+        entry.socket.disconnect(true);
+        socketMap.delete(socketId);
+
+        if (redisClient && redisClient.isReady) {
+          redisClient.sRem(`presence:${userId}`, socketId).catch(() => {});
+        }
+      }
+    }
+
+    if (socketMap.size === 0) {
+      userSockets.delete(userId);
+    }
+  },
+
+  /**
+   * Forcefully disconnects all sockets for a user across all devices
+   */
+  disconnectAll: (userId) => {
+    const uid = userId?.toString();
+    const socketMap = userSockets.get(uid);
+    if (!socketMap) return;
+
+    for (const [, entry] of socketMap.entries()) {
+      entry.socket.emit("session:revoked", {
+        reason: "All active sessions have been terminated."
+      });
+      entry.socket.disconnect(true);
+    }
+
+    userSockets.delete(userId);
+
+    if (redisClient && redisClient.isReady) {
+      redisClient.del(`presence:${userId}`).catch(() => {});
     }
   }
 };

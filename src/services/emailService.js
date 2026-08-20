@@ -1,108 +1,550 @@
-const { emailQueue } = require("../queues/emailQueue");
+const { sendEmail } = require("../email/mailer");
+const logger = require("../config/loggerConfig");
+const ApiError = require("../utils/ApiError");
+const { STATUS_CODES, ERROR_CODES } = require("../constants");
 
-// 1. Existing Templates
+// 🔥 FIXED: Template Imports are now pointing to the correct files!
 const welcomeTemplate = require("../email/templates/welcomeTemplate");
 const otpTemplate = require("../email/templates/otpTemplate");
-
-// 2. New Enterprise Templates (Using your shortened names)
 const resetPasswordTemplate = require("../email/templates/resetPasswordTemplate");
-const newLoginTemplate = require("../email/templates/groupInviteTemplate");
-const inviteTemplate = require("../email/templates/securityAlertTemplate");
-const goodbyeTemplate = require("../email/templates/accountDeletionTemplate");
+const securityAlertTemplate = require("../email/templates/securityAlertTemplate");
+const accountDeletionTemplate = require("../email/templates/accountDeletionTemplate");
+const groupInviteTemplate = require("../email/templates/groupInviteTemplate");
 const notificationTemplate = require("../email/templates/notificationTemplate");
+const accountRestoredTemplate = require("../email/templates/accountRestoredTemplate");
+const dataExportTemplate = require("../email/templates/dataExportTemplate");
 
 const EmailService = {
   // ==========================================
   // AUTHENTICATION & ONBOARDING
   // ==========================================
 
-  /**
-   * Sends a welcome email to newly registered users.
-   */
-  sendWelcome: async (email, firstName) => {
-    await emailQueue.add("sendWelcomeEmail", {
-      to: email,
-      subject: "Welcome to SAMVOX!",
-      html: welcomeTemplate(firstName),
-    });
+  sendWelcomeEmail: async ({ email, name }) => {
+    // 1. Validation check (400 - Client/Caller mistake)
+    if (!email) {
+      throw new ApiError(
+        STATUS_CODES.BAD_REQUEST,
+        "Recipient email is required for welcome email.",
+        [],
+        ERROR_CODES.SYS_008
+      );
+    }
+
+    // 2. Render content from template (Generic try/catch acts as the guard for missing or broken templates)
+    let subject;
+    let html;
+
+    try {
+      ({ subject, html } = welcomeTemplate({ name }));
+    } catch (err) {
+      logger.error(`Template Render Error (Welcome): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "Welcome template is missing or failed to load.",
+        [],
+        ERROR_CODES.SYS_006
+      );
+    }
+
+    // Validate that template generated non-empty subject and html content
+    if (!subject || !html) {
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "Welcome template failed to generate valid subject or HTML content.",
+        [],
+        ERROR_CODES.SYS_009
+      );
+    }
+
+    // 3. Delivery check (503 - External provider / SMTP failure)
+    try {
+      await sendEmail({
+        to: email,
+        subject,
+        html,
+      });
+    } catch (err) {
+      logger.error(`EmailService Error (Welcome Delivery): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.SERVICE_UNAVAILABLE,
+        "Failed to deliver welcome email.",
+        [],
+        ERROR_CODES.SYS_007
+      );
+    }
   },
 
-  /**
-   * Sends an OTP for registration or password recovery.
-   */
-  sendOtp: async (email, otp, purpose) => {
-    await emailQueue.add("sendOtpEmail", {
-      to: email,
-      subject: "Your SAMVOX Verification Code",
-      html: otpTemplate(otp, purpose),
-    });
+  sendOtpEmail: async ({ email, otp, purpose }) => {
+    // 1. Validation check (400 - Client/Caller mistake)
+    if (!email || !otp || !purpose) {
+      throw new ApiError(
+        STATUS_CODES.BAD_REQUEST,
+        "Email, OTP, and purpose are required to send an OTP email.",
+        [],
+        ERROR_CODES.SYS_008
+      );
+    }
+
+    // 2. Render content from template (Generic try/catch guard)
+    let subject;
+    let html;
+
+    try {
+      ({ subject, html } = otpTemplate({ otp, purpose }));
+    } catch (err) {
+      logger.error(`Template Render Error (OTP): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "Failed to render OTP email template.",
+        [],
+        ERROR_CODES.SYS_006
+      );
+    }
+
+    // 3. Validate that template generated non-empty subject and html content
+    if (!subject || !html) {
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "OTP template failed to generate valid subject or HTML content.",
+        [],
+        ERROR_CODES.SYS_009
+      );
+    }
+
+    // 4. Delivery check (503 - External provider / SMTP failure)
+    try {
+      await sendEmail({
+        to: email,
+        subject,
+        html,
+      });
+    } catch (err) {
+      logger.error(`EmailService Error (OTP Delivery): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.SERVICE_UNAVAILABLE,
+        "Failed to deliver OTP email.",
+        [],
+        ERROR_CODES.SYS_007
+      );
+    }
   },
 
-  /**
-   * Sends a confirmation when a password has been successfully reset.
-   */
-  sendResetPasswordSuccess: async (email, firstName) => {
-    await emailQueue.add("sendResetSuccessEmail", {
-      to: email,
-      subject: "Your Password Has Been Changed",
-      html: resetPasswordTemplate(firstName),
-    });
+  sendPasswordResetEmail: async ({ email, otp, resetLink }) => {
+    // 1. Validation check (400 - Client/Caller mistake)
+    if (!email || !otp || !resetLink) {
+      throw new ApiError(
+        STATUS_CODES.BAD_REQUEST,
+        "Email, OTP, and reset link are required to send a password reset email.",
+        [],
+        ERROR_CODES.SYS_008
+      );
+    }
+
+    // 2. Render content from template (Generic try/catch guard)
+    let subject;
+    let html;
+
+    try {
+      ({ subject, html } = resetPasswordTemplate({ otp, resetLink }));
+    } catch (err) {
+      logger.error(`Template Render Error (Password Reset): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "Failed to render password reset email template.",
+        [],
+        ERROR_CODES.SYS_006
+      );
+    }
+
+    // 3. Validate that template generated non-empty subject and html content
+    if (!subject || !html) {
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "Password reset template failed to generate valid subject or HTML content.",
+        [],
+        ERROR_CODES.SYS_009
+      );
+    }
+
+    // 4. Delivery check (503 - External provider / SMTP failure)
+    try {
+      await sendEmail({
+        to: email,
+        subject,
+        html,
+      });
+    } catch (err) {
+      logger.error(`EmailService Error (Password Reset Delivery): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.SERVICE_UNAVAILABLE,
+        "Failed to deliver password reset email.",
+        [],
+        ERROR_CODES.SYS_007
+      );
+    }
   },
 
   // ==========================================
   // SECURITY & SETTINGS
   // ==========================================
 
-  /**
-   * Alerts the user of a login from a new IP address or device.
-   */
-  sendNewLoginAlert: async (email, firstName, deviceData) => {
-    await emailQueue.add("sendSecurityAlertEmail", {
-      to: email,
-      subject: "Security Alert: New Login to Your Account",
-      html: newLoginTemplate(firstName, deviceData),
-    });
+  sendSecurityAlertEmail: async ({ email, to, action, deviceName, ipAddress, location, timestamp }) => {
+    const recipient = email || to;
+
+    // 1. Validation check (400 - Client/Caller mistake)
+    if (!recipient) {
+      throw new ApiError(
+        STATUS_CODES.BAD_REQUEST,
+        "Recipient email is required to send a security alert email.",
+        [],
+        ERROR_CODES.SYS_008
+      );
+    }
+
+    // 2. Render content from template (Generic try/catch guard)
+    let subject;
+    let html;
+
+    try {
+      ({ subject, html } = securityAlertTemplate({
+        action: action || "SECURITY_ALERT",
+        deviceName,
+        ipAddress,
+        location,
+        timestamp,
+      }));
+    } catch (err) {
+      logger.error(`Template Render Error (Security Alert): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "Failed to render security alert email template.",
+        [],
+        ERROR_CODES.SYS_006
+      );
+    }
+
+    // 3. Validate that template generated non-empty subject and html content
+    if (!subject || !html) {
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "Security alert template failed to generate valid subject or HTML content.",
+        [],
+        ERROR_CODES.SYS_009
+      );
+    }
+
+    // 4. Delivery check (503 - External provider / SMTP failure)
+    try {
+      await sendEmail({
+        to: recipient,
+        subject,
+        html,
+      });
+    } catch (err) {
+      logger.error(`EmailService Error (Security Alert Delivery): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.SERVICE_UNAVAILABLE,
+        "Failed to deliver security alert email.",
+        [],
+        ERROR_CODES.SYS_007
+      );
+    }
   },
 
-  /**
-   * Confirms account deletion (GDPR compliance).
-   */
-  sendAccountDeletion: async (email, firstName) => {
-    await emailQueue.add("sendGoodbyeEmail", {
-      to: email,
-      subject: "Your SAMVOX Account Has Been Deleted",
-      html: goodbyeTemplate(firstName),
-    });
+  sendAccountDeletionEmail: async ({ email, deletionExpiresAt, reason }) => {
+    // 1. Validation check (400 - Client/Caller mistake)
+    if (!email || !deletionExpiresAt) {
+      throw new ApiError(
+        STATUS_CODES.BAD_REQUEST,
+        "Recipient email and deletion expiration date are required to schedule account deletion.",
+        [],
+        ERROR_CODES.SYS_008
+      );
+    }
+
+    // 2. Render content from template (Generic try/catch guard)
+    let subject;
+    let html;
+
+    try {
+      ({ subject, html } = accountDeletionTemplate({ deletionExpiresAt, reason }));
+    } catch (err) {
+      logger.error(`Template Render Error (Account Deletion): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "Failed to render account deletion email template.",
+        [],
+        ERROR_CODES.SYS_006
+      );
+    }
+
+    // 3. Validate that template generated non-empty subject and html content
+    if (!subject || !html) {
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "Account deletion template failed to generate valid subject or HTML content.",
+        [],
+        ERROR_CODES.SYS_009
+      );
+    }
+
+    // 4. Delivery check (503 - External provider / SMTP failure)
+    try {
+      await sendEmail({
+        to: email,
+        subject,
+        html,
+      });
+    } catch (err) {
+      logger.error(`EmailService Error (Account Deletion Delivery): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.SERVICE_UNAVAILABLE,
+        "Failed to deliver account deletion email.",
+        [],
+        ERROR_CODES.SYS_007
+      );
+    }
+  },
+
+  sendAccountRestoredEmail: async ({ email }) => {
+    // 1. Validation check (400 - Client/Caller mistake)
+    if (!email) {
+      throw new ApiError(
+        STATUS_CODES.BAD_REQUEST,
+        "Recipient email is required to send an account restored email.",
+        [],
+        ERROR_CODES.SYS_008
+      );
+    }
+
+    // 2. Render content from template (Generic try/catch guard)
+    let subject;
+    let html;
+
+    try {
+      ({ subject, html } = accountRestoredTemplate());
+    } catch (err) {
+      logger.error(`Template Render Error (Account Restored): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "Failed to render account restored email template.",
+        [],
+        ERROR_CODES.SYS_006
+      );
+    }
+
+    // 3. Validate that template generated non-empty subject and html content
+    if (!subject || !html) {
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "Account restored template failed to generate valid subject or HTML content.",
+        [],
+        ERROR_CODES.SYS_009
+      );
+    }
+
+    // 4. Delivery check (503 - External provider / SMTP failure)
+    try {
+      await sendEmail({
+        to: email,
+        subject,
+        html,
+      });
+    } catch (err) {
+      logger.error(`EmailService Error (Account Restored Delivery): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.SERVICE_UNAVAILABLE,
+        "Failed to deliver account restored email.",
+        [],
+        ERROR_CODES.SYS_007
+      );
+    }
+  },
+
+  sendDataExportEmail: async ({ email, to, downloadUrl }) => {
+    const recipient = email || to;
+
+    // 1. Validation check (400 - Client/Caller mistake)
+    if (!recipient || !downloadUrl) {
+      throw new ApiError(
+        STATUS_CODES.BAD_REQUEST,
+        "Recipient email and download URL are required to send the data export email.",
+        [],
+        ERROR_CODES.SYS_008
+      );
+    }
+
+    // 2. Render content from template (Generic try/catch guard)
+    let subject;
+    let html;
+
+    try {
+      ({ subject, html } = dataExportTemplate({ downloadUrl }));
+    } catch (err) {
+      logger.error(`Template Render Error (Data Export): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "Failed to render data export email template.",
+        [],
+        ERROR_CODES.SYS_006
+      );
+    }
+
+    // 3. Validate that template generated non-empty subject and html content
+    if (!subject || !html) {
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "Data export template failed to generate valid subject or HTML content.",
+        [],
+        ERROR_CODES.SYS_009
+      );
+    }
+
+    // 4. Delivery check (503 - External provider / SMTP failure)
+    try {
+      await sendEmail({
+        to: recipient,
+        subject,
+        html,
+      });
+    } catch (err) {
+      logger.error(`EmailService Error (Data Export Delivery): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.SERVICE_UNAVAILABLE,
+        "Failed to deliver data export email.",
+        [],
+        ERROR_CODES.SYS_007
+      );
+    }
+  },
+
+  sendDigestEmail: async ({ email, name, count }) => {
+    // 1. Validation check (400 - Client/Caller mistake)
+    if (!email || !name || count === undefined || count === null) {
+      throw new ApiError(
+        STATUS_CODES.BAD_REQUEST,
+        "Recipient email, name, and unread count are required for digest email.",
+        [],
+        ERROR_CODES.SYS_008
+      );
+    }
+
+    // 2. Render content from template (Generic try/catch guard)
+    let subject;
+    let html;
+
+    try {
+      ({ subject, html } = notificationTemplate({ name, count }));
+    } catch (err) {
+      logger.error(`Template Render Error (Digest Notification): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "Failed to render digest email template.",
+        [],
+        ERROR_CODES.SYS_006
+      );
+    }
+
+    // 3. Validate that template generated non-empty subject and html content
+    if (!subject || !html) {
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "Digest notification template failed to generate valid subject or HTML content.",
+        [],
+        ERROR_CODES.SYS_009
+      );
+    }
+
+    // 4. Delivery check (503 - External provider / SMTP failure)
+    try {
+      await sendEmail({
+        to: email,
+        subject,
+        html,
+      });
+    } catch (err) {
+      logger.error(`EmailService Error (Digest Delivery): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.SERVICE_UNAVAILABLE,
+        "Failed to deliver digest email.",
+        [],
+        ERROR_CODES.SYS_007
+      );
+    }
   },
 
   // ==========================================
-  // GROUPS & SOCIAL
+  // GROUPS & NOTIFICATIONS
   // ==========================================
 
-  /**
-   * Sends an email to an external user inviting them to a group.
-   */
-  sendGroupInvite: async (email, inviterName, groupName, inviteLink) => {
-    await emailQueue.add("sendInviteEmail", {
-      to: email,
-      subject: `${inviterName} invited you to join ${groupName}`,
-      html: inviteTemplate(inviterName, groupName, inviteLink),
-    });
+  sendGroupInviteEmail: async ({ email, inviterName, groupName, inviteLink }) => {
+    // 1. Validation check (400 - Client/Caller mistake)
+    if (!email || !inviterName || !groupName || !inviteLink) {
+      throw new ApiError(
+        STATUS_CODES.BAD_REQUEST,
+        "Recipient email, inviter name, group name, and invite link are required to send a group invite email.",
+        [],
+        ERROR_CODES.SYS_008
+      );
+    }
+
+    // 2. Render content from template (Generic try/catch guard)
+    let subject;
+    let html;
+
+    try {
+      ({ subject, html } = groupInviteTemplate({ inviterName, groupName, inviteLink }));
+    } catch (err) {
+      logger.error(`Template Render Error (Group Invite): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "Failed to render group invite email template.",
+        [],
+        ERROR_CODES.SYS_006
+      );
+    }
+
+    // 3. Validate that template generated non-empty subject and html content
+    if (!subject || !html) {
+      throw new ApiError(
+        STATUS_CODES.INTERNAL_SERVER_ERROR,
+        "Group invite template failed to generate valid subject or HTML content.",
+        [],
+        ERROR_CODES.SYS_009
+      );
+    }
+
+    // 4. Delivery check (503 - External provider / SMTP failure)
+    try {
+      await sendEmail({
+        to: email,
+        subject,
+        html,
+      });
+    } catch (err) {
+      logger.error(`EmailService Error (Group Invite Delivery): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.SERVICE_UNAVAILABLE,
+        "Failed to deliver group invite email.",
+        [],
+        ERROR_CODES.SYS_007
+      );
+    }
   },
 
   // ==========================================
-  // BACKGROUND JOBS
+  // GENERIC / FALLBACK DISPATCH
   // ==========================================
 
-  /**
-   * Sends a digest of unread messages to users who have been offline.
-   */
-  sendNotificationDigest: async (email, firstName, unreadCount) => {
-    await emailQueue.add("sendDigestEmail", {
-      to: email,
-      subject: `You have ${unreadCount} unread messages on SAMVOX`,
-      html: notificationTemplate(firstName, unreadCount),
-    });
+  sendCustomEmail: async ({ to, email, subject, html }) => {
+    try {
+      const recipient = to || email;
+      if (recipient && html) {
+        await sendEmail({ to: recipient, subject: subject || "SAMVOX Notification", html });
+      }
+    } catch (err) {
+      logger.error(`EmailService Error (Custom Email): ${err.message}`);
+    }
   }
 };
 

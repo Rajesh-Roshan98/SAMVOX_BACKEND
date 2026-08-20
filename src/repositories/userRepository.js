@@ -35,7 +35,7 @@ const UserRepository = {
   findByEmail: async (email) => {
     // 🔥 UPDATED: Ensures softly deleted users cannot log back into the system
     // We explicitly select the password here because the model excludes it by default
-    return await User.findOne({ email: email.toLowerCase(), isDeleted: false }).select("+password").lean();
+    return await User.findOne({ email: email.toLowerCase(), isDeleted: false }).select("+password");
   },
 
   /**
@@ -46,6 +46,45 @@ const UserRepository = {
   findByUsername: async (username) => {
     // 🔥 UPDATED: Ensures deleted users do not show up in direct profile lookups
     return await User.findOne({ username: username.toLowerCase(), isDeleted: false }).lean();
+  },
+
+  /**
+   * 🔥 NEW: Finds a user by EITHER email or username for dual-login support.
+   */
+  findByEmailOrUsername: async (identifier) => {
+    return await User.findOne({
+      $or: [{ email: identifier }, { username: identifier }],
+      isDeleted: false
+    }).select("+password");
+  },
+
+  /**
+   * Dedicated lookup for login and account restoration.
+   * Finds active users OR soft-deleted users still within their 30-day grace period.
+   * Explicitly selects +password for authentication and is non-lean for instance methods.
+   * @param {String} identifier - Email or username
+   * @returns {Promise<Object|null>}
+   */
+  findForLogin: async (identifier) => {
+    const cleanIdentifier = identifier.trim().toLowerCase();
+    const now = new Date();
+
+    return await User.findOne({
+      $and: [
+        {
+          $or: [
+            { email: cleanIdentifier },
+            { username: cleanIdentifier }
+          ]
+        },
+        {
+          $or: [
+            { isDeleted: false },
+            { isDeleted: true, deletionScheduledAt: { $gt: now } }
+          ]
+        }
+      ]
+    }).select("+password");
   },
 
   /**
@@ -280,6 +319,62 @@ const UserRepository = {
           deletionScheduledAt: gracePeriodEndsAt 
         } 
       },
+      { new: true, lean: true }
+    );
+  },
+
+  /**
+   * Restores a soft-deleted user account during login within the grace period.
+   * @param {String} userId - MongoDB ObjectId of the user.
+   * @returns {Promise<Object|null>}
+   */
+  restoreAccount: async (userId) => {
+    return await User.findOneAndUpdate(
+      { _id: userId },
+      {
+        $set: {
+          isDeleted: false,
+          deletionScheduledAt: null,
+          status: "active"
+        }
+      },
+      { new: true }
+    );
+  },
+
+  /**
+   * 🔥 Syncs trusted device to User document (prevents duplicate entries)
+   */
+  addTrustedDevice: async (userId, deviceId, deviceName = "") => {
+    // 1. Remove existing entry if present to avoid duplicates
+    await User.updateOne(
+      { _id: userId },
+      { $pull: { trustedDevices: { deviceId } } }
+    );
+
+    // 2. Add fresh trusted device entry with timestamp
+    return await User.findOneAndUpdate(
+      { _id: userId, isDeleted: false },
+      {
+        $push: {
+          trustedDevices: {
+            deviceId,
+            deviceName,
+            trustedAt: new Date()
+          }
+        }
+      },
+      { new: true, lean: true }
+    );
+  },
+
+  /**
+   * 🔥 Removes a trusted device from User document
+   */
+  removeTrustedDevice: async (userId, deviceId) => {
+    return await User.findOneAndUpdate(
+      { _id: userId, isDeleted: false },
+      { $pull: { trustedDevices: { deviceId } } },
       { new: true, lean: true }
     );
   }

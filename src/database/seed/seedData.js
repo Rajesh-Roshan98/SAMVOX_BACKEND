@@ -4,6 +4,7 @@ const bcrypt = require("bcrypt");
 const connectWithRetry = require("../../config/dbConnect");
 
 const setupUserIndexes = require("../indexes/userIndexes");
+const setupAuthIndexes = require("../indexes/authIndexes"); // 🔥 NEW
 const setupChatIndexes = require("../indexes/chatIndexes");
 const setupMessageIndexes = require("../indexes/messageIndexes");
 const setupGroupIndexes = require("../indexes/groupIndexes");
@@ -11,6 +12,8 @@ const setupSettingsIndexes = require("../indexes/settingsIndexes");
 
 // 📦 Models
 const User = require("../../models/User");
+const Session = require("../../models/Session"); // 🔥 NEW
+const Otp = require("../../models/Otp"); // 🔥 NEW
 const Chat = require("../../models/Chat");
 const Message = require("../../models/Message");
 const Group = require("../../models/Group");
@@ -27,6 +30,7 @@ const seedDatabase = async () => {
 
     // 2. Build explicit indexes
     await setupUserIndexes(mongoose);
+    await setupAuthIndexes(mongoose); // 🔥 NEW
     await setupChatIndexes(mongoose);
     await setupMessageIndexes(mongoose);
     await setupGroupIndexes(mongoose);
@@ -36,6 +40,8 @@ const seedDatabase = async () => {
     if (process.env.NODE_ENV === "development") {
       console.log("🗑️ Clearing old development data...");
       await User.deleteMany({});
+      await Session.deleteMany({}); // 🔥 NEW (Clears old active sessions)
+      await Otp.deleteMany({});     // 🔥 NEW (Clears old OTPs)
       await Chat.deleteMany({});
       await Message.deleteMany({});
       await Group.deleteMany({});

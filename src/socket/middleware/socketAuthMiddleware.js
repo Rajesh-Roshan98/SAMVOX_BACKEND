@@ -1,4 +1,6 @@
 const TokenService = require("../../services/tokenService");
+const sessionRepository = require("../../repositories/sessionRepository");
+const userRepository = require("../../repositories/userRepository");
 const CacheService = require("../../services/cacheService");
 const logger = require("../../config/loggerConfig");
 const ApiError = require("../../utils/ApiError");
@@ -18,13 +20,19 @@ const socketAuthMiddleware = async (socket, next) => {
       ));
     }
 
-    // Verify the JWT
+    // 1. Check Redis Token Blacklist (O(1) Check)
+    const isBlacklisted = await CacheService.isTokenBlacklisted(token);
+    if (isBlacklisted) {
+      return next(new ApiError(
+        STATUS_CODES.UNAUTHORIZED, 
+        API_MESSAGES.SESSION_EXPIRED
+      ));
+    }
+
+    // 2. Verify the JWT
     const decoded = TokenService.verifyAccessToken(token);
     
-    // ==========================================
-    // 🔥 TEACHER FIX #2: PAYLOAD VALIDATION
-    // Protects the rate limiter and database from malformed, empty tokens
-    // ==========================================
+    // Payload Validation
     if (!decoded || !decoded.userId || !validators.isValidObjectId(decoded.userId)) {
       return next(new ApiError(
         STATUS_CODES.UNAUTHORIZED, 
@@ -32,24 +40,57 @@ const socketAuthMiddleware = async (socket, next) => {
       ));
     }
 
-    // Check the Connection Rate Limit to prevent connection spam
+    // 3. Verify Active Mongo Session using decoded.deviceId
+    const activeSession = await sessionRepository.findCurrentSession(
+      decoded.userId,
+      decoded.deviceId
+    );
+
+    if (!activeSession) {
+      return next(new ApiError(
+        STATUS_CODES.UNAUTHORIZED, 
+        API_MESSAGES.SESSION_EXPIRED
+      ));
+    }
+
+    // 🔥 NEW: Verify User existence & Account Standing (Suspension & Deletion Checks)
+    const user = await userRepository.findById(decoded.userId);
+    if (!user) {
+      return next(new ApiError(STATUS_CODES.UNAUTHORIZED, API_MESSAGES.USER_NOT_FOUND));
+    }
+
+    if (user.isDeleted && user.deletionScheduledAt) {
+      return next(new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.ACCOUNT_DELETION_PENDING));
+    }
+
+    if (user.isActive === false) {
+      return next(new ApiError(
+        STATUS_CODES.FORBIDDEN, 
+        API_MESSAGES.ACCOUNT_SUSPENDED || "Your account has been suspended."
+      ));
+    }
+
+    // 4. Check Connection Rate Limit
     const isAllowed = await CacheService.checkSocketConnectionLimit(decoded.userId);
     if (!isAllowed) {
       logger.warn(`🛑 Socket Connection Blocked (Rate Limit): User ${decoded.userId}`);
-      // 🔥 Using STATUS_CODES.TOO_MANY_REQUESTS (429)
       return next(new ApiError(
         STATUS_CODES.TOO_MANY_REQUESTS, 
         API_MESSAGES.CONNECTION_RATE_LIMIT
       ));
     }
 
-    // ==========================================
-    // 🔥 TEACHER FIX #1: PREVENT INCONSISTENCY BUGS
-    // Attach the user context to the socket instance for downstream handlers
-    // ==========================================
+    // 5. Attach user context and multi-device identifiers for socketRegistry
+    socket.userId = decoded.userId.toString();
+    socket.deviceId = decoded.deviceId;
+    socket.sessionId = activeSession._id.toString();
     socket.user = {
-      _id: decoded.userId,    // Added for Mongoose-style checks
-      userId: decoded.userId  // Kept for JWT-style checks
+      _id: user._id,
+      userId: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role || decoded.role || "user",
+      isActive: user.isActive
     };
 
     next();

@@ -1,86 +1,518 @@
+const AuthRepository = require("../repositories/authRepository");
 const UserRepository = require("../repositories/userRepository");
 const SessionRepository = require("../repositories/sessionRepository");
-const TokenService = require("./tokenService"); // 🔥 UPDATED: Using the wrapper
-const EmailService = require("./emailService"); // 🔥 UPDATED: Using the wrapper
+const SettingsRepository = require("../repositories/settingsRepository");
+
+const TokenService = require("./tokenService");
+const SessionService = require("./sessionService");
+const CacheService = require("./cacheService");
+const UserService = require("./userService"); // 🔥 ADDED: To trigger account deletion after Auth verifies password
+
+const AuthDTO = require("../dto/auth.dto");
+const SessionDTO = require("../dto/session.dto");
+const AuthMapper = require("../mappers/authMapper");
+
 const eventBus = require("../events/eventBus");
-const dateHelpers = require("../utils/dateHelpers");
 const ApiError = require("../utils/ApiError");
-const { STATUS_CODES, API_MESSAGES, ERROR_CODES, EVENT_CONSTANTS } = require("../constants");
+const { hashPassword } = require("../utils/hashPassword");
+const { parseUserAgent } = require("../utils/deviceDetector");
+const logger = require("../config/loggerConfig"); 
+
+const encrypt = require("../security/encrypt");
+const decrypt = require("../security/decrypt");
+
+const { STATUS_CODES, API_MESSAGES, ERROR_CODES, EVENT_CONSTANTS, APP_CONSTANTS } = require("../constants");
+
+// Helper to generate a random 6-digit OTP
+const generateNumericOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
 
 const AuthService = {
-  registerUser: async (userData) => {
-    // 1. Check if user already exists
-    const existingUser = await UserRepository.findByEmail(userData.email);
-    if (existingUser) {
-      throw new ApiError(
-        STATUS_CODES.CONFLICT, 
-        "Email is already registered", 
-        [], 
-        ERROR_CODES.AUTH_001 || "AUTH_001"
-      );
+  // ==========================================
+  // 1. REGISTRATION & VERIFICATION
+  // ==========================================
+
+  registerUser: async (bodyData, clientIp) => {
+    const cleanData = AuthDTO.registerDto(bodyData);
+
+    // 1. Check for duplicates
+    const [existingEmail, existingUsername] = await Promise.all([
+      UserRepository.findByEmail(cleanData.email),
+      UserRepository.findByUsername(cleanData.username)
+    ]);
+
+    if (existingEmail || existingUsername) {
+      throw new ApiError(STATUS_CODES.CONFLICT, "Email or Username is already registered", [], ERROR_CODES.USER_002);
     }
 
-    // 2 & 3. Save to Database (Password hashing is now securely handled by User.js pre-save hook)
-    const newUser = await UserRepository.createUser(userData);
+    // 2. Create User (Password is hashed automatically by User Schema pre-save hook)
+    const newUser = await UserRepository.createUser(cleanData);
 
-    // 4. Fire Background Events
-    eventBus.emit(EVENT_CONSTANTS.AUTH?.REGISTERED || "user:registered", newUser);
-    
-    // 🔥 UPDATED: Fire and forget using our clean EmailService wrapper
-    // Falls back to firstName if name isn't populated depending on DTO
-    await EmailService.sendWelcome(newUser.email, newUser.name || newUser.firstName);
+    // 3. 🔥 GUARANTEED ONBOARDING: Create default Settings record immediately
+    await SettingsRepository.createDefaultSettings(newUser._id);
 
-    return newUser;
-  },
-
-  loginUser: async (loginData) => {
-    // 1. Verify User 
-    // IMPORTANT: Make sure your UserRepository.findByEmail method includes `.select("+password")`!
-    const user = await UserRepository.findByEmail(loginData.email);
-    if (!user) {
-      throw new ApiError(
-        STATUS_CODES.UNAUTHORIZED, 
-        API_MESSAGES.INVALID_CREDENTIALS, 
-        [], 
-        ERROR_CODES.AUTH_002 || "AUTH_002"
-      );
-    }
-
-    // 2. Verify Password using the User Schema instance method
-    const isMatch = await user.isPasswordCorrect(loginData.password);
-    if (!isMatch) {
-      throw new ApiError(
-        STATUS_CODES.UNAUTHORIZED, 
-        API_MESSAGES.INVALID_CREDENTIALS, 
-        [], 
-        ERROR_CODES.AUTH_002 || "AUTH_002"
-      );
-    }
-
-    // 3. Generate JWTs (🔥 UPDATED: Using TokenService)
-    const tokens = TokenService.generateAuthTokens(user);
-
-    // 🔥 UPDATED: Using dateHelpers for the 30-day expiration, preserving your exact fallback logic
-    const sessionExpiry = dateHelpers.addDays 
-      ? dateHelpers.addDays(new Date(), 30) 
-      : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-
-    // 4. Register the new Device Session
-    await SessionRepository.createSession({
-      user: user._id,
-      token: tokens.refreshToken,
-      deviceInfo: loginData.deviceInfo,
-      ipAddress: loginData.ipAddress,
-      expiresAt: sessionExpiry, // 30 days
+    // 4. Generate 6-digit OTP
+    const otpCode = generateNumericOTP();
+    await AuthRepository.createOtp({
+      userId: newUser._id,
+      email: newUser.email,
+      otp: otpCode, // Will be hashed automatically by Otp Schema pre-save hook
+      purpose: APP_CONSTANTS.AUTH.OTP_PURPOSES.EMAIL_VERIFICATION,
+      requestedIp: clientIp
     });
 
-    return { user, tokens };
+    // 5. Emit Events (Offloads email dispatch to BullMQ)
+    eventBus.emit(EVENT_CONSTANTS.AUTH.REGISTERED, { userId: newUser._id, email: newUser.email, name: newUser.name });
+    eventBus.emit(EVENT_CONSTANTS.AUTH.OTP_GENERATED, { email: newUser.email, otp: otpCode, purpose: "EMAIL_VERIFICATION" });
+
+    return AuthMapper.toRegisterResponse(newUser);
   },
 
-  logoutUser: async (token) => {
-    // Revokes the specific device token
-    await SessionRepository.revokeSession(token);
-    return true;
+  verifyEmail: async (bodyData) => {
+    const cleanData = AuthDTO.verifyOtpDto(bodyData);
+    const purpose = APP_CONSTANTS.AUTH.OTP_PURPOSES.EMAIL_VERIFICATION;
+
+    // 1. Find the latest OTP for this email
+    const otpRecord = await AuthRepository.findLatestOtp(cleanData.email, purpose);
+    if (!otpRecord || !otpRecord.isValid()) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.VALIDATION_ERROR, [], ERROR_CODES.AUTH_009);
+    }
+
+    // 2. Mathematically verify the hash
+    const isMatch = await otpRecord.isOtpCorrect(cleanData.otp);
+    if (!isMatch) {
+      await AuthRepository.incrementOtpAttempts(otpRecord._id);
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.INVALID_CREDENTIALS, [], ERROR_CODES.AUTH_009);
+    }
+
+    // 3. Mark as used and Verify User
+    await AuthRepository.markOtpAsUsed(otpRecord._id);
+    const user = await AuthRepository.updateEmailVerificationStatus(cleanData.email);
+
+    eventBus.emit(EVENT_CONSTANTS.AUTH.EMAIL_VERIFIED, { userId: user._id, email: user.email });
+    return { success: true, message: API_MESSAGES.EMAIL_VERIFIED };
+  },
+
+  resendVerificationOtp: async (bodyData, clientIp) => {
+    const cleanData = AuthDTO.sendOtpDto(bodyData);
+    const purpose = APP_CONSTANTS.AUTH.OTP_PURPOSES.EMAIL_VERIFICATION;
+
+    // 1. Redis Cooldown Check (Prevents SMS/Email spamming)
+    const canSend = await CacheService.checkOtpCooldown(cleanData.email);
+    if (!canSend) {
+      throw new ApiError(STATUS_CODES.TOO_MANY_REQUESTS, "Please wait before requesting a new code.", [], ERROR_CODES.AUTH_012);
+    }
+
+    const user = await UserRepository.findByEmail(cleanData.email);
+    if (!user) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.USER_NOT_FOUND, [], ERROR_CODES.USER_001);
+
+    // 2. Clear old OTPs and Generate new one
+    await AuthRepository.deleteOtpsByEmailAndPurpose(cleanData.email, purpose);
+    const otpCode = generateNumericOTP();
+    await AuthRepository.createOtp({
+      userId: user._id,
+      email: cleanData.email,
+      otp: otpCode,
+      purpose: purpose,
+      requestedIp: clientIp
+    });
+
+    await CacheService.setOtpCooldown(cleanData.email);
+    eventBus.emit(EVENT_CONSTANTS.AUTH.OTP_GENERATED, { email: cleanData.email, otp: otpCode, purpose: purpose });
+
+    return { success: true, message: API_MESSAGES.OTP_SENT };
+  },
+
+  // ==========================================
+  // 2. LOGIN & SESSION
+  // ==========================================
+
+  loginUser: async (bodyData, requestMetadata) => {
+    const cleanData = AuthDTO.loginDto(bodyData);
+
+    // 1. Fetch User allowing soft-deleted recovery grace period lookup
+    const user = await UserRepository.findForLogin(cleanData.identifier);
+    if (!user) {
+      throw new ApiError(STATUS_CODES.UNAUTHORIZED, API_MESSAGES.INVALID_CREDENTIALS, [], ERROR_CODES.AUTH_007);
+    }
+
+    // 2. Security Check: Is Account Locked via brute force?
+    if (user.isLocked()) {
+      throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.ACCOUNT_LOCKED_MSG, [], ERROR_CODES.AUTH_004);
+    }
+
+    // 🔥 Security Check: Enforce isActive for deactivated or suspended accounts
+    if (user.isActive === false) {
+      throw new ApiError(
+        STATUS_CODES.FORBIDDEN,
+        API_MESSAGES.ACCOUNT_SUSPENDED,
+        [],
+        ERROR_CODES.AUTH_003
+      );
+    }
+
+    // 3. Verify Password
+    const isMatch = await user.isPasswordCorrect(cleanData.password);
+    if (!isMatch) {
+      const maxAttempts = APP_CONSTANTS.AUTH?.MAX_LOGIN_ATTEMPTS || 5;
+      const lockDuration = APP_CONSTANTS.AUTH?.ACCOUNT_LOCK_DURATION_MINUTES || 15;
+
+      // 🔥 Atomic database update: prevents race condition on concurrent brute-force attacks
+      const updatedUser = await AuthRepository.incrementFailedLoginAttempts(
+        user._id,
+        maxAttempts,
+        lockDuration
+      );
+
+      if (updatedUser?.lockUntil && updatedUser.failedLoginAttempts >= maxAttempts) {
+        eventBus.emit(EVENT_CONSTANTS.AUTH.LOCKOUT_TRIGGERED, { email: user.email });
+      }
+
+      throw new ApiError(STATUS_CODES.UNAUTHORIZED, API_MESSAGES.INVALID_CREDENTIALS, [], ERROR_CODES.AUTH_007);
+    }
+
+    // 4. Security Check: Is Email Verified?
+    if (!user.isEmailVerified) {
+      throw new ApiError(STATUS_CODES.FORBIDDEN, "Please verify your email first.", [], ERROR_CODES.AUTH_008);
+    }
+
+    // 5. Account Restoration Check: If account is soft-deleted and inside grace period, restore it
+    if (user.isDeleted && user.deletionScheduledAt) {
+      if (new Date() < new Date(user.deletionScheduledAt)) {
+        await UserRepository.restoreAccount(user._id);
+        user.isDeleted = false;
+        user.deletionScheduledAt = null;
+        eventBus.emit(EVENT_CONSTANTS.AUTH.ACCOUNT_RESTORED, { userId: user._id, email: user.email });
+        logger.info(`♻️ Account successfully restored during login for user: ${user._id}`);
+      } else {
+        throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Account deletion grace period has expired.", [], ERROR_CODES.AUTH_007);
+      }
+    }
+
+    // 6. Reset brute-force trackers AND record Last Login IP/Time
+    await AuthRepository.recordSuccessfulLogin(user._id, requestMetadata.clientIp);
+
+    // ==========================================
+    // 🔥 7. ENFORCE MAX_ACTIVE_SESSIONS_PER_USER (FIFO Eviction)
+    // ==========================================
+    const maxSessions = APP_CONSTANTS.SESSION?.MAX_ACTIVE_SESSIONS_PER_USER || APP_CONSTANTS.AUTH?.MAX_ACTIVE_SESSIONS_PER_USER || 5;
+
+    // Check if this device is already registered
+    const existingDeviceSession = await SessionRepository.findCurrentSession(user._id, cleanData.deviceId);
+
+    // If logging in from a NEW device and session cap is reached, evict the least recently active session
+    if (!existingDeviceSession) {
+      const activeCount = await SessionRepository.countActiveSessions(user._id);
+
+      if (activeCount >= maxSessions) {
+        const oldestSession = await SessionRepository.findOldestSession(user._id, cleanData.deviceId);
+        if (oldestSession) {
+          await SessionService.revokeSession(user._id, oldestSession._id.toString());
+          logger.info(`♻️ Evicted oldest session (${oldestSession._id}) for user ${user._id} to enforce MAX_ACTIVE_SESSIONS (${maxSessions})`);
+        }
+      }
+    }
+
+    // 8. Parse Device Metadata from User-Agent & Request Context
+    const rawUserAgent = requestMetadata?.userAgent || "";
+    const { browser, os } = parseUserAgent(rawUserAgent);
+
+    const tokens = TokenService.generateAuthTokens(user, cleanData.deviceId);
+    const decodedRefresh = TokenService.decodeToken(tokens.refreshToken);
+    const hashedRefreshToken = TokenService.hashToken(tokens.refreshToken);
+
+    const sessionExpiry = new Date(Date.now() + APP_CONSTANTS.AUTH.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
+
+    const session = await SessionRepository.createSession({
+      userId: user._id,
+      refreshTokenHash: hashedRefreshToken,
+      deviceId: cleanData.deviceId,
+      deviceName: cleanData.deviceName || `${browser} on ${os}`,
+      browser: browser,
+      os: os,
+      userAgent: rawUserAgent,
+      ipAddress: requestMetadata?.clientIp || APP_CONSTANTS.SESSION?.DEFAULT_IP || "127.0.0.1",
+      location: requestMetadata?.location || APP_CONSTANTS.SESSION?.DEFAULT_LOCATION || "Unknown Location",
+      tokenFamily: decodedRefresh.tokenFamily,
+      expiresAt: sessionExpiry,
+    });
+
+    eventBus.emit(EVENT_CONSTANTS.AUTH.LOGGED_IN, { userId: user._id, ipAddress: requestMetadata.clientIp, deviceName: cleanData.deviceName });
+    eventBus.emit(EVENT_CONSTANTS.SESSION.CREATED, { userId: user._id, sessionId: session._id, deviceName: session.deviceName });
+
+    return AuthMapper.toLoginResponse(user, tokens, session);
+  },
+
+  refreshAccessToken: async (bodyData, csrfContextId = null, requestMetadata = {}) => {
+    const cleanData = SessionDTO.refreshTokenDto(bodyData);
+
+    // 1. Verify cryptographic signature of the old refresh token
+    const decoded = TokenService.verifyRefreshToken(cleanData.refreshToken);
+    
+    // 2. Hash it to find it securely in MongoDB
+    const hashedToken = TokenService.hashToken(cleanData.refreshToken);
+    const activeSession = await SessionRepository.findSessionByToken(decoded.userId, hashedToken);
+
+    // 3. ENTERPRISE SECURITY: Token Reuse Detection
+    if (!activeSession) {
+      logger.warn(`🚨 SECURITY: Refresh token reuse detected for user ${decoded.userId}`);
+      if (decoded.tokenFamily) {
+        await SessionRepository.revokeTokenFamily(decoded.tokenFamily);
+      }
+      eventBus.emit(EVENT_CONSTANTS.AUTH.TOKEN_REUSED, { userId: decoded.userId });
+      throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Session expired for security reasons.", [], ERROR_CODES.AUTH_014);
+    }
+
+    // 4. Validate CSRF Session Binding during refresh (Strict: Must match active session)
+    if (!csrfContextId || csrfContextId !== activeSession._id.toString()) {
+      throw new ApiError(STATUS_CODES.FORBIDDEN, "CSRF token session context mismatch during token refresh.", [], ERROR_CODES.AUTH_009);
+    }
+
+    // 5. Issue new tokens PRESERVING the existing tokenFamily
+    const user = await UserRepository.findById(decoded.userId);
+    const deviceId = cleanData.deviceId || activeSession.deviceId;
+    const newTokens = TokenService.generateAuthTokens(user, deviceId, decoded.tokenFamily);
+    const newHashedRefresh = TokenService.hashToken(newTokens.refreshToken);
+
+    await SessionRepository.updateSession(activeSession._id, {
+      refreshTokenHash: newHashedRefresh,
+      tokenFamily: decoded.tokenFamily,
+      lastActiveAt: new Date(),
+      ...(requestMetadata.clientIp && { ipAddress: requestMetadata.clientIp }),
+      ...(requestMetadata.userAgent && { browser: requestMetadata.userAgent })
+    });
+
+    const tokenResponse = AuthMapper.toTokenResponse(newTokens);
+    return { ...tokenResponse, sessionId: activeSession._id.toString() };
+  },
+
+  logout: async (authHeader, bodyData, userId, fallbackDeviceId = null) => {
+    const cleanData = SessionDTO.logoutDeviceDto(bodyData);
+    const targetDeviceId = cleanData.deviceId || fallbackDeviceId;
+
+    // 1. Blacklist the Access Token in Redis
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      const accessToken = authHeader.split(" ")[1];
+      const decoded = TokenService.decodeToken(accessToken);
+      if (decoded && decoded.exp) {
+        await CacheService.blacklistToken(accessToken, decoded.exp);
+      }
+    }
+
+    // 2. Revoke the specific device session in MongoDB
+    if (targetDeviceId) {
+      const session = await SessionRepository.findCurrentSession(userId, targetDeviceId);
+      if (session) {
+        await SessionService.revokeSession(userId, session._id.toString());
+      }
+    }
+
+    eventBus.emit(EVENT_CONSTANTS.AUTH.LOGGED_OUT, { userId, deviceId: targetDeviceId });
+    return { success: true, message: API_MESSAGES.LOGOUT_SUCCESS };
+  },
+
+  logoutAll: async (authHeader, userId) => {
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      const accessToken = authHeader.split(" ")[1];
+      const decoded = TokenService.decodeToken(accessToken);
+      if (decoded && decoded.exp) {
+        await CacheService.blacklistToken(accessToken, decoded.exp);
+      }
+    }
+
+    await SessionService.revokeAllSessions(userId);
+    return { success: true, message: API_MESSAGES.LOGOUT_ALL_SUCCESS };
+  },
+
+  // ==========================================
+  // 3. PASSWORD MANAGEMENT
+  // ==========================================
+
+  forgotPassword: async (bodyData, clientIp) => {
+    const cleanData = AuthDTO.forgotPasswordDto(bodyData);
+    const purpose = APP_CONSTANTS.AUTH.OTP_PURPOSES.PASSWORD_RESET;
+
+    // 1. Redis Cooldown Check (Prevents email spamming & brute-force flooding)
+    const canSend = await CacheService.checkOtpCooldown(cleanData.email);
+    if (!canSend) {
+      throw new ApiError(
+        STATUS_CODES.TOO_MANY_REQUESTS,
+        "Please wait before requesting a new password reset code.",
+        [],
+        ERROR_CODES.AUTH_012
+      );
+    }
+
+    const user = await UserRepository.findByEmail(cleanData.email);
+    
+    // 2. Prevent email enumeration: only generate and send OTP if user actually exists
+    if (user) {
+      // 🔥 Invalidate all previous active password-reset OTPs for this email
+      await AuthRepository.deleteOtpsByEmailAndPurpose(cleanData.email, purpose);
+
+      const otpCode = generateNumericOTP();
+      await AuthRepository.createOtp({
+        userId: user._id,
+        email: user.email,
+        otp: otpCode,
+        purpose: purpose,
+        requestedIp: clientIp
+      });
+
+      // 🔥 Set Redis cooldown
+      await CacheService.setOtpCooldown(cleanData.email);
+
+      eventBus.emit(EVENT_CONSTANTS.AUTH.OTP_GENERATED, { email: user.email, otp: otpCode, purpose: "PASSWORD_RESET" });
+    }
+
+    return { success: true, message: API_MESSAGES.FORGOT_PASSWORD_OTP_SENT };
+  },
+
+  verifyResetOtp: async (bodyData) => {
+    const cleanData = AuthDTO.verifyOtpDto(bodyData);
+    const otpRecord = await AuthRepository.findLatestOtp(cleanData.email, APP_CONSTANTS.AUTH.OTP_PURPOSES.PASSWORD_RESET);
+    
+    if (!otpRecord || !otpRecord.isValid() || !(await otpRecord.isOtpCorrect(cleanData.otp))) {
+      if (otpRecord) await AuthRepository.incrementOtpAttempts(otpRecord._id);
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid or expired OTP", [], ERROR_CODES.AUTH_009);
+    }
+
+    // Note: Do NOT mark as used here. It must only be consumed in resetPassword.
+    return { success: true, message: "OTP verified successfully. You may now reset your password." };
+  },
+
+  resetPassword: async (bodyData) => {
+    const cleanData = AuthDTO.resetPasswordDto(bodyData);
+    
+    // 🔥 FIX: Find, verify, AND consume the OTP securely in one step
+    const otpRecord = await AuthRepository.findLatestOtp(cleanData.email, APP_CONSTANTS.AUTH.OTP_PURPOSES.PASSWORD_RESET);
+    if (!otpRecord || !otpRecord.isValid() || !(await otpRecord.isOtpCorrect(cleanData.otp))) {
+      if (otpRecord) await AuthRepository.incrementOtpAttempts(otpRecord._id);
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid or expired OTP", [], ERROR_CODES.AUTH_009);
+    }
+
+    // 1. Consume OTP
+    await AuthRepository.markOtpAsUsed(otpRecord._id); 
+
+    const user = await UserRepository.findByEmail(cleanData.email);
+    if (!user) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.USER_NOT_FOUND, [], ERROR_CODES.USER_001);
+    }
+    
+    // 2. Hash and update password explicitly
+    const hashedPassword = await hashPassword(cleanData.newPassword);
+    await AuthRepository.updatePassword(user._id, hashedPassword);
+    
+    // 3. Nuke all active sessions and disconnect open sockets across all devices
+    await SessionService.revokeAllSessions(user._id);
+    eventBus.emit(EVENT_CONSTANTS.SESSION.ALL_REVOKED, { userId: user._id.toString() });
+
+    eventBus.emit(EVENT_CONSTANTS.AUTH.PASSWORD_CHANGED, { userId: user._id, email: user.email });
+    return { success: true, message: API_MESSAGES.PASSWORD_RESET_SUCCESS };
+  },
+
+  changePassword: async (userId, bodyData, requestMetadata = {}, authHeader = null) => {
+    const cleanData = AuthDTO.changePasswordDto(bodyData);
+
+    // 1. Blacklist caller's active JWT in Redis
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      const accessToken = authHeader.split(" ")[1];
+      const decoded = TokenService.decodeToken(accessToken);
+      if (decoded && decoded.exp) {
+        await CacheService.blacklistToken(accessToken, decoded.exp);
+      }
+    }
+    
+    // 🔥 Single query: gets user + password directly by ID
+    const dbUser = await AuthRepository.findUserWithPasswordById(userId);
+    if (!dbUser) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.USER_NOT_FOUND, [], ERROR_CODES.USER_001);
+    }
+
+    if (!(await dbUser.isPasswordCorrect(cleanData.currentPassword))) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Incorrect current password", [], ERROR_CODES.AUTH_022);
+    }
+
+    if (cleanData.currentPassword === cleanData.newPassword) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "New password cannot be the same as current", [], ERROR_CODES.AUTH_023);
+    }
+
+    // 1. Hash and update password explicitly
+    const hashedPassword = await hashPassword(cleanData.newPassword);
+    await AuthRepository.updatePassword(userId, hashedPassword);
+    
+    // 2. Secure the account by terminating old sessions and evicting all open sockets
+    await SessionService.revokeAllSessions(userId);
+    eventBus.emit(EVENT_CONSTANTS.SESSION.ALL_REVOKED, { userId: userId.toString() });
+    
+    eventBus.emit(EVENT_CONSTANTS.AUTH.PASSWORD_CHANGED, {
+      userId: dbUser._id,
+      email: dbUser.email,
+      deviceName: requestMetadata.deviceName || "Unknown Device",
+      ipAddress: requestMetadata.clientIp || "Unknown IP",
+      location: requestMetadata.location || "Unknown Location"
+    });
+    return { success: true, message: API_MESSAGES.PASSWORD_CHANGED };
+  },
+
+  // 🔥 ADDED: Scheduled Account Deletion (Delegating to UserService after Auth validation)
+  deleteAccount: async (userId, bodyData, authHeader = null) => {
+    const cleanData = AuthDTO.deleteAccountDto(bodyData);
+
+    // 1. Blacklist caller's active JWT in Redis
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      const accessToken = authHeader.split(" ")[1];
+      const decoded = TokenService.decodeToken(accessToken);
+      if (decoded && decoded.exp) {
+        await CacheService.blacklistToken(accessToken, decoded.exp);
+      }
+    }
+
+    // 🔥 Single query: gets user + password directly by ID
+    const dbUser = await AuthRepository.findUserWithPasswordById(userId);
+    if (!dbUser) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.USER_NOT_FOUND, [], ERROR_CODES.USER_001);
+    }
+
+    // 1. Password Verification (Auth Domain Responsibility)
+    if (!(await dbUser.isPasswordCorrect(cleanData.password))) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Incorrect password", [], ERROR_CODES.AUTH_022);
+    }
+
+    // 2. Delegate the actual scheduling to the User Domain
+    const result = await UserService.scheduleAccountDeletion(userId);
+
+    // 3. Log out the user immediately across all devices and sever all active websockets
+    await SessionService.revokeAllSessions(userId);
+    eventBus.emit(EVENT_CONSTANTS.SESSION.ALL_REVOKED, { userId: userId.toString() });
+
+    // Wipe any active OTPs to prevent lingering access codes
+    await AuthRepository.deleteUserOtps(dbUser.email);
+
+    return result;
+  },
+
+  // ==========================================
+  // 4. FUTURE PROOFING (PHASE 2 & 3)
+  // ==========================================
+  
+  enableTwoFactor: async (userId) => {
+    throw new ApiError(STATUS_CODES.NOT_IMPLEMENTED, "2FA functionality arriving in Phase 2.", [], ERROR_CODES.SYS_001);
+  },
+
+  disableTwoFactor: async (userId, bodyData) => {
+    throw new ApiError(STATUS_CODES.NOT_IMPLEMENTED, "2FA functionality arriving in Phase 2.", [], ERROR_CODES.SYS_001);
+  },
+
+  verifyTwoFactor: async (bodyData) => {
+    throw new ApiError(STATUS_CODES.NOT_IMPLEMENTED, "2FA functionality arriving in Phase 2.", [], ERROR_CODES.SYS_001);
+  },
+
+  loginWithGoogle: async (oauthData) => {
+    throw new ApiError(STATUS_CODES.NOT_IMPLEMENTED, "OAuth functionality arriving in Phase 3.", [], ERROR_CODES.SYS_001);
+  },
+
+  loginWithGithub: async (oauthData) => {
+    throw new ApiError(STATUS_CODES.NOT_IMPLEMENTED, "OAuth functionality arriving in Phase 3.", [], ERROR_CODES.SYS_001);
   }
 };
 

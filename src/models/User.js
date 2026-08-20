@@ -141,6 +141,69 @@ const userSchema = new mongoose.Schema(
       default: false
     },
 
+    // Place inside userSchema:
+    // ==========================================
+    // Auth Module & Account Security
+    // ==========================================
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+
+    failedLoginAttempts: {
+      type: Number,
+      default: 0,
+    },
+
+    lockUntil: {
+      type: Date,
+      default: null,
+    },
+
+    passwordChangedAt: {
+      type: Date,
+      default: null,
+    },
+
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
+
+    twoFactorEnabled: {
+      type: Boolean,
+      default: false,
+    },
+
+    twoFactorSecret: {
+      type: String,
+      select: false,
+      default: null,
+    },
+
+    trustedDevices: [
+      {
+        deviceId: { type: String, required: true },
+        deviceName: { type: String, default: "" },
+        trustedAt: { type: Date, default: Date.now },
+      },
+    ],
+
+    lastLoginAt: {
+      type: Date,
+      default: null
+    },
+    lastLoginIp: {
+      type: String,
+      default: null,
+      maxlength: 45
+    },
+    // Future: Enterprise security scoring (Teacher's phase 2/3)
+    securityScore: {
+      type: Number,
+      default: 100
+    },
+
     // 🔥 Added isDeleted (CRITICAL: Your profileRepository relies on this!)
     isDeleted: {
       type: Boolean,
@@ -151,7 +214,9 @@ const userSchema = new mongoose.Schema(
   },
   { 
     timestamps: true,
-    minimize: true // Drops empty objects
+    minimize: true, // Drops empty objects
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true }
   }
 );
 
@@ -178,6 +243,35 @@ userSchema.pre("save", async function (next) {
 // ==========================================
 userSchema.methods.isPasswordCorrect = async function (enteredPassword) {
   return await comparePassword(enteredPassword, this.password);
+};
+
+// ==========================================
+// INSTANCE METHODS: Account Security
+// ==========================================
+userSchema.methods.isLocked = function () {
+  return !!(this.lockUntil && this.lockUntil > Date.now());
+};
+
+// 🔥 Account Status Helper (Validates active standing vs admin suspension)
+userSchema.methods.isAccountActive = function () {
+  return this.isActive === true;
+};
+
+userSchema.methods.isPasswordChangedAfter = function (JWTTimestamp) {
+  if (this.passwordChangedAt) {
+    const changedTimestamp = parseInt(
+      this.passwordChangedAt.getTime() / 1000,
+      10
+    );
+    return JWTTimestamp < changedTimestamp;
+  }
+  return false;
+};
+
+// 🔥 2FA Future-Proofing: Checks if a physical hardware device is trusted
+userSchema.methods.isDeviceTrusted = function (deviceId) {
+  if (!deviceId || !Array.isArray(this.trustedDevices)) return false;
+  return this.trustedDevices.some((d) => d.deviceId === deviceId);
 };
 
 module.exports = mongoose.model("User", userSchema);

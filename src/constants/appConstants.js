@@ -18,11 +18,55 @@ const APP_CONSTANTS = Object.freeze({
   MAX_VOICE_SIZE: 10 * 1024 * 1024,      // 🔥 Added: 10MB limit for Voice Notes
   MAX_MULTIPLE_FILES_COUNT: 10,          // Max files allowed in a single bulk upload request
 
+  // ==========================================
+  // AUTH MODULE CONSTANTS
+  // ==========================================
   AUTH: {
-    SALT_ROUNDS: 10,
+    SALT_ROUNDS: 12,
     OTP_DEFAULT_LENGTH: 6,
+    OTP_EXPIRY_MINUTES: 10,
+    OTP_MAX_ATTEMPTS: 3,                  // Invalidate OTP after 3 failed attempts
+    RESEND_OTP_COOLDOWN_SECONDS: 60,      // Rate limiting for OTP resend
+    
+    // Brute Force & Account Protection
+    MAX_LOGIN_ATTEMPTS: 5,                // Lock account after 5 failed tries
+    ACCOUNT_LOCK_DURATION_MINUTES: 15,    // Lock duration
+    
+    // Token Expiries
     DEFAULT_ACCESS_EXPIRY: "15m",
-    DEFAULT_REFRESH_EXPIRY: "7d"
+    DEFAULT_REFRESH_EXPIRY: "7d",
+    REFRESH_TOKEN_TTL_DAYS: 7,
+    
+    // Passwords & Usernames
+    PASSWORD_MIN_LENGTH: 8,
+    PASSWORD_MAX_LENGTH: 128,
+
+    // OTP Purpose Types
+    OTP_PURPOSES: {
+      EMAIL_VERIFICATION: "EMAIL_VERIFICATION",
+      PASSWORD_RESET: "PASSWORD_RESET",
+      TWO_FACTOR: "TWO_FACTOR",
+      CHANGE_EMAIL: "CHANGE_EMAIL"
+    }
+  },
+
+  // ==========================================
+  // SESSION MODULE CONSTANTS (Device Tracking)
+  // ==========================================
+  SESSION: {
+    MAX_ACTIVE_SESSIONS_PER_USER: 10,     // Prevents session collection bloat
+    INACTIVE_SESSION_CLEANUP_DAYS: 30,    // Remove stale revoked sessions after 30 days
+    
+    // Device Fallbacks
+    DEFAULT_DEVICE_NAME: "Unknown Device",
+    DEFAULT_BROWSER: "Unknown Browser",
+    DEFAULT_OS: "Unknown OS",
+    DEFAULT_IP: "0.0.0.0",
+    DEFAULT_LOCATION: "Unknown Location",
+
+    // Future Phase 2/3 Additions
+    MAX_TRUSTED_DEVICES: 5,
+    LOCATION_CHANGE_THRESHOLD_KM: 500     // Used for suspicious login alerts
   },
   
   SUPPORTED_IMAGE_TYPES: ["image/jpeg", "image/png", "image/webp", "image/gif"],
@@ -52,11 +96,6 @@ const APP_CONSTANTS = Object.freeze({
     "video/webm",
     "video/quicktime" // .mov
   ],
-  
-  // Security
-  PASSWORD_MIN_LENGTH: 8,
-  OTP_LENGTH: 6,
-  OTP_EXPIRY_MINUTES: 10,
 
   // Caching (in Seconds)
   TTL: {
@@ -187,6 +226,10 @@ const APP_CONSTANTS = Object.freeze({
   },  
 
   VALIDATION: {
+    DEVICE_ID_MAX_LENGTH: 255,
+    DEVICE_NAME_MAX_LENGTH: 100,
+    IP_ADDRESS_MAX_LENGTH: 45,
+    USER_AGENT_MAX_LENGTH: 500,
     NAME_MIN_LENGTH: 2,
     NAME_MAX_LENGTH: 50,
     USERNAME_MIN_LENGTH: 3,
@@ -214,6 +257,7 @@ const APP_CONSTANTS = Object.freeze({
     // 🔥 SETTINGS MODULE VALIDATIONS
     WALLPAPER_MAX_LENGTH: 500, // Enforces URL/String constraints for custom wallpaper paths
     LANGUAGE_CODE_MAX_LENGTH: 10, // Supports language tags like "en", "en-US", "hi"
+    LOCATION_MAX_LENGTH: 100,
   },
 
   SOCKET_RATE_LIMITS: {

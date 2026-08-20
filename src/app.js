@@ -11,20 +11,17 @@ const requestContext = require("./middleware/requestContextMiddleware");
 const loggerMiddleware = require("./middleware/loggerMiddleware");
 const errorHandler = require("./middleware/errorMiddleware");
 const { globalLimiter } = require("./middleware/rateLimitMiddleware");
-
-// 🔥 UPDATED: Changed the import name to match our new Factory Function standard
+const CsrfSecurity = require("./security/csrf");
 const requireMaintenanceCheck = require("./middleware/maintenanceMiddleware"); 
 
 // Route Imports
 const healthRoutes = require("./routes/healthRoutes");
 const apiRoutes = require("./routes"); 
-// 🔥 NEW: Import your Background Jobs Manager
-const initializeJobs = require("./jobs/index");
-
-// 🔥 NEW: Import your Event-Driven Architecture Bootstrap
-const initializeEvents = require("./events/index");
 
 const app = express();
+
+// 🔥 Enable trust proxy to parse real client IPs behind load balancers/proxies (Render, AWS, Cloudflare)
+app.set("trust proxy", 1);
 
 // 1. Security & Parsers
 app.use(helmet()); // Sets secure HTTP headers
@@ -49,17 +46,25 @@ app.use(requireMaintenanceCheck());
 // Placed at the top so load balancers can ALWAYS hit it, even during maintenance
 app.use("/health", healthRoutes);
 
-// 5. API Routes (The Master Hub)
-// If global maintenance is false, the request safely trickles down to here.
+// 🔥 5. CSRF Bootstrap Endpoint (Public GET - Issues anonymous token on frontend boot)
+app.get("/api/csrf-token", (req, res) => {
+  const csrfToken = CsrfSecurity.generateCsrfToken(res, "anon");
+
+  res.setHeader("Cache-Control", "no-store");
+  return res.status(200).json({
+    success: true,
+    data: { csrfToken }
+  });
+});
+
+// 6. CSRF Double-Submit Cookie Protection
+// Verifies x-csrf-token header against XSRF-TOKEN cookie on all state-changing API requests
+app.use(CsrfSecurity.verifyCsrf);
+
+// 7. API Routes (The Master Hub)
 app.use("/api", apiRoutes);
 
-// 6. Global Error Handler (Must be the last middleware)
+// 8. Global Error Handler (Must be the last middleware)
 app.use(errorHandler);
-
-// 🔥 NEW: Fire up the cron timers (This won't block the main thread!)
-initializeJobs();
-
-// 🔥 NEW: Turn on all Event Listeners before accepting traffic!
-initializeEvents();
 
 module.exports = app;

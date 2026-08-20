@@ -21,6 +21,7 @@ const envConfig = {
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN,
   },
   encryptionKey: process.env.ENCRYPTION_KEY,
+  csrfHmacSecret: process.env.CSRF_HMAC_SECRET,
   
   // File Storage Factory
   storageProvider: process.env.STORAGE_PROVIDER,
@@ -49,6 +50,8 @@ const envConfig = {
     globalMaintenance: process.env.MAINTENANCE_MODE === "true",
     maintenanceDisabledModules: process.env.MAINTENANCE_DISABLED_MODULES || "", // e.g., "chat,uploads"
     maintenanceDisabledEndpoints: process.env.MAINTENANCE_DISABLED_ENDPOINTS || "", // 🔥 NEW: e.g., "GET:/api/v1/settings/contact"
+    enable2FA: process.env.ENABLE_2FA === "true",
+    enableOAuth: process.env.ENABLE_OAUTH === "true",
   }
 };
 

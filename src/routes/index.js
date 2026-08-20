@@ -14,10 +14,8 @@ const chatRoutes = require("./chatRoutes");
 const groupRoutes = require("./groupRoutes");
 const uploadRoutes = require("./uploadRoutes");
 const messageRoutes = require("./messageRoutes");
-
-// 🚀 Pre-configured imports for your other files
 // const notificationRoutes = require("./notificationRoutes");
-// const sessionRoutes = require("./sessionRoutes");
+const sessionRoutes = require("./sessionRoutes");
 const settingsRoutes = require("./settingsRoutes");
 
 // ==========================================
@@ -26,22 +24,15 @@ const settingsRoutes = require("./settingsRoutes");
 // Note: Because app.js uses app.use("/api", apiRoutes),
 // all routes below automatically start with "/api/v1" (or /api)
 
-// router.use("/auth", requireMaintenanceCheck('auth'), authRoutes);
+router.use("/auth", requireMaintenanceCheck('auth'), authRoutes);
 router.use("/users", requireMaintenanceCheck('users'), userRoutes);
-
-// 🔥 UPDATED: Injected the 'profile' scalpel check
 router.use("/profile", requireMaintenanceCheck("profile"), profileRoutes);
-
 router.use("/chats", requireMaintenanceCheck("chats"), chatRoutes);
 router.use("/groups", requireMaintenanceCheck("groups"), groupRoutes);
-
-// 🚀 Pre-configured mount points
 router.use("/messages", requireMaintenanceCheck("messages"), messageRoutes);
 // router.use("/notifications", requireMaintenanceCheck('notifications'), notificationRoutes);
-// router.use("/sessions", requireMaintenanceCheck('sessions'), sessionRoutes);
+router.use("/sessions", requireMaintenanceCheck('sessions'), sessionRoutes);
 router.use("/settings", requireMaintenanceCheck('settings'), settingsRoutes);
-
-// 🔥 UPDATED: Injected the 'uploads' scalpel check
 router.use("/uploads", requireMaintenanceCheck("uploads"), uploadRoutes);
 
 module.exports = router;

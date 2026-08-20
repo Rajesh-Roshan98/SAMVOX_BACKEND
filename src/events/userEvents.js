@@ -19,12 +19,19 @@ const registerUserEvents = (eventBus) => {
 
   eventBus.onUnique(EVENT_CONSTANTS.USER.PROFILE_UPDATED, async (payload) => {
     try {
-      // payload expects: { userId, updatedData, oldAvatarPublicId }
+      // payload expects: { userId, updatedData, oldAvatarPublicId, oldCoverImagePublicId }
 
-      // 1. Queue old avatar for background deletion if avatar was changed/deleted
-      if (payload.oldAvatarPublicId) {
+      // 1. Queue old avatar for deletion if replaced
+      if (payload.oldAvatarPublicId && JOBS.DELETE_AVATAR) {
         await mediaQueue.add(JOBS.DELETE_AVATAR, {
           publicId: payload.oldAvatarPublicId
+        });
+      }
+
+      // 2. Queue old cover photo for deletion if replaced
+      if (payload.oldCoverImagePublicId && JOBS.DELETE_AVATAR) {
+        await mediaQueue.add(JOBS.DELETE_AVATAR, {
+          publicId: payload.oldCoverImagePublicId
         });
       }
 
@@ -98,18 +105,30 @@ const registerUserEvents = (eventBus) => {
    * ==========================================
    */
 
-  eventBus.onUnique(EVENT_CONSTANTS.USER.DELETED, async (payload) => {
+  // Soft Deletion Log (Triggered when user initiates 30-day grace period deletion)
+  eventBus.onUnique(EVENT_CONSTANTS.USER.DELETION_SCHEDULED, (payload) => {
+    // payload expects: { userId, gracePeriodEndsAt }
+    logger.info(`⏳ USER.DELETION_SCHEDULED: User ${payload?.userId} is in 30-day grace period until ${payload?.gracePeriodEndsAt}. Media preserved.`);
+  });
+
+  // Permanent Purge (Triggered ONLY by the background cron job after 30 days expire)
+  eventBus.onUnique(EVENT_CONSTANTS.USER.PERMANENTLY_DELETED, async (payload) => {
     try {
       // payload expects: { userId, avatarPublicId, coverImagePublicId }
 
-      // 1. Clean up media from Cloudinary via mediaQueue
-      if (payload.avatarPublicId) {
+      // 1. Permanently delete avatar from Cloudinary
+      if (payload.avatarPublicId && JOBS.DELETE_AVATAR) {
         await mediaQueue.add(JOBS.DELETE_AVATAR, { publicId: payload.avatarPublicId });
       }
 
-      logger.info(`✅ USER.DELETED event processed for user: ${payload.userId}`);
+      // 2. Permanently delete cover image from Cloudinary
+      if (payload.coverImagePublicId && JOBS.DELETE_AVATAR) {
+        await mediaQueue.add(JOBS.DELETE_AVATAR, { publicId: payload.coverImagePublicId });
+      }
+
+      logger.info(`🗑️ USER.PERMANENTLY_DELETED event processed: Media purged for user: ${payload.userId}`);
     } catch (error) {
-      logger.error(`❌ Error in USER.DELETED event: ${error?.message || String(error)}`);
+      logger.error(`❌ Error in USER.PERMANENTLY_DELETED event: ${error?.message || String(error)}`);
     }
   });
 

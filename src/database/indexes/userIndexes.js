@@ -6,13 +6,23 @@ const setupUserIndexes = async (mongoose) => {
   const db = mongoose.connection.db;
   const collection = db.collection("users");
 
-  console.log("⏳ Building User indexes...");
-
   // 1. Unique Lookups for Authentication
   await collection.createIndex({ email: 1 }, { unique: true });
   await collection.createIndex({ username: 1 }, { unique: true });
 
-  // 2. Soft-Delete & General Query Filter
+  // ==========================================
+  // 🔥 AUTH MODULE & ACCOUNT SECURITY INDEXES
+  // ==========================================
+  // Compound index for fast login authentication (filters active vs deactivated users)
+  await collection.createIndex({ email: 1, isActive: 1 });
+
+  // Partial compound index for account cleanup background worker (matches cleanupJob.js query)
+  await collection.createIndex(
+    { isDeleted: 1, deletionScheduledAt: 1 },
+    { partialFilterExpression: { isDeleted: true, deletionScheduledAt: { $exists: true } } }
+  );
+
+  // 2. General Soft-Delete Query Filter
   await collection.createIndex({ isDeleted: 1 });
 
   // 3. Presence & Status Lookups (Updated for Teacher's Strategy)
@@ -39,7 +49,6 @@ const setupUserIndexes = async (mongoose) => {
     }
   );
 
-  console.log("✅ User indexes built.");
 };
 
 module.exports = setupUserIndexes;

@@ -24,7 +24,7 @@ const initializeSocketServer = (httpServer) => {
     // 🔥 TEACHER FIX #1: PRODUCTION TRANSPORTS
     // Restricted strictly to WebSockets to minimize attack surface
     // ==========================================
-    transports: ["websocket"],
+    transports: ["websocket", "polling"],
     // ==========================================
     // 🔥 TEACHER FIX #2: PAYLOAD SIZE LIMIT
     // Capped incoming socket payloads at 1MB to prevent DoS memory exhaustion
@@ -45,14 +45,13 @@ const initializeSocketServer = (httpServer) => {
 
   // 2. Listen for Connections
   io.on("connection", (socket) => {
-    logger.info(`⚡ Socket Connected: ${socket.id} (User: ${socket.user.userId})`);
+    logger.info(`⚡ Socket Connected: ${socket.id} | User: ${socket.userId || socket.user?._id} | Device: ${socket.deviceId || "N/A"}`);
 
     // ==========================================
-    // 🔥 TEACHER FIX #3b: GLOBAL SOCKET ERROR HANDLER
-    // Catch specific socket stream errors safely
+    // GLOBAL SOCKET ERROR HANDLER
     // ==========================================
     socket.on("error", (error) => {
-      logger.error(`❌ Socket Error [ID: ${socket.id}, User: ${socket.user?.userId}]: ${error.message}`);
+      logger.error(`❌ Socket Error [ID: ${socket.id}, User: ${socket.userId || socket.user?._id}]: ${error.message}`);
     });
 
     // ==========================================
@@ -73,13 +72,10 @@ const initializeSocketServer = (httpServer) => {
     messageHandler(io, socket);
     groupHandler(io, socket);
     
-    // Handle Disconnects safely
-    socket.on("disconnect", () => {
-      // ==========================================
-      // 🔥 TEACHER FIX: Floating Promise caught here too!
-      // ==========================================
-      disconnectHandler.handleDisconnect(io, socket).catch((err) => {
-        logger.error(`❌ Disconnect handler error: ${err.message}`);
+    // Handle Disconnects safely with reason tracking
+    socket.on("disconnect", (reason) => {
+      disconnectHandler.handleDisconnect(io, socket, reason).catch((err) => {
+        logger.error(`❌ Disconnect handler error [ID: ${socket.id}, Reason: ${reason}]: ${err.message}`);
       });
     });
   });

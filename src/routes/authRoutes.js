@@ -1,0 +1,139 @@
+const express = require("express");
+const router = express.Router();
+
+// 1. Controllers
+const authController = require("../controllers/authController");
+
+// 2. Middlewares (Security & Validation)
+const authMiddleware = require("../middleware/authMiddleware");
+const validate = require("../middleware/validateMiddleware");
+
+// 3. Rate Limiters
+const { 
+  authLimiter, 
+  otpLimiter, 
+  passwordResetLimiter 
+} = require("../middleware/rateLimitMiddleware");
+
+// 4. Validation Schemas
+const authValidation = require("../validations/authValidation");
+const sessionValidation = require("../validations/sessionValidation"); // Needed for refresh/logout DTOs
+
+// ==========================================
+// 🟢 PUBLIC ROUTES (No Token Required)
+// ==========================================
+
+// --- REGISTRATION & ONBOARDING ---
+router.post(
+  "/register",
+  authLimiter,
+  validate(authValidation.register, "body"),
+  authController.register
+);
+
+router.post(
+  "/verify-email",
+  otpLimiter,
+  validate(authValidation.verifyOtp, "body"),
+  authController.verifyEmail
+);
+
+router.post(
+  "/resend-otp",
+  otpLimiter,
+  validate(authValidation.sendOtp, "body"),
+  authController.resendOtp
+);
+
+// --- LOGIN & SESSION INITIATION ---
+router.post(
+  "/login",
+  authLimiter,
+  validate(authValidation.login, "body"),
+  authController.login
+);
+
+// Frontend calls this when the short-lived access token expires
+router.post(
+  "/refresh-token",
+  authLimiter, // Protects against token brute-forcing
+  validate(sessionValidation.refreshTokenSchema, "body"),
+  authController.refreshToken
+);
+
+// --- PASSWORD RECOVERY FLOW ---
+router.post(
+  "/forgot-password",
+  passwordResetLimiter,
+  validate(authValidation.forgotPassword, "body"),
+  authController.forgotPassword
+);
+
+router.post(
+  "/verify-reset-otp",
+  passwordResetLimiter,
+  validate(authValidation.verifyOtp, "body"), // Uses the same email/otp/purpose schema
+  authController.verifyResetOtp
+);
+
+router.post(
+  "/reset-password",
+  passwordResetLimiter,
+  validate(authValidation.resetPassword, "body"),
+  authController.resetPassword
+);
+
+// --- OAUTH / SOCIAL LOGINS (PHASE 3 - Public Routes) ---
+router.post("/google", authLimiter, authController.loginWithGoogle);
+router.post("/github", authLimiter, authController.loginWithGithub);
+
+
+// ==========================================
+// 🛡️ SECURITY BOUNDARY (Authentication Required)
+// ==========================================
+// Every route below this line MUST have a valid JWT Bearer token
+router.use(authMiddleware);
+
+// ==========================================
+// 🔴 PROTECTED ROUTES (Logged In Users Only)
+// ==========================================
+
+// --- USER CONTEXT ---
+router.get("/me", authController.getMe);
+
+// --- LOGOUT FLOWS ---
+router.post(
+  "/logout",
+  validate(sessionValidation.logoutDeviceSchema, "body"),
+  authController.logout
+);
+
+router.post(
+  "/logout-all",
+  authController.logoutAll // No body payload required for logging out everywhere
+);
+
+// --- ACCOUNT SECURITY ---
+router.post(
+  "/change-password",
+  validate(authValidation.changePassword, "body"),
+  authController.changePassword
+);
+
+// Schedules the account for the 30-day soft-delete grace period
+router.delete(
+  "/account",
+  validate(authValidation.deleteAccount, "body"),
+  authController.deleteAccount
+);
+
+
+// ==========================================
+// 🚀 FUTURE PROOFING: PHASE 2 & 3
+// ==========================================
+// --- TWO-FACTOR AUTHENTICATION (PHASE 2 - Protected Routes) ---
+router.post("/2fa/enable", authController.enableTwoFactor);
+router.post("/2fa/verify", otpLimiter, validate(authValidation.verify2FA, "body"), authController.verifyTwoFactor);
+router.post("/2fa/disable", validate(authValidation.verify2FA, "body"), authController.disableTwoFactor);
+
+module.exports = router;

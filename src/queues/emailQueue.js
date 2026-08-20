@@ -1,10 +1,7 @@
 const { Queue, Worker } = require("bullmq");
 const envConfig = require("../config/envConfig");
 const logger = require("../config/loggerConfig");
-const { sendEmail } = require("../email/mailer");
-// 🔥 User model import REMOVED to keep architecture clean and decoupled!
-
-// 🔥 NEW: Imported JOBS alongside NAMES
+const emailService = require("../services/emailService");
 const { NAMES, JOBS } = require("../constants");
 
 // Define variables in the outer scope so they can be exported at the bottom
@@ -39,60 +36,48 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
     async (job) => {
       // 🔥 UPGRADED: Added a scalable switch statement for different email templates,
       // while keeping your exact original logic as the default fallback!
+      // 🔥 UPDATED: Elegantly delegating all HTML compilation to emailService.js
       switch (job.name) {
-        case JOBS.SEND_EMAIL_DIGEST: {
-          const { email, name, count } = job.data;
-          logger.info(`📨 Processing digest email job ${job.id} for ${email}...`);
-          // You can wire up your specific digest HTML template here in the future
-          // await sendEmail({ to: email, subject: `You have ${count} unread notifications`, html: `...` });
+        case JOBS.WELCOME_EMAIL:
+          await emailService.sendWelcomeEmail(job.data);
           break;
-        }
 
-        // ==========================================
-        // 🔥 SETTINGS MODULE EMAIL JOBS
-        // ==========================================
-        case JOBS.SECURITY_ALERT_EMAIL: {
-          const { email, to, subject, html } = job.data;
-          const recipientEmail = email || to;
-          
-          logger.info(`🛡️ Processing security alert email job ${job.id} for ${recipientEmail}...`);
-          
-          if (recipientEmail) {
-            await sendEmail({
-              to: recipientEmail,
-              subject: subject || "SAMVOX: Security Settings Changed",
-              html: html || `<p>Your security settings were recently updated. If this was not you, please secure your account immediately.</p>`,
-            });
-          } else {
-            logger.error(`❌ Security alert email failed: No recipient email provided for job ${job.id}`);
-          }
+        case JOBS.OTP_EMAIL:
+          await emailService.sendOtpEmail(job.data);
           break;
-        }
 
-        case JOBS.DATA_EXPORT_EMAIL: {
-          const { email, to, downloadUrl } = job.data;
-          const recipientEmail = email || to;
-          
-          logger.info(`📦 Processing data export email job ${job.id} for ${recipientEmail}...`);
-
-          if (recipientEmail) {
-            await sendEmail({
-              to: recipientEmail,
-              subject: "SAMVOX: Your Data Export is Ready",
-              html: `<p>Your requested data archive is ready. Click <a href="${downloadUrl}">here</a> to download it. This link expires soon.</p>`,
-            });
-          } else {
-            logger.error(`❌ Data export email failed: No recipient email provided for job ${job.id}`);
-          }
+        case JOBS.PASSWORD_RESET_EMAIL:
+          await emailService.sendPasswordResetEmail(job.data);
           break;
-        }
+
+        case JOBS.SECURITY_ALERT_EMAIL:
+        case JOBS.LOGIN_ALERT_EMAIL:
+          await emailService.sendSecurityAlertEmail(job.data);
+          break;
+
+        case JOBS.ACCOUNT_DELETION_EMAIL:
+          await emailService.sendAccountDeletionEmail(job.data);
+          break;
+
+        case JOBS.ACCOUNT_RESTORED_EMAIL:
+          await emailService.sendAccountRestoredEmail(job.data);
+          break;
+
+        case JOBS.DATA_EXPORT_EMAIL:
+          await emailService.sendDataExportEmail(job.data);
+          break;
+
+        case JOBS.GROUP_INVITE_EMAIL:
+          await emailService.sendGroupInviteEmail(job.data);
+          break;
+
+        case JOBS.SEND_EMAIL_DIGEST:
+          await emailService.sendDigestEmail(job.data);
+          break;
 
         default: {
-          // EXACT ORIGINAL LOGIC (Used for general OTPs and alerts)
-          const { to, subject, html } = job.data;
-          
-          logger.info(`📨 Processing email job ${job.id} for ${to}...`);
-          await sendEmail({ to, subject, html });
+          // Backup fallback for raw HTML pushes
+          await emailService.sendCustomEmail(job.data);
           break;
         }
       }
@@ -112,24 +97,44 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
   emailQueue.on("error", (err) => logger.error(`⚠️ EmailQueue Redis Error: ${err.message}`));
 
 } else {
-  // 🔥 THE MOCK QUEUE: Redundant startup warning removed to keep the console clean
+  // 🔥 THE MOCK QUEUE: Delegates to emailService when Redis is disabled
   emailQueue = {
     add: async (jobName, data) => {
-      logger.info(`[MOCK QUEUE] Intercepted job: ${jobName}. Sending email immediately...`);
+      logger.info(`[MOCK QUEUE] Intercepted job: ${jobName}. Delegating to EmailService...`);
       try {
-        if (jobName === JOBS.SEND_EMAIL_DIGEST) {
-          logger.info(`✅ [MOCK QUEUE] Digest email processed for ${data.email}.`);
-        } else if (jobName === JOBS.SECURITY_ALERT_EMAIL) {
-          const recipient = data.email || data.to;
-          logger.info(`🛡️ [MOCK QUEUE] Security alert email simulated for ${recipient}.`);
-        } else if (jobName === JOBS.DATA_EXPORT_EMAIL) {
-          const recipient = data.email || data.to;
-          logger.info(`📦 [MOCK QUEUE] Data export email simulated for ${recipient}.`);
-        } else {
-          // EXACT ORIGINAL LOGIC
-          // Send the email directly without using Redis
-          await sendEmail({ to: data.to, subject: data.subject, html: data.html });
-          logger.info(`✅ [MOCK QUEUE] Email sent successfully.`);
+        switch (jobName) {
+          case JOBS.WELCOME_EMAIL:
+            await emailService.sendWelcomeEmail(data); break;
+            
+          case JOBS.OTP_EMAIL:
+            await emailService.sendOtpEmail(data); break;
+
+          case JOBS.PASSWORD_RESET_EMAIL:
+            await emailService.sendPasswordResetEmail(data); break;
+
+          case JOBS.SECURITY_ALERT_EMAIL:
+          case JOBS.LOGIN_ALERT_EMAIL:
+            await emailService.sendSecurityAlertEmail(data); break;
+
+          case JOBS.ACCOUNT_DELETION_EMAIL:
+            await emailService.sendAccountDeletionEmail(data); break;
+
+          case JOBS.ACCOUNT_RESTORED_EMAIL:
+            await emailService.sendAccountRestoredEmail(data); break;
+
+          case JOBS.DATA_EXPORT_EMAIL:
+            await emailService.sendDataExportEmail(data); break;
+
+          case JOBS.GROUP_INVITE_EMAIL:
+            await emailService.sendGroupInviteEmail(data); break;
+
+          // 🔥 NEW: Route the Notification Digest emails in the Mock Queue
+          case JOBS.SEND_EMAIL_DIGEST:
+            await emailService.sendDigestEmail(data); break;
+
+          default:
+            await emailService.sendCustomEmail(data);
+            break;
         }
       } catch (error) {
         logger.error(`❌ [MOCK QUEUE] Failed to send email: ${error.message}`);
