@@ -140,7 +140,6 @@ const APP_CONSTANTS = Object.freeze({
     DATA_EXPORT_COOLDOWN_HOURS: 24, // Limits data export requests to once per day
     MAX_EXPORT_FILE_AGE_DAYS: 7,
     EXPORT_RETENTION_DAYS: 7,
-    MAX_DEVICES_DISPLAYED: 20
   },
 
   // ========================

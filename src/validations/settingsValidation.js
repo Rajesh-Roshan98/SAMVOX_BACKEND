@@ -74,15 +74,13 @@ const settingsValidation = {
     typingIndicators: Joi.boolean().optional(),
     linkPreview: Joi.boolean().optional(),
     
-    // Validates against our specific wallpaper options PLUS an optional string for custom URLs
-    wallpaper: Joi.string()
-      .uri()
-      .max(APP_CONSTANTS.VALIDATION.WALLPAPER_MAX_LENGTH)
-      .optional()
-      .messages({
-        "string.uri": "Wallpaper must be a valid URL string.",
-        "string.max": `Wallpaper path cannot exceed ${APP_CONSTANTS.VALIDATION.WALLPAPER_MAX_LENGTH} characters.`,
-      }),
+    // Validates against preset options OR a valid URL string
+    wallpaper: Joi.alternatives().try(
+      Joi.string().valid(...APP_CONSTANTS.SETTINGS.WALLPAPER_OPTIONS),
+      Joi.string().uri().max(APP_CONSTANTS.VALIDATION.WALLPAPER_MAX_LENGTH)
+    ).optional().messages({
+      "alternatives.match": "Wallpaper must be a preset option or a valid URL string.",
+    }),
       
     fontSize: Joi.string().valid(...APP_CONSTANTS.SETTINGS.FONT_SIZES).optional(),
   }).min(1).messages({
@@ -141,14 +139,6 @@ const settingsValidation = {
     format: Joi.string().valid("json", "html").default("json").optional(),
   }),
 
-  // B. Revoke Specific Device Session
-  revokeDeviceSchema: Joi.object({
-    deviceId: Joi.string().min(5).max(200).required().messages({
-      "string.min": "Device ID must be at least 5 characters.",
-      "string.max": "Device ID cannot exceed 200 characters.",
-      "any.required": "Device ID is required to revoke a session."
-    })
-  }),
 };
 
 module.exports = settingsValidation;

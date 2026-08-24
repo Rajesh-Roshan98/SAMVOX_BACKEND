@@ -133,19 +133,6 @@ const requestDataExport = asyncHandler(async (req, res) => {
     .json(new ApiResponse(STATUS_CODES.ACCEPTED, result, API_MESSAGES.DATA_EXPORT_INITIATED));
 });
 
-/**
- * POST /api/v1/settings/revoke-session
- * FUTURE NEED: Remotely logs out another specific device.
- */
-const revokeSession = asyncHandler(async (req, res) => {
-  const userId = getUserId(req);
-  const result = await SettingsService.revokeSession(userId, req.body);
-
-  return res
-    .status(STATUS_CODES.OK)
-    .json(new ApiResponse(STATUS_CODES.OK, result, API_MESSAGES.SUCCESS));
-});
-
 // 🔥 Exporting matching your preferred style 
 module.exports = {
   getUserSettings,
@@ -157,5 +144,4 @@ module.exports = {
   resetSettings,
   updateDataAndStorage,
   requestDataExport,
-  revokeSession,
 };

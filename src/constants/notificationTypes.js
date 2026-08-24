@@ -52,7 +52,6 @@ const NOTIFICATION_TYPES = Object.freeze({
   PRIVACY_SETTINGS_CHANGED: "privacy_updated",    // "Privacy settings modified (e.g., Read Receipts / Last Seen)"
   TWO_FACTOR_TOGGLED: "2fa_toggled",              // "Two-Factor Authentication was enabled/disabled"
   NEW_DEVICE_LOGIN: "new_device_login",           // "New login detected on Chrome on Windows"
-  ACTIVE_SESSION_REVOKED: "session_revoked",      // "A remote session was terminated from another device"
   DATA_EXPORT_READY: "data_export_ready",         // "Your requested account data archive is ready for download"
   DATA_EXPORT_FAILED: "data_export_failed",       // "Data export generation encountered an error"
   ACCOUNT_DELETION_SCHEDULED: "account_delete_pending", // "Your account is scheduled for deletion"

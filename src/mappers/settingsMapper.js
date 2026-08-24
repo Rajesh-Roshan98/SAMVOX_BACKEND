@@ -142,16 +142,6 @@ const SettingsMapper = {
     };
   },
 
-  /**
-   * Maps the response after a device session is successfully revoked.
-   */
-  toDeviceRevocationResponse: (deviceData = {}) => {
-    return {
-      revokedDeviceId: deviceData.deviceId || null,
-      revokedAt: new Date().toISOString(),
-      status: "success"
-    };
-  }
 };
 
 module.exports = SettingsMapper;

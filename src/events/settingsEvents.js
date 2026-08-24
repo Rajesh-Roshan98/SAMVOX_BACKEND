@@ -105,17 +105,6 @@ const registerSettingsEvents = (eventBus) => {
     }
   });
 
-  // Reused USER constants for core session/account actions
-  eventBus.onUnique(EVENT_CONSTANTS.USER.SESSION_TERMINATED, async (payload) => {
-    try {
-      // payload expects: { userId, deviceId, timestamp }
-      SettingsEmitters.emitForceLogout(payload.deviceId);
-      logger.info(`🚫 Device session ${payload.deviceId} revoked for user ${payload.userId}`);
-    } catch (error) {
-      logger.error(`❌ Error in USER.SESSION_TERMINATED event: ${error?.message || String(error)}`);
-    }
-  });
-
   /**
    * ==========================================
    * 🔥 Phase 4: Future BullMQ Background Jobs

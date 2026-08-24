@@ -168,7 +168,7 @@ const SettingsService = {
         STATUS_CODES.NOT_FOUND,
         "Failed to reset settings.",
         [],
-        ERROR_CODES.SETTINGS_004 || "SETTINGS_004"
+        ERROR_CODES.SETTINGS_004
       );
     }
 
@@ -253,7 +253,7 @@ const SettingsService = {
         STATUS_CODES.TOO_MANY_REQUESTS,
         "Data export requested too recently. You can request an export once every 24 hours.",
         [],
-        ERROR_CODES.SETTINGS_005 || "SETTINGS_005"
+        ERROR_CODES.SETTINGS_005
       );
     }
 
@@ -275,36 +275,6 @@ const SettingsService = {
       format,
       requestedAt: new Date().toISOString(),
     });
-  },
-
-  /**
-   * Revokes a target device session remotely.
-   */
-  revokeSession: async (userId, bodyData = {}) => {
-    // 🔥 DTO WIRED IN
-    const sanitizedData = SettingsDTO.revokeDeviceDto(bodyData);
-    const deviceId = sanitizedData.deviceId;
-
-    if (!userId || !deviceId) {
-      throw new ApiError(
-        STATUS_CODES.BAD_REQUEST,
-        "User ID and Device ID are required.",
-        [],
-        ERROR_CODES.SETTINGS_002
-      );
-    }
-
-    // Trigger Session Termination Event (Fires Force Logout Socket)
-    eventBus.emit(EVENT_CONSTANTS.USER.SESSION_TERMINATED, {
-      userId,
-      deviceId,
-      timestamp: new Date().toISOString(),
-    });
-
-    logger.info(`🚫 Remote session ${deviceId} revoked for user: ${userId}`);
-    
-    // 🔥 MAPPER WIRED IN
-    return SettingsMapper.toDeviceRevocationResponse({ deviceId });
   },
 
   // ==========================================

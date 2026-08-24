@@ -85,12 +85,11 @@ const ERROR_CODES = Object.freeze({
   // 🔥 FUTURE-PROOF SETTINGS ERRORS
   SETTINGS_004: "SETTINGS_RESET_FAILED",         // Resetting to default parameters failed
   SETTINGS_005: "DATA_EXPORT_RATE_LIMITED",       // User requested data export too frequently
-  SETTINGS_006: "TWO_FACTOR_REQUIRED",           // Updating security settings requires 2FA confirmation
-  SETTINGS_007: "INVALID_THEME_SELECTION",        // Invalid theme value provided
-  SETTINGS_008: "INVALID_PRIVACY_OPTION",        // Invalid privacy visibility level selected
-  SETTINGS_009: "DATA_EXPORT_IN_PROGRESS",        // Export job is already running for user
-  SETTINGS_010: "CLEAR_CACHE_FAILED",            // Failed to purge local/Redis client cache
-  SETTINGS_011: "SETTINGS_FEATURE_DISABLED",      // Admin feature flag disabled this setting section
+  SETTINGS_006: "INVALID_THEME_SELECTION",        // Invalid theme value provided
+  SETTINGS_007: "INVALID_PRIVACY_OPTION",        // Invalid privacy visibility level selected
+  SETTINGS_008: "DATA_EXPORT_IN_PROGRESS",        // Export job is already running for user
+  SETTINGS_009: "CLEAR_CACHE_FAILED",            // Failed to purge local/Redis client cache
+  SETTINGS_010: "SETTINGS_FEATURE_DISABLED",      // Admin feature flag disabled this setting section
   
   // ==========================================
   // 🔥 Message Module Specific Error Codes

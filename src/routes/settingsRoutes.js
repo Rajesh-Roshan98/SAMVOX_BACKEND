@@ -75,11 +75,4 @@ router.post(
   settingsController.requestDataExport
 );
 
-// POST /api/settings/revoke-session - Remotely revoke a specific active device session
-router.post(
-  "/revoke-session",
-  validate(settingsValidation.revokeDeviceSchema),
-  settingsController.revokeSession
-);
-
 module.exports = router;

@@ -116,13 +116,6 @@ const SettingsDTO = {
     return pickDefined(data, ["format"]);
   },
 
-  /**
-   * Sanitizes payload for Revoking a Device Session
-   */
-  revokeDeviceDto: (data = {}) => {
-    return pickDefined(data, ["deviceId"]);
-  },
-
   // ==========================================
   // OUTPUT DTO (For sanitizing responses before sending to client)
   // Note: Detailed output mapping also happens in mappers/settingsMapper.js

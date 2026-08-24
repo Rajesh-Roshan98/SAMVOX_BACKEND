@@ -40,23 +40,7 @@ const SettingsEmitters = {
     logger.info(`📡 Broadcasting PRIVACY SYNC to user: ${userId}`);
     socketHelpers.emitToUser(userId, SOCKET_EVENTS?.SETTINGS?.PRIVACY_UPDATED || "settings:privacy_updated", payload);
   },
-
-  // ==========================================
-  // 🔥 Phase 3: Security & Sessions
-  // ==========================================
-
-  emitForceLogout: (deviceId) => {
-    if (!deviceId) return;
-    // Updated to underscore convention to match your Socket Registry
-    const sessionRoom = `session_${deviceId.toString()}`;
-    const payload = {
-      deviceId: deviceId.toString(),
-      reason: "Session terminated remotely",
-      timestamp: new Date().toISOString(),
-    };
-    logger.info(`📡 Broadcasting FORCE LOGOUT to room: ${sessionRoom}`);
-    socketHelpers.emitToRoom(sessionRoom, SOCKET_EVENTS?.USER?.FORCE_LOGOUT || "user:force_logout", payload);
-  },
+  
 };
 
 module.exports = SettingsEmitters;
