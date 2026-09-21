@@ -9,6 +9,7 @@ const setupChatIndexes = require("../indexes/chatIndexes");
 const setupMessageIndexes = require("../indexes/messageIndexes");
 const setupGroupIndexes = require("../indexes/groupIndexes");
 const setupSettingsIndexes = require("../indexes/settingsIndexes");
+const setupNotificationIndexes = require("../indexes/notificationIndexes"); // 🔥 INJECTED NOTIFICATION INDEXES
 
 // 📦 Models
 const User = require("../../models/User");
@@ -18,8 +19,17 @@ const Chat = require("../../models/Chat");
 const Message = require("../../models/Message");
 const Group = require("../../models/Group");
 const Settings = require("../../models/Settings");
+const Notification = require("../../models/Notification"); // 🔥 INJECTED NOTIFICATION MODEL
 
-const { ROLES, MESSAGE_TYPES, APP_CONSTANTS } = require("../../constants");
+const { 
+  ROLES, 
+  MESSAGE_TYPES, 
+  APP_CONSTANTS,
+  NOTIFICATION_TYPES,
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_PRIORITIES,
+  NOTIFICATION_STATUS
+} = require("../../constants");
 
 const seedDatabase = async () => {
   try {
@@ -35,6 +45,7 @@ const seedDatabase = async () => {
     await setupMessageIndexes(mongoose);
     await setupGroupIndexes(mongoose);
     await setupSettingsIndexes(mongoose);
+    await setupNotificationIndexes(mongoose); // 🔥 BUILD NOTIFICATION INDEXES
 
     // 3. Clear existing development data (WARNING: Ensure you don't run this in production!)
     if (process.env.NODE_ENV === "development") {
@@ -46,6 +57,7 @@ const seedDatabase = async () => {
       await Message.deleteMany({});
       await Group.deleteMany({});
       await Settings.deleteMany({});
+      await Notification.deleteMany({}); // 🔥 CLEAR OLD NOTIFICATIONS
 
       // 4. Create a default Admin User
       const salt = await bcrypt.genSalt(10);
@@ -319,6 +331,104 @@ const seedDatabase = async () => {
       await groupChat.save();
       
       console.log("✉️ Seeded messages and Conversation Containers successfully.");
+
+      // ==========================================
+      // 🔥 NEW: GENERATE NOTIFICATIONS DUMMY DATA
+      // ==========================================
+      console.log("🔔 Generating test notifications for development...");
+
+      await Notification.insertMany([
+        // 1. Direct Message Notification (Chat Category)
+        {
+          recipientId: users[0]._id,
+          senderId: users[3]._id,
+          type: NOTIFICATION_TYPES.NEW_MESSAGE,
+          category: NOTIFICATION_CATEGORIES.CHAT,
+          priority: NOTIFICATION_PRIORITIES.NORMAL,
+          status: NOTIFICATION_STATUS.UNREAD,
+          title: "Mahesh Kumar Dakua",
+          body: "Have you finalized the Isolation Forest implementation for the anomaly detection?",
+          targetId: directChat._id,
+          targetModel: "Chat",
+          data: { messageId: messages[0]._id },
+          isRead: false,
+          isDelivered: true,
+          deliveredAt: new Date(),
+          groupKey: `chat_${directChat._id}`
+        },
+        // 2. Mention Notification in Group Poll (Group Category)
+        {
+          recipientId: users[1]._id,
+          senderId: users[0]._id,
+          type: NOTIFICATION_TYPES.USER_MENTIONED,
+          category: NOTIFICATION_CATEGORIES.GROUP,
+          priority: NOTIFICATION_PRIORITIES.HIGH,
+          status: NOTIFICATION_STATUS.UNREAD,
+          title: "Cloud Security & UBA Research",
+          body: "Rajesh Roshan mentioned you in a poll.",
+          targetId: groupChat._id,
+          targetModel: "Chat",
+          data: { messageId: messages[4]._id, groupId: projectGroup._id },
+          isRead: false,
+          isDelivered: true,
+          deliveredAt: new Date(),
+          groupKey: `group_${projectGroup._id}`
+        },
+        // 3. Group Membership Add Notification (Group Category - Already Read)
+        {
+          recipientId: users[2]._id,
+          senderId: users[0]._id,
+          type: NOTIFICATION_TYPES.ADDED_TO_GROUP,
+          category: NOTIFICATION_CATEGORIES.GROUP,
+          priority: NOTIFICATION_PRIORITIES.NORMAL,
+          status: NOTIFICATION_STATUS.READ,
+          title: "Group Invitation",
+          body: "You were added to 'Cloud Security & UBA Research' by Rajesh Roshan.",
+          targetId: projectGroup._id,
+          targetModel: "Group",
+          data: { groupId: projectGroup._id },
+          isRead: true,
+          readAt: new Date(),
+          isDelivered: true,
+          deliveredAt: new Date()
+        },
+        // 4. Security Alert Notification (Security Category)
+        {
+          recipientId: users[0]._id,
+          senderId: adminUser._id,
+          type: NOTIFICATION_TYPES.SECURITY_ALERT,
+          category: NOTIFICATION_CATEGORIES.SECURITY,
+          priority: NOTIFICATION_PRIORITIES.CRITICAL,
+          status: NOTIFICATION_STATUS.UNREAD,
+          title: "New Device Login Detected",
+          body: "A new login was recorded from Chrome on Windows.",
+          targetId: users[0]._id,
+          targetModel: "User",
+          data: { ip: "127.0.0.1", device: "Desktop Chrome" },
+          isRead: false,
+          isDelivered: true,
+          deliveredAt: new Date()
+        },
+        // 5. System Announcement Notification (System Category)
+        {
+          recipientId: users[0]._id,
+          senderId: adminUser._id,
+          type: NOTIFICATION_TYPES.SYSTEM_ANNOUNCEMENT,
+          category: NOTIFICATION_CATEGORIES.SYSTEM,
+          priority: NOTIFICATION_PRIORITIES.LOW,
+          status: NOTIFICATION_STATUS.UNREAD,
+          title: "SAMVOX Platform Update",
+          body: "Notification and real-time streaming modules are now live!",
+          targetId: adminUser._id,
+          targetModel: "User",
+          data: { version: "v1.2.0" },
+          isRead: false,
+          isDelivered: true,
+          deliveredAt: new Date()
+        }
+      ]);
+
+      console.log("✅ Seeded test notifications successfully.");
     }
 
     console.log("🎉 Seeding completed successfully!");

@@ -53,6 +53,7 @@ const SettingsDTO = {
       "mentionNotifications",
       "emailNotifications",
       "securityAlerts",
+      "reEngagementEmails", // 🔥 Whitelist 7-day digest email toggle
       "sound",
       "vibration",
       "showPreview"

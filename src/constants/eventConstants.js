@@ -128,12 +128,39 @@ const EVENT_CONSTANTS = Object.freeze({
   },
 
   // ==========================================
-  // Notification Events
+  // Notification Events (Internal EventBus)
   // ==========================================
   NOTIFICATION: {
-    CREATE: "internal:notification:create",
+    // Fired when a new notification is generated in the database.
+    // Role: Triggers real-time WebSocket pushes (notification:new), increments unread badge counts, and enqueues external push/email jobs.
+    CREATED: "internal:notification:created",
+
+    // Fired when a user reads a single notification.
+    // Role: Syncs the read state to all other active devices/tabs of the user and decrements the unread count by 1.
     READ: "internal:notification:read",
-    CLEARED: "internal:notification:cleared",
+
+    // Fired when a user bulk-marks a selected array of notifications as read.
+    // Role: Allows atomic cache invalidation and a single batched WebSocket sync instead of flooding the network with multiple single-read events.
+    READ_MANY: "internal:notification:read_many",
+
+    // Fired when the user clicks "Mark all as read" across their entire inbox.
+    // Role: Immediately resets the user's unread counter cache to 0 and broadcasts a global badge reset event across all connected clients.
+    ALL_READ: "internal:notification:all_read",
+
+    // Fired when a single notification is soft-deleted by the user.
+    // Role: Instructs active frontend views to remove the item from the notification tray and updates unread badge counts if the deleted item was unread.
+    DELETED: "internal:notification:deleted",
+
+    // Fired when multiple notifications are selected and deleted in a batch operation.
+    // Role: Performs a single batched UI removal and cache refresh across all active devices without duplicate database lookups.
+    DELETED_MANY: "internal:notification:deleted_many",
+
+    // Fired when a notification is confirmed delivered to the recipient client device or external push gateway.
+    // Role: Updates delivery timestamps (deliveredAt) and delivery tracking status (isDelivered) for transport acknowledgment.
+    DELIVERED: "internal:notification:delivered",
+
+    // 🔥 7-Day Inactivity Digest Event (Rules 1 - 11)
+    DIGEST_GENERATED: "internal:notification:digest_generated",
   },
 
   // ==========================================
@@ -141,6 +168,7 @@ const EVENT_CONSTANTS = Object.freeze({
   // ==========================================
   SYSTEM: {
     ERROR: "internal:system:error",
+    TRIGGER_INACTIVITY_DIGEST_CRON: "internal:system:trigger_inactivity_digest_cron",
   }
 });
 

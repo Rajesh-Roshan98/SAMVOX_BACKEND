@@ -83,7 +83,12 @@ const settingsSchema = new mongoose.Schema(
       },
       securityAlerts: {
         type: Boolean,
-        default: APP_CONSTANTS.DEFAULTS.SETTINGS.notifications.securityAlerts,
+        default: APP_CONSTANTS.DEFAULTS.SETTINGS.notifications.securityAlerts,  // 🔒 Mandatory security alerts
+      },
+      // 🔥 NEW: 7-Day Inactivity & Activity Digest Email Toggle (Rule 6)
+      reEngagementEmails: {
+        type: Boolean,
+        default: APP_CONSTANTS.DEFAULTS.SETTINGS.notifications.reEngagementEmails ?? true,
       },
       sound: {
         type: Boolean,

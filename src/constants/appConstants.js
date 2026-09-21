@@ -109,6 +109,30 @@ const APP_CONSTANTS = Object.freeze({
   },
 
   // ========================
+  // NOTIFICATION MODULE CONSTANTS
+  // ========================
+  NOTIFICATION: {
+    DEFAULT_PRIORITY: "NORMAL",
+    MAX_TITLE_LENGTH: 120,
+    MAX_BODY_LENGTH: 500,
+    DEFAULT_PAGE_LIMIT: 20,
+    MAX_PAGE_LIMIT: 100,
+    MAX_BATCH_IDS_LIMIT: 500,        // Max notification IDs in a single bulk operation
+    DUPLICATE_THROTTLE_SECONDS: 60,   // Aggregation window for rapid duplicate notifications
+    RETENTION_DAYS: 30,               // Soft-deleted/read notification retention before cleanup
+    EXPIRY_DAYS: 90,                  // Default TTL expiry for general alerts
+
+    // 🔥 7-Day Inactivity & Re-Engagement Digest Email Rules (Rules 1, 8, 11)
+    RE_ENGAGEMENT: {
+      INACTIVITY_DAYS: 7,             // Minimum days since lastSeen (>= 7 days)
+      COOLDOWN_DAYS: 7,               // Minimum wait between emails to prevent spam
+      MAX_EMAILS_PER_MONTH: 4,        // Hard safety cap per 30-day window
+      ROLLING_WINDOW_DAYS: 30,        // Window for resetting monthly counter
+      MAX_SUMMARY_ITEMS: 5,           // Number of missed activity snippets in email
+    }
+  },
+
+  // ========================
   // USER MODULE CONSTANTS
   // ========================
   USER: {
@@ -164,7 +188,8 @@ const APP_CONSTANTS = Object.freeze({
         groupNotifications: true,
         mentionNotifications: true,
         emailNotifications: true,
-        securityAlerts: true,
+        securityAlerts: true,          // 🔒 Critical Security Alert (Non-toggleable)
+        reEngagementEmails: true,      // 🔥 7-day inactivity digest toggle (Rule 6)
         sound: true,
         vibration: true,
         showPreview: true,
@@ -239,6 +264,11 @@ const APP_CONSTANTS = Object.freeze({
     USER_SEARCH_MAX_LENGTH: 50,
     STATUS_MESSAGE_MAX_LENGTH: 100,
 
+    // Notification Module Validations
+    NOTIFICATION_TITLE_MAX_LENGTH: 120,
+    NOTIFICATION_BODY_MAX_LENGTH: 500,
+    NOTIFICATION_BATCH_MAX_COUNT: 500,
+
     // 🔥 NEW: Message Module Limits
     MESSAGE_MAX_LENGTH: 5000,
     POLL_MIN_OPTIONS: 2,
@@ -275,6 +305,7 @@ const APP_CONSTANTS = Object.freeze({
     TYPING_THROTTLE_SECONDS: 5, // 🔥 NEW: Lock time for typing events
     // 🔥 SETTINGS SOCKET RATE LIMITS
     SETTINGS_UPDATE_LIMIT: 30, // Max 30 settings update toggles per 1-minute window
+    NOTIFICATION_ACTION_LIMIT: 60,
   },
 
   SOCKET_ROOMS: {

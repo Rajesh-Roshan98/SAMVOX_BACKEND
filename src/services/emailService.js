@@ -418,7 +418,7 @@ const EmailService = {
     }
   },
 
-  sendDigestEmail: async ({ email, name, count }) => {
+  sendDigestEmail: async ({ email, name, count, breakdown = {}, highlights = [] }) => {
     // 1. Validation check (400 - Client/Caller mistake)
     if (!email || !name || count === undefined || count === null) {
       throw new ApiError(
@@ -434,7 +434,7 @@ const EmailService = {
     let html;
 
     try {
-      ({ subject, html } = notificationTemplate({ name, count }));
+      ({ subject, html } = notificationTemplate({ name, count, breakdown, highlights }));
     } catch (err) {
       logger.error(`Template Render Error (Digest Notification): ${err.message}`);
       throw new ApiError(

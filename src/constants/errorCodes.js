@@ -110,6 +110,17 @@ const ERROR_CODES = Object.freeze({
   
   // Phase 3: Expiration & Advanced
   MESSAGE_010: "MESSAGE_EXPIRED",            // (410 GONE) Disappearing message TTL expired
+
+  // ==========================================
+  // 🔥 Notification Module Errors
+  // ==========================================
+  NTF_001: "NOTIFICATION_NOT_FOUND",            // Notification ID does not exist in DB
+  NTF_002: "NOTIFICATION_ALREADY_READ",          // Attempting to mark an already read notification
+  NTF_003: "UNAUTHORIZED_NOTIFICATION_ACCESS",   // IDOR protection: User attempting to access another user's notification
+  NTF_004: "NOTIFICATION_DELETED",               // Target notification has already been soft-deleted
+  NTF_005: "INVALID_NOTIFICATION_TYPE",          // Payload failed notification type validation
+  NTF_006: "NO_NOTIFICATIONS_SELECTED",          // Empty array passed to batch mark-read or batch delete
+  NTF_007: "NOTIFICATION_RECIPIENT_REQUIRED",    // System/Internal error: Recipient ID missing on creation
   
   // Chat/Group Errors
   CHAT_001: "CHAT_NOT_FOUND",

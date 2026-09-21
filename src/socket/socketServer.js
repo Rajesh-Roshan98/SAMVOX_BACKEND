@@ -8,6 +8,7 @@ const typingHandler = require("./handlers/typingHandler");
 const seenHandler = require("./handlers/seenHandler");
 const messageHandler = require("./handlers/messageHandler");
 const groupHandler = require("./handlers/groupHandler");
+const notificationHandler = require("./handlers/notificationHandler");
 const logger = require("../config/loggerConfig");
 
 let io;
@@ -71,6 +72,7 @@ const initializeSocketServer = (httpServer) => {
     seenHandler(io, socket);
     messageHandler(io, socket);
     groupHandler(io, socket);
+    notificationHandler(io, socket);
     
     // Handle Disconnects safely with reason tracking
     socket.on("disconnect", (reason) => {

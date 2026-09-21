@@ -134,6 +134,27 @@ const API_MESSAGES = Object.freeze({
   TWO_FACTOR_ENABLED: "Two-factor authentication enabled successfully.",
   TWO_FACTOR_DISABLED: "Two-factor authentication disabled successfully.",
 
+  // ==========================================
+  // Notification Module
+  // ==========================================
+  NOTIFICATION_CREATED: "Notification created successfully.",
+  NOTIFICATIONS_FETCHED: "Notifications retrieved successfully.",
+  NOTIFICATION_FETCHED: "Notification retrieved successfully.",
+  NOTIFICATION_READ: "Notification marked as read.",
+  ALL_NOTIFICATIONS_READ: "All notifications marked as read.",
+  NOTIFICATIONS_READ_MANY: "Selected notifications marked as read.",
+  NOTIFICATION_DELETED: "Notification deleted successfully.",
+  NOTIFICATIONS_DELETED: "Selected notifications deleted successfully.",
+  UNREAD_COUNT_FETCHED: "Unread notification count retrieved successfully.",
+
+  // Notification Authorization & State Errors
+  NOTIFICATION_NOT_FOUND: "Notification not found.",
+  NOTIFICATION_ALREADY_READ: "Notification is already marked as read.",
+  NOTIFICATION_ACCESS_DENIED: "Unauthorized: You do not have permission to access this notification.",
+  NOTIFICATION_ALREADY_DELETED: "Notification has already been deleted.",
+  INVALID_NOTIFICATION_TYPE: "Invalid notification type provided.",
+  NO_NOTIFICATIONS_SELECTED: "No notification IDs provided for batch operation.",
+
   // Message Module
   SENT: "Message sent successfully",
   FETCHED: "Messages fetched successfully",
@@ -219,6 +240,8 @@ const API_MESSAGES = Object.freeze({
     AVATAR_TOO_LONG: (max) => `Avatar URL cannot exceed ${max} characters`,
     COVER_IMAGE_TOO_LONG: (max) => `Cover image URL cannot exceed ${max} characters`,
     STATUS_MESSAGE_TOO_LONG: (max) => `Status message cannot exceed ${max} characters`,
+    NOTIFICATION_TITLE_TOO_LONG: (max) => `Notification title cannot exceed ${max} characters`,
+    NOTIFICATION_BODY_TOO_LONG: (max) => `Notification body cannot exceed ${max} characters`,
   }),
 
   // Dynamic Permission Errors
@@ -260,6 +283,8 @@ const API_MESSAGES = Object.freeze({
   USER_RATE_LIMIT: "Too many user-related requests. Please slow down.",
   SETTINGS_RATE_LIMIT: "Too many settings updates. Please wait a moment and try again.",
   DATA_EXPORT_RATE_LIMIT: "Data export request limit reached. You can only request data archives periodically.",
+  READ_NOTIFICATION_LIMIT: "Too many notification read requests. Please slow down.",
+  DELETE_NOTIFICATION_LIMIT: "Too many notification deletion requests. Please slow down.",
   CONNECTION_RATE_LIMIT: "Rate limit exceeded: Too many connection attempts.",
   SOCKET_RATE_LIMIT: "You are sending requests too quickly. Please slow down.",
   

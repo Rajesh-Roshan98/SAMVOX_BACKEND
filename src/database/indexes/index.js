@@ -7,6 +7,7 @@ const setupAuthIndexes = require("./authIndexes");
 const setupChatIndexes = require("./chatIndexes");
 const setupGroupIndexes = require("./groupIndexes");
 const setupMessageIndexes = require("./messageIndexes");
+const setupNotificationIndexes = require("./notificationIndexes");
 const setupSettingsIndexes = require("./settingsIndexes");
 const setupUserIndexes = require("./userIndexes");
 
@@ -25,6 +26,7 @@ const initializeIndexes = async () => {
     await setupGroupIndexes(mongoose);
     await setupMessageIndexes(mongoose);
     await setupSettingsIndexes(mongoose);
+    await setupNotificationIndexes(mongoose);
 
     logger.info("✅ All database indexes synced successfully.");
   } catch (error) {

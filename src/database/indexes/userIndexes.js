@@ -30,6 +30,19 @@ const setupUserIndexes = async (mongoose) => {
   await collection.createIndex({ presenceStatus: 1, isOnline: 1, isDeleted: 1 });
   await collection.createIndex({ lastSeen: -1 });
 
+  // 🔥 3b. 7-Day Inactivity & Re-Engagement Candidate Scanner Index (Rules 1, 4, 5, 8)
+  // Optimizes the daily 09:00 UTC cron scan to quickly fetch eligible inactive users
+  await collection.createIndex(
+    { 
+      isDeleted: 1, 
+      isActive: 1, 
+      isEmailVerified: 1, 
+      lastSeen: 1,
+      lastReEngagementEmailSentAt: 1
+    },
+    { name: "inactive_reengagement_scanner_idx" }
+  );
+
   // 4. Relationships & Contact Arrays Indexing
   // Indexing subdocument arrays for instant lookup during blocking/muting & contact queries
   await collection.createIndex({ blockedUsers: 1 });

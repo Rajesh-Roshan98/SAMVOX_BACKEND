@@ -70,7 +70,8 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
         case JOBS.GROUP_INVITE_EMAIL:
           await emailService.sendGroupInviteEmail(job.data);
           break;
-
+        
+        // 🔥 7-Day Inactivity & Activity Digest Email Worker
         case JOBS.SEND_EMAIL_DIGEST:
           await emailService.sendDigestEmail(job.data);
           break;

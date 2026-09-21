@@ -36,7 +36,9 @@ const cacheKeys = {
     `user:recent_contacts:${userId}`,
     `user:suggestions:${userId}`,
     `user:${userId}:groups`,
-    `chat:list:${userId}`
+    `chat:list:${userId}`,
+    `notification:unread_count:${userId}:*`,
+    `notification:list:${userId}:*`
   ],
 
   USER_SESSIONS: (userId) => `auth:sessions:${userId}`,
@@ -53,6 +55,27 @@ const cacheKeys = {
   // ==========================================
   USER_SETTINGS_PRIVACY: (userId) => `user:settings:privacy:${userId}`,
   DATA_EXPORT_COOLDOWN: (userId) => `settings:export_cooldown:${userId}`,
+
+  // ==========================================
+  // 🔥 NOTIFICATION MODULE CACHE KEYS (Section 14)
+  // ==========================================
+  NOTIFICATION_UNREAD_COUNT: (userId, category = "all") => `notification:unread_count:${userId}:${category}`,
+  NOTIFICATION_LIST: (userId, page = 1, limit = 20, category = "all") => `notification:list:${userId}:cat:${category}:p:${page}:l:${limit}`,
+  NOTIFICATION_LIST_PATTERN: (userId) => `notification:list:${userId}:*`,
+  NOTIFICATION_CATEGORY_BREAKDOWN: (userId) => `notification:breakdown:${userId}`,
+
+  // ==========================================
+  // 🔥 WebRTC Calling Module Keys (100% Free Peer-to-Peer)
+  // ==========================================
+  CALL_SESSION: (callId) => `call:session:${callId}`,
+  USER_ACTIVE_CALL: (userId) => `user:active_call:${userId}`,
+  SOCKET_CALL_LIMIT: (userId) => `ratelimit:socket_call:${userId}`,
+
+  // ==========================================
+  // 🔥 Worker & Background Safety Keys
+  // ==========================================
+  NOTIFICATION_IDEMPOTENCY: (key) => `notif:idempotency:${key}`,
+  USER_LIVE_LOCATION: (userId) => `location:live:${userId}`,
 
   // ==========================================
   // Chat & Group Metadata Keys
@@ -88,6 +111,10 @@ const cacheKeys = {
   SOCKET_SEEN_LIMIT: (userId) => `ratelimit:socket_seen:${userId}`,
   SOCKET_TYPING_LIMIT: (userId) => `ratelimit:socket_typing:${userId}`,
   SOCKET_REACTION_LIMIT: (userId) => `ratelimit:socket_reaction:${userId}`,
+  SOCKET_NOTIFICATION_LIMIT: (userId) => `ratelimit:socket_notif:${userId}`,
+  READ_NOTIFICATION_LIMIT: (userId) => `ratelimit:notif_read:${userId}`,
+  DELETE_NOTIFICATION_LIMIT: (userId) => `ratelimit:notif_del:${userId}`,
+  NOTIFICATION_DEBOUNCE_LOCK: (recipientId, groupKey) => `notif_lock:${recipientId}:${groupKey}`,
   SEEN_DEBOUNCE_LOCK: (userId, targetId) => `seen_lock:${userId}:${targetId}`,
   TYPING_THROTTLE_LOCK: (userId, targetId) => `typing:${userId}:${targetId}`,
 };

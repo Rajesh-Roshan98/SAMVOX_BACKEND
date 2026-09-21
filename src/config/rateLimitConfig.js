@@ -80,6 +80,21 @@ const rateLimitConfig = Object.freeze({
     max: 3,                        // Max 3 data archive generation requests per day
   }),
   
+  notification: Object.freeze({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 120,                 // Max 120 general notification queries per 15 mins
+  }),
+
+  readNotification: Object.freeze({
+    windowMs: 60 * 1000,      // 1 minute
+    max: 100,                 // Max 100 mark-read operations per minute per user
+  }),
+
+  deleteNotification: Object.freeze({
+    windowMs: 60 * 1000,      // 1 minute
+    max: 50,                  // Max 50 soft-delete/clear operations per minute per user
+  }),
+  
 });
 
 module.exports = rateLimitConfig;

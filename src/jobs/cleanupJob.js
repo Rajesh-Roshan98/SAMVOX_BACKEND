@@ -54,7 +54,8 @@ const startCleanupJob = () => {
           User.deleteMany({ _id: { $in: unverifiedIds } }),
           Settings.deleteMany({ userId: { $in: unverifiedIds } }),
           Session.deleteMany({ userId: { $in: unverifiedIds } }),
-          Otp.deleteMany({ userId: { $in: unverifiedIds } })
+          Otp.deleteMany({ userId: { $in: unverifiedIds } }),
+          Notification.deleteMany({ recipientId: { $in: unverifiedIds } })
         ]);
         
         logger.info(`✅ [CRON] Cleanup complete: Purged ${unverifiedIds.length} unverified zombie accounts and their associated settings, sessions, and OTPs.`);
@@ -92,7 +93,7 @@ const startCleanupJob = () => {
           User.deleteMany({ _id: { $in: expiredIds } }),
           Settings.deleteMany({ userId: { $in: expiredIds } }),
           Session.deleteMany({ userId: { $in: expiredIds } }),
-          Notification.deleteMany({ recipient: { $in: expiredIds } }),
+          Notification.deleteMany({ recipientId: { $in: expiredIds } }),
           Otp.deleteMany({ $or: [{ userId: { $in: expiredIds } }, { email: { $in: expiredEmails } }] })
         ]);
         
@@ -141,12 +142,17 @@ const startCleanupJob = () => {
       
       // 🔥 NEW: Purge old read notifications (Older than 30 days)
       const thirtyDaysAgo = dateHelpers.subtractDays(30);
+      const now = new Date();
+
       const notificationResult = await Notification.deleteMany({
-        isRead: true,
-        createdAt: { $lt: thirtyDaysAgo }
+        $or: [
+          { isDeleted: true, deletedAt: { $lte: thirtyDaysAgo } },
+          { isRead: true, createdAt: { $lt: thirtyDaysAgo } },
+          { expiresAt: { $exists: true, $ne: null, $lte: now } }
+        ]
       });
       if (notificationResult.deletedCount > 0) {
-        logger.info(`✅ [CRON] Purged ${notificationResult.deletedCount} old read notifications.`);
+        logger.info(`✅ [CRON] Purged ${notificationResult.deletedCount} expired, soft-deleted, and stale read notifications.`);
       }
 
       // ==========================================

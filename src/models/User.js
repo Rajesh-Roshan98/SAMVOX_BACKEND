@@ -210,7 +210,25 @@ const userSchema = new mongoose.Schema(
       default: false,
     },
 
-    deletionScheduledAt: { type: Date, default: null }
+    deletionScheduledAt: { type: Date, default: null },
+
+    // ==========================================
+    // 🔥 Re-Engagement & 7-Day Inactivity Digest Tracking (Rules 8, 9, 10, 11)
+    // ==========================================
+    lastReEngagementEmailSentAt: {
+      type: Date,
+      default: null,
+    },
+
+    reEngagementEmailCount: {
+      type: Number,
+      default: 0,
+    },
+
+    reEngagementCountResetAt: {
+      type: Date,
+      default: null,
+    },
   },
   { 
     timestamps: true,
@@ -272,6 +290,33 @@ userSchema.methods.isPasswordChangedAfter = function (JWTTimestamp) {
 userSchema.methods.isDeviceTrusted = function (deviceId) {
   if (!deviceId || !Array.isArray(this.trustedDevices)) return false;
   return this.trustedDevices.some((d) => d.deviceId === deviceId);
+};
+
+// 🔥 Evaluates baseline user eligibility for 7-day inactivity digest
+userSchema.methods.isEligibleForReEngagement = function () {
+  const maxEmails = APP_CONSTANTS.NOTIFICATION.RE_ENGAGEMENT?.MAX_EMAILS_PER_MONTH || 4;
+  const cooldownDays = APP_CONSTANTS.NOTIFICATION.RE_ENGAGEMENT?.COOLDOWN_DAYS || 7;
+  const cooldownMs = cooldownDays * 24 * 60 * 60 * 1000;
+
+  // Account must be verified, active, not soft-deleted, and not scheduled for deletion
+  if (!this.isEmailVerified || !this.isActive || this.isDeleted || this.deletionScheduledAt) {
+    return false;
+  }
+
+  // Check 30-day rate limit count
+  if (this.reEngagementEmailCount >= maxEmails) {
+    return false;
+  }
+
+  // Check 7-day cooldown since last email
+  if (this.lastReEngagementEmailSentAt) {
+    const elapsed = Date.now() - this.lastReEngagementEmailSentAt.getTime();
+    if (elapsed < cooldownMs) {
+      return false;
+    }
+  }
+
+  return true;
 };
 
 module.exports = mongoose.model("User", userSchema);

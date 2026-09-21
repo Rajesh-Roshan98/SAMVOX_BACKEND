@@ -377,6 +377,75 @@ const UserRepository = {
       { $pull: { trustedDevices: { deviceId } } },
       { new: true, lean: true }
     );
+  },
+
+  // ==========================================
+  // 🔥 RE-ENGAGEMENT & 7-DAY INACTIVITY EMAIL HELPERS
+  // ==========================================
+
+  /**
+   * Finds candidate users inactive for >= inactivityCutoffDate who are eligible for digest scan.
+   * Enforces Rules 1, 4, 5, and account safety.
+   * @param {Date} inactivityCutoffDate - (e.g. Date.now() - 7 days)
+   * @param {Number} [limit=100] - Batch size to prevent memory spikes
+   */
+  findInactiveCandidates: async (inactivityCutoffDate, limit = 100) => {
+    return await User.find({
+      isDeleted: false,
+      deletionScheduledAt: null,
+      isActive: true,
+      isEmailVerified: true,
+      lastSeen: { $ne: null, $lte: inactivityCutoffDate }
+    })
+      .select("_id name username email lastSeen lastReEngagementEmailSentAt reEngagementEmailCount reEngagementCountResetAt")
+      .limit(limit);
+  },
+
+  /**
+   * Atomically records that a re-engagement email was sent.
+   * Increments email count and sets 30-day reset window if not already set (Rule 11).
+   * @param {String} userId - User ObjectId
+   * @param {Date} sentAt - Timestamp when the email was queued/sent
+   */
+  updateReEngagementSentState: async (userId, sentAt = new Date()) => {
+    const thirtyDaysFromNow = new Date(sentAt.getTime() + (30 * 24 * 60 * 60 * 1000));
+
+    // Uses an update pipeline to conditionally initialize reEngagementCountResetAt if missing/null
+    return await User.findOneAndUpdate(
+      { _id: userId },
+      [
+        {
+          $set: {
+            lastReEngagementEmailSentAt: sentAt,
+            reEngagementEmailCount: { $add: [{ $ifNull: ["$reEngagementEmailCount", 0] }, 1] },
+            reEngagementCountResetAt: {
+              $cond: {
+                if: { $ifNull: ["$reEngagementCountResetAt", false] },
+                then: "$reEngagementCountResetAt",
+                else: thirtyDaysFromNow
+              }
+            }
+          }
+        }
+      ],
+      { new: true }
+    );
+  },
+
+  /**
+   * Resets re-engagement counter when the user logs back in or 30-day window expires (Rule 10 & 11).
+   * @param {String} userId - User ObjectId
+   */
+  resetReEngagementCycle: async (userId) => {
+    return await User.updateOne(
+      { _id: userId },
+      {
+        $set: {
+          reEngagementEmailCount: 0,
+          reEngagementCountResetAt: null
+        }
+      }
+    );
   }
 };
 

@@ -311,6 +311,93 @@ const CacheService = {
   },
 
   // ==========================================
+  // 🔥 NOTIFICATION MODULE CACHE HELPERS (Section 14 & Rule 8)
+  // ==========================================
+
+  getUnreadNotificationCountCache: async (userId, category = "all") => {
+    const key = cacheKeys.NOTIFICATION_UNREAD_COUNT(userId, category);
+    return await CacheService.get(key);
+  },
+
+  setUnreadNotificationCountCache: async (userId, count, category = "all") => {
+    const key = cacheKeys.NOTIFICATION_UNREAD_COUNT(userId, category);
+    await CacheService.set(key, count, APP_CONSTANTS.TTL.ONE_HOUR);
+  },
+
+  invalidateUnreadNotificationCountCache: async (userId) => {
+    const pattern = `notification:unread_count:${userId}:*`;
+    logger.info(`🧹 Invalidating unread notification count cache for user: ${userId}`);
+    await CacheService.deletePattern(pattern);
+  },
+
+  getNotificationListCache: async (userId, page, limit, category = "all") => {
+    const key = cacheKeys.NOTIFICATION_LIST(userId, page, limit, category);
+    return await CacheService.get(key);
+  },
+
+  setNotificationListCache: async (userId, page, limit, category = "all", data) => {
+    const key = cacheKeys.NOTIFICATION_LIST(userId, page, limit, category);
+    await CacheService.set(key, data, APP_CONSTANTS.TTL.FIVE_MINUTES);
+  },
+
+  invalidateNotificationListCache: async (userId) => {
+    const pattern = cacheKeys.NOTIFICATION_LIST_PATTERN(userId);
+    logger.info(`🧹 Invalidating notification list cache for user: ${userId}`);
+    await CacheService.deletePattern(pattern);
+  },
+
+  setNotificationDebounceLock: async (recipientId, groupKey, throttleSeconds = null) => {
+    try {
+      if (!redisClient || !redisClient.isReady) return true; // Fail open
+      const key = cacheKeys.NOTIFICATION_DEBOUNCE_LOCK(recipientId, groupKey);
+      const ttl = throttleSeconds || APP_CONSTANTS.NOTIFICATION.DUPLICATE_THROTTLE_SECONDS || 60;
+      
+      const acquired = await redisClient.set(key, "LOCKED", {
+        NX: true,
+        EX: ttl
+      });
+      return acquired !== null; // True = lock acquired (create notification), False = throttled (aggregate)
+    } catch (error) {
+      logger.error(`❌ CacheService Notification Debounce Error: ${error.message}`);
+      return true; // Fail open
+    }
+  },
+
+  // ==========================================
+  // 🔥 NOTIFICATION RATE LIMITERS (Section 15)
+  // ==========================================
+
+  checkNotificationActionLimit: async (userId) => {
+    const rateLimitKey = cacheKeys.SOCKET_NOTIFICATION_LIMIT(userId);
+    return await checkRateLimit(
+      rateLimitKey,
+      APP_CONSTANTS.SOCKET_RATE_LIMITS.NOTIFICATION_ACTION_LIMIT || 60,
+      APP_CONSTANTS.SOCKET_RATE_LIMITS.TTL_SECONDS || 60,
+      "Notification Action Rate Limit"
+    );
+  },
+
+  checkReadNotificationLimit: async (userId) => {
+    const rateLimitKey = cacheKeys.READ_NOTIFICATION_LIMIT(userId);
+    return await checkRateLimit(
+      rateLimitKey,
+      100,
+      APP_CONSTANTS.TTL.ONE_MINUTE,
+      "Read Notification HTTP Rate Limit"
+    );
+  },
+
+  checkDeleteNotificationLimit: async (userId) => {
+    const rateLimitKey = cacheKeys.DELETE_NOTIFICATION_LIMIT(userId);
+    return await checkRateLimit(
+      rateLimitKey,
+      50,
+      APP_CONSTANTS.TTL.ONE_MINUTE,
+      "Delete Notification HTTP Rate Limit"
+    );
+  },
+
+  // ==========================================
   // 🔥 SOCKET RATE LIMITING (TCP/WS LAYER)
   // ==========================================
   

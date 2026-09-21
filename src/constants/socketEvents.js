@@ -15,6 +15,7 @@ const SOCKET_EVENTS = Object.freeze({
   SETTINGS_ERROR: "settings:error", // 🔥 Specific settings module errors
   CALL_ERROR: "call:error",       // Specific voice/video call errors
   SOCKET_RATE_LIMITED: "socket:rate_limited", // 🔥 Client feedback on rate limit breaches
+  NOTIFICATION_ERROR: "notification:error",
 
   // ========================
   // AUTH MODULE SOCKET EVENTS
@@ -178,8 +179,21 @@ const SOCKET_EVENTS = Object.freeze({
   RECORDING_VOICE_START: "voice:recording_start", // 🔥 Future-proof for voice messages
   RECORDING_VOICE_STOP: "voice:recording_stop",
 
-  // Notifications
-  NEW_NOTIFICATION: "notification:new",
+  // ========================
+  // NOTIFICATION MODULE SOCKET EVENTS
+  // ========================
+  // Server -> Client Broadcasts (Real-Time Pushes & UI Sync)
+  NOTIFICATION_NEW: "notification:new",                     // Pushed when a new notification is generated
+  NOTIFICATION_READ: "notification:read",                   // Syncs read state across open tabs/devices
+  NOTIFICATION_DELETED: "notification:deleted",             // Syncs deletion across open tabs/devices
+  NOTIFICATION_COUNT_UPDATED: "notification:count_updated", // Pushes updated total unread count (for badge counters)
+
+  // Client -> Server Actions (Fast-path Socket Operations)
+  NOTIFICATION_MARK_READ: "notification:mark_read",         // Client requests marking a specific notification as read
+  NOTIFICATION_MARK_ALL_READ: "notification:mark_all_read", // Client requests marking all notifications as read
+  NOTIFICATION_MARK_MANY_READ: "notification:mark_many_read", 
+  NOTIFICATION_GET_COUNT: "notification:get_count",           
+  NOTIFICATION_DELIVERED_ACK: "notification:delivered_ack",   
 
   HIGH_VOLUME_EVENTS: [
     "typing:start",

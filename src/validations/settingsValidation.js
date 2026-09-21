@@ -55,6 +55,7 @@ const settingsValidation = {
     mentionNotifications: Joi.boolean().optional(),
     emailNotifications: Joi.boolean().optional(),
     securityAlerts: Joi.boolean().optional(),
+    reEngagementEmails: Joi.boolean().optional(), // 🔥 7-Day Inactivity Digest Toggle (Rule 6)
     sound: Joi.boolean().optional(),
     vibration: Joi.boolean().optional(),
     showPreview: Joi.boolean().optional(),

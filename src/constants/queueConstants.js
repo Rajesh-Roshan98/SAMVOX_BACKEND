@@ -35,6 +35,7 @@ const QUEUE_CONSTANTS = Object.freeze({
     GROUP_INVITE_EMAIL: "send_group_invite_email", // 🔥 NEW: For groupInviteTemplate.js
     SECURITY_ALERT_EMAIL: "send_security_alert_email", // 🔥 Settings: 2FA / Login alerts
     DATA_EXPORT_EMAIL: "send_data_export_email",
+    SEND_EMAIL_DIGEST: "send_email_digest",
 
     // Media Jobs
     DELETE_AVATAR: "delete_old_avatar",
@@ -50,7 +51,10 @@ const QUEUE_CONSTANTS = Object.freeze({
     PUSH_CHAT_CREATED: "send_chat_created_push",
     PUSH_USER_BLOCKED: "send_user_blocked_push",
     PUSH_USER_REPORTED: "send_user_reported_push",
-    SEND_EMAIL_DIGEST: "send_email_digest",
+    // In-App, Push & Broadcast Jobs
+    PROCESS_BULK_NOTIFICATION: "process_bulk_notification",         // Offloads heavy multi-user notification dispatches
+    SCHEDULED_NOTIFICATION: "send_scheduled_notification",          // Processes time-delayed notifications
+    SEND_PUSH_REPLY: "send_reply_push",                                 // Push alert when a user receives a direct reply
     
     PUSH_NEW_LOGIN: "send_new_login_push",
     PUSH_ACCOUNT_DELETION_INITIATED: "send_account_deletion_push",
@@ -72,6 +76,7 @@ const QUEUE_CONSTANTS = Object.freeze({
     CLEANUP_DELETED_GROUPS: "cleanup_deleted_groups", 
     CLEANUP_EXPIRED_INVITES: "cleanup_expired_invites", // 🔥 NEW: Sweeps and deletes old pending group requests/invites
     CLEANUP_EXPIRED_DATA_EXPORTS: "cleanup_expired_data_exports", // 🔥 Purges old export zip files after 7 days
+    CLEANUP_EXPIRED_NOTIFICATIONS: "cleanup_expired_notifications",   // Weekly cleanup of soft-deleted and expired notifications
   },
 
   // 3. Redis Connection States

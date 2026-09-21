@@ -289,3 +289,116 @@ exports.dataExportLimiter = (req, res, next) => {
   }
   return _dataExportLimiter(req, res, next);
 };
+
+let _notificationLimiter;
+exports.notificationLimiter = (req, res, next) => {
+  if (!_notificationLimiter) {
+    _notificationLimiter = rateLimit({
+      windowMs: rateLimitConfig.notification.windowMs,
+      max: rateLimitConfig.notification.max,
+      standardHeaders: true, legacyHeaders: false, validate: false, 
+      store: getLimiterStore('notification'), 
+      keyGenerator: hybridKeyGenerator, 
+      handler: createRateLimitHandler(API_MESSAGES.GLOBAL_RATE_LIMIT)
+    });
+  }
+  return _notificationLimiter(req, res, next);
+};
+
+let _readNotificationLimiter;
+exports.readNotificationLimiter = (req, res, next) => {
+  if (!_readNotificationLimiter) {
+    _readNotificationLimiter = rateLimit({
+      windowMs: rateLimitConfig.readNotification.windowMs,
+      max: rateLimitConfig.readNotification.max,
+      standardHeaders: true, legacyHeaders: false, validate: false, 
+      store: getLimiterStore('read_notification'), 
+      keyGenerator: hybridKeyGenerator, 
+      handler: createRateLimitHandler(API_MESSAGES.READ_NOTIFICATION_LIMIT)
+    });
+  }
+  return _readNotificationLimiter(req, res, next);
+};
+
+let _deleteNotificationLimiter;
+exports.deleteNotificationLimiter = (req, res, next) => {
+  if (!_deleteNotificationLimiter) {
+    _deleteNotificationLimiter = rateLimit({
+      windowMs: rateLimitConfig.deleteNotification.windowMs,
+      max: rateLimitConfig.deleteNotification.max,
+      standardHeaders: true, legacyHeaders: false, validate: false, 
+      store: getLimiterStore('delete_notification'), 
+      keyGenerator: hybridKeyGenerator, 
+      handler: createRateLimitHandler(API_MESSAGES.DELETE_NOTIFICATION_LIMIT)
+    });
+  }
+  return _deleteNotificationLimiter(req, res, next);
+};
+
+/**
+ * Universal dynamic rate limit middleware dispatcher.
+ * Covers every module and alias across the application.
+ */
+exports.rateLimitMiddleware = (type) => {
+  switch (type) {
+    // Auth & Session
+    case 'auth':
+      return exports.authLimiter;
+    case 'otp':
+      return exports.otpLimiter;
+    case 'passwordReset':
+    case 'password_reset':
+      return exports.passwordResetLimiter;
+    case 'session':
+      return exports.sessionLimiter;
+
+    // Infrastructure & Diagnostics
+    case 'health':
+      return exports.healthLimiter;
+
+    // Chat, Messaging & Media
+    case 'message':
+    case 'messages':
+      return exports.messageLimiter;
+    case 'chat':
+    case 'chats':
+      return exports.chatLimiter;
+    case 'upload':
+    case 'media':
+      return exports.uploadLimiter;
+
+    // Users, Profiles & Groups
+    case 'profile':
+      return exports.profileLimiter;
+    case 'group':
+    case 'groups':
+      return exports.groupLimiter;
+    case 'user':
+    case 'users':
+      return exports.userLimiter;
+
+    // Settings & Export
+    case 'settings':
+      return exports.settingsLimiter;
+    case 'dataExport':
+    case 'data_export':
+      return exports.dataExportLimiter;
+
+    // Notification Module (Section 15)
+    case 'notification':
+    case 'notifications':
+      return exports.notificationLimiter;
+    case 'read_notifications':
+    case 'readNotification':
+    case 'read_notification':
+      return exports.readNotificationLimiter;
+    case 'delete_notifications':
+    case 'deleteNotification':
+    case 'delete_notification':
+      return exports.deleteNotificationLimiter;
+
+    // Fallback
+    default:
+      return exports.globalLimiter;
+  }
+};

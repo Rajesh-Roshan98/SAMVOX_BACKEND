@@ -92,7 +92,7 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           // 🔥 NEW: Trigger in-app database notification for ownership transfer
           if (newRole === "creator") {
             // We pass groupId twice here to fulfill reference ID requirements until the senderId is fully injected
-            await NotificationService.notifyOwnershipTransferred(targetUserId, groupId, groupId); 
+            await NotificationService.notifyOwnershipTransferred(targetUserId, null, groupId); 
           }
           break;
         }
@@ -156,10 +156,36 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
         }
 
         // ==========================================
-        // 🔥 FUTURE: Settings Module Push Notifications
+        // 🔥 Notification Module Push Notifications
         // ==========================================
-        // If you ever want to send OS-level push notifications for security alerts
-        // (e.g., JOBS.PUSH_SECURITY_ALERT for "New Login Detected"), add them here.
+
+        // 🔥 Section 13 & notificationEvents.js: Process Bulk / Multi-channel Dispatch
+        case JOBS.PROCESS_BULK_NOTIFICATION: {
+          const { notificationId, recipientId, title, body, channels, data } = job.data;
+          logger.info(`🔔 [Bulk Push] Processing external notification delivery for user ${recipientId} via [${channels.join(", ")}]`);
+          // Future Phase 2/3: Wire FCM Multicast / WebPush adapter here
+          break;
+        }
+
+        // 🔥 Section 13: Time-Delayed & Direct Reply Pushes
+        case JOBS.SCHEDULED_NOTIFICATION: {
+          const { recipientId, title, body, data } = job.data;
+          logger.info(`🔔 Processed scheduled delayed notification for user ${recipientId}`);
+          break;
+        }
+
+        case JOBS.SEND_PUSH_REPLY: {
+          const { recipientId, senderId, messageId, chatId, text } = job.data;
+          logger.info(`🔔 Processed direct reply push notification for user ${recipientId}`);
+          break;
+        }
+
+        // ==========================================
+        // 🔥 FUTURE: Web-Push & OS-Level Background Notifications
+        // ==========================================
+        // Add browser background Web-Push (via 'web-push' npm package + Service Workers)
+        // or mobile pushes (via FCM/APNs) here for OS-level alerts when tabs are closed
+        // (e.g., JOBS.PUSH_SECURITY_ALERT for "New Login Detected" or settings changes).
 
         // ==========================================
         // 🔥 AUTH & SESSION MODULE NOTIFICATIONS
@@ -169,6 +195,8 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           const { userId, deviceName, ipAddress, location } = job.data;
           logger.info(`🔔 Processed new login push notification for user ${userId} from ${deviceName}`);
           
+          // 🔥 Create the persistent database notification for the security alert
+          await NotificationService.sendLoginAlert(userId, deviceName, ipAddress, location);
           // Future Phase 2: Send actual OS-level push notification using FCM/APNs
           // await fcm.send({ token: userToken, notification: { title: "New Login", body: `Login from ${deviceName}` }});
           break;
@@ -225,7 +253,7 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           case JOBS.PUSH_GROUP_ROLE_CHANGE: {
             const { groupId, targetUserId, newRole } = data;
             if (newRole === "creator") {
-              await NotificationService.notifyOwnershipTransferred(targetUserId, groupId, groupId);
+              await NotificationService.notifyOwnershipTransferred(targetUserId, null, groupId);
             }
             break;
           }
@@ -243,6 +271,19 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
             }
             break;
           }
+          // 🔥 Mock Handlers for Bulk, Scheduled & Reply Jobs
+          case JOBS.PROCESS_BULK_NOTIFICATION: {
+            logger.info(`🔔 [MOCK QUEUE] Dispatched bulk notification to user: ${data.recipientId}`);
+            break;
+          }
+          case JOBS.SCHEDULED_NOTIFICATION: {
+            logger.info(`🔔 [MOCK QUEUE] Dispatched scheduled notification to user: ${data.recipientId}`);
+            break;
+          }
+          case JOBS.SEND_PUSH_REPLY: {
+            logger.info(`🔔 [MOCK QUEUE] Dispatched reply push notification to user: ${data.recipientId}`);
+            break;
+          }
           case JOBS.PUSH_USER_REPORTED: {
             logger.warn(`🚨 [MOCK QUEUE] User ${data.reporterId} reported ${data.reportedUserId}. Reason: ${data.reason}`);
             break;
@@ -253,6 +294,8 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           }
           case JOBS.PUSH_NEW_LOGIN: {
             logger.info(`🛡️ [MOCK QUEUE] Simulated new login push notification for user ${data.userId}`);
+            // 🔥 Create database notification in mock fallback mode
+            await NotificationService.sendLoginAlert(data.userId, data.deviceName, data.ipAddress, data.location);
             break;
           }
           case JOBS.PUSH_ACCOUNT_DELETION_INITIATED: {

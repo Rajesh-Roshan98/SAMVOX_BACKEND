@@ -65,6 +65,7 @@ const SettingsMapper = {
       mentionNotifications: notifications.mentionNotifications !== undefined ? notifications.mentionNotifications : defaults.mentionNotifications,
       emailNotifications: notifications.emailNotifications !== undefined ? notifications.emailNotifications : defaults.emailNotifications,
       securityAlerts: notifications.securityAlerts !== undefined ? notifications.securityAlerts : defaults.securityAlerts,
+      reEngagementEmails: notifications.reEngagementEmails !== undefined ? notifications.reEngagementEmails : (defaults.reEngagementEmails ?? true), // 🔥 7-day digest state
       sound: notifications.sound !== undefined ? notifications.sound : defaults.sound,
       vibration: notifications.vibration !== undefined ? notifications.vibration : defaults.vibration,
       showPreview: notifications.showPreview !== undefined ? notifications.showPreview : defaults.showPreview,
