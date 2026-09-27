@@ -6,7 +6,7 @@ const asyncHandler = require("../utils/asyncHandler");
 const {STATUS_CODES, API_MESSAGES} = require("../constants");
 
 // ==========================================
-// @route   POST /api/v1/upload/avatar
+// @route   POST /api/v1/uploads/avatar
 // @desc    Upload/Update Profile Picture explicitly
 // ==========================================
 const uploadAvatar = asyncHandler(async (req, res) => {
@@ -21,7 +21,7 @@ const uploadAvatar = asyncHandler(async (req, res) => {
 });
 
 // ==========================================
-// @route   POST /api/v1/upload/cover
+// @route   POST /api/v1/uploads/cover
 // @desc    Upload cover image for profile/banner
 // ==========================================
 const uploadCoverImage = asyncHandler(async (req, res) => {
@@ -37,7 +37,7 @@ const uploadCoverImage = asyncHandler(async (req, res) => {
 });
 
 // ==========================================
-// @route   POST /api/v1/upload/chat-media
+// @route   POST /api/v1/uploads/chat-media
 // @desc    Upload single media file inside a chat (Image, Video, Audio, etc.)
 // ==========================================
 const uploadChatMedia = asyncHandler(async (req, res) => {
@@ -52,7 +52,7 @@ const uploadChatMedia = asyncHandler(async (req, res) => {
 });
 
 // ==========================================
-// @route   POST /api/v1/upload/voice
+// @route   POST /api/v1/uploads/voice
 // @desc    Upload an audio voice note
 // ==========================================
 const uploadVoiceMessage = asyncHandler(async (req, res) => {
@@ -67,13 +67,13 @@ const uploadVoiceMessage = asyncHandler(async (req, res) => {
 });
 
 // ==========================================
-// @route   POST /api/v1/upload/group-avatar
+// @route   POST /api/v1/uploads/group-avatar
 // @desc    Upload/Update a Group Chat Icon
 // ==========================================
 const uploadGroupIcon = asyncHandler(async (req, res) => {
   if (req.file) req.file.path = req.file.path || req.file.secure_url;
 
-  const { groupId } = req.body; 
+  const groupId = req.groupId || req.params?.groupId || req.query?.groupId || req.body?.groupId;
   const result = await UploadService.uploadGroupIcon(groupId, req.user._id, req.file, req.body);
 
   return res.status(STATUS_CODES.OK).json(
@@ -82,7 +82,7 @@ const uploadGroupIcon = asyncHandler(async (req, res) => {
 });
 
 // ==========================================
-// @route   POST /api/v1/upload/attachment
+// @route   POST /api/v1/uploads/attachment
 // @desc    Upload documents (PDF, DOCX, ZIP, etc.)
 // ==========================================
 const uploadAttachment = asyncHandler(async (req, res) => {
@@ -97,7 +97,7 @@ const uploadAttachment = asyncHandler(async (req, res) => {
 });
 
 // ==========================================
-// @route   POST /api/v1/upload/multiple
+// @route   POST /api/v1/uploads/multiple
 // @desc    Upload multiple files at once (e.g., 10 images)
 // ==========================================
 const uploadMultipleMedia = asyncHandler(async (req, res) => {

@@ -6,9 +6,12 @@ const UploadMapper = {
   toUploadResponse: (dto) => {
     return {
       url: dto.url,
+      publicId: dto.publicId || null,
+      resourceType: dto.resourceType || "image",
       fileName: dto.fileName,
       mimeType: dto.mimeType,
-      size: dto.size
+      size: dto.size,
+      duration: dto.duration || 0
     };
   }
 };

@@ -1,5 +1,21 @@
-const cloudinary = require("../../config/cloudinaryConfig");
-const logger = require("../../config/loggerConfig");
+/**
+ * ============================================================================
+ * ⚠️ DEPRECATION & ARCHITECTURE NOTICE — NOT REQUIRED FOR SAMVOX CHAT APP
+ * ============================================================================
+ * This file is NOT required and is NOT used by the SAMVOX backend.
+ * 
+ * - File Uploads: Handled directly in the HTTP pipeline by Multer using
+ *   'multer-storage-cloudinary' in `src/middleware/uploadMiddleware.js`.
+ * - File Deletions: Handled asynchronously by `src/services/cloudinaryService.js`
+ *   dispatched through `src/queues/mediaQueue.js`.
+ * 
+ * This custom streaming wrapper was originally written for direct buffer uploads,
+ * but Multer's CloudinaryStorage engine replaced it. It can be safely deleted.
+ * ============================================================================
+ */
+
+const cloudinary = require("../config/cloudinaryConfig");
+const logger = require("../config/loggerConfig");
 
 class CloudinaryStorage {
   /**

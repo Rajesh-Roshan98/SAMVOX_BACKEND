@@ -1,6 +1,23 @@
+/**
+ * ============================================================================
+ * ⚠️ DEPRECATION & ARCHITECTURE NOTICE — NOT REQUIRED FOR SAMVOX CHAT APP
+ * ============================================================================
+ * This file is NOT required and is NOT used by the SAMVOX backend.
+ * 
+ * - File Uploads: Handled directly in the HTTP pipeline by Multer using
+ *   'multer-storage-cloudinary' in `src/middleware/uploadMiddleware.js`.
+ * - File Deletions: Handled asynchronously by `src/services/cloudinaryService.js`
+ *   dispatched through `src/queues/mediaQueue.js`.
+ * 
+ * This local disk storage handler was originally written for saving files to
+ * `public/uploads`, but Cloudinary is used exclusively. It can be safely deleted.
+ * ============================================================================
+ */
+
 const fs = require("fs").promises;
 const path = require("path");
-const logger = require("../../config/loggerConfig");
+const logger = require("../config/loggerConfig");
+const { APP_CONSTANTS } = require("../constants");
 
 class LocalStorage {
   constructor() {
@@ -49,7 +66,7 @@ class LocalStorage {
    * Deletes a file from the local disk.
    * 🔥 FIX: Added resourceType to perfectly match the Cloudinary interface, even if unused locally!
    */
-  async delete(publicId, resourceType = "image") {
+  async delete(publicId, resourceType = APP_CONSTANTS.RESOURCE_TYPES.IMAGE) {
     if (!publicId) return false;
 
     try {

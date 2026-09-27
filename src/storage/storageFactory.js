@@ -1,6 +1,22 @@
+/**
+ * ============================================================================
+ * ⚠️ DEPRECATION & ARCHITECTURE NOTICE — NOT REQUIRED FOR SAMVOX CHAT APP
+ * ============================================================================
+ * This file is NOT required and is NOT used by the SAMVOX backend.
+ * 
+ * - File Uploads: Handled directly in the HTTP pipeline by Multer using
+ *   'multer-storage-cloudinary' in `src/middleware/uploadMiddleware.js`.
+ * - File Deletions: Handled asynchronously by `src/services/cloudinaryService.js`
+ *   dispatched through `src/queues/mediaQueue.js`.
+ * 
+ * This file remains solely as an educational reference demonstrating the
+ * Storage Factory / Strategy pattern. It can be safely deleted at any time.
+ * ============================================================================
+ */
+
 const cloudinaryStorage = require("./cloudinaryStorage");
 const localStorage = require("./localStorage");
-const logger = require("../../config/loggerConfig");
+const logger = require("../config/loggerConfig");
 
 class StorageFactory {
   /**

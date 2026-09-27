@@ -1,62 +1,242 @@
 const cloudinary = require("../config/cloudinaryConfig");
 const logger = require("../config/loggerConfig");
+const ApiError = require("../utils/ApiError");
+const STATUS_CODES = require("../constants/statusCodes");
+
+const SUPPORTED_RESOURCE_TYPES = Object.freeze(["image", "video", "raw"]);
 
 const CloudinaryService = {
+  SUPPORTED_RESOURCE_TYPES,
+
   /**
-   * Deletes a file from Cloudinary using its full URL or direct publicId/path.
-   * Automatically detects the folder and correctly infers the resource_type.
+   * Deletes a single media file from Cloudinary using exact publicId and resourceType.
+   *
+   * @param {Object} params
+   * @param {string} params.publicId - Exact Cloudinary public ID
+   * @param {"image"|"video"|"raw"} [params.resourceType="image"] - Cloudinary resource type
+   * @returns {Promise<{success: boolean, result: string, publicId: string, resourceType: string}>}
    */
-  deleteFile: async (fileUrl) => {
+  deleteMedia: async ({ publicId, resourceType = "image" }) => {
+    if (!publicId || typeof publicId !== "string" || publicId.trim() === "") {
+      throw new ApiError(
+        STATUS_CODES.BAD_REQUEST,
+        "Valid publicId string is required for media deletion"
+      );
+    }
+
+    if (!SUPPORTED_RESOURCE_TYPES.includes(resourceType)) {
+      throw new ApiError(
+        STATUS_CODES.BAD_REQUEST,
+        `Invalid resourceType: "${resourceType}". Supported types: ${SUPPORTED_RESOURCE_TYPES.join(", ")}`
+      );
+    }
+
+    const trimmedPublicId = publicId.trim();
+
+    try {
+      const response = await cloudinary.uploader.destroy(trimmedPublicId, {
+        resource_type: resourceType,
+        invalidate: true,
+      });
+
+      const result = response?.result;
+
+      // "ok" = deleted successfully
+      // "not found" = asset does not exist, treated as successful/idempotent
+      if (result === "ok" || result === "not found") {
+        logger.info(
+          `🗑️ Cloudinary media deleted [${resourceType}]: ${trimmedPublicId} (result: ${result})`
+        );
+        return {
+          success: true,
+          result,
+          publicId: trimmedPublicId,
+          resourceType,
+        };
+      }
+
+      // Unexpected result from Cloudinary (e.g. error status)
+      logger.error(
+        `❌ Unexpected Cloudinary deletion result for [${resourceType}] ${trimmedPublicId}: ${result}`
+      );
+      throw new Error(
+        `Cloudinary deletion returned unexpected result: ${result || JSON.stringify(response)}`
+      );
+    } catch (error) {
+      if (error instanceof ApiError) {
+        throw error;
+      }
+      logger.error(
+        `❌ Failed to delete media from Cloudinary [${resourceType}] ${trimmedPublicId}: ${error.message}`
+      );
+      throw error;
+    }
+  },
+
+  /**
+   * Deletes multiple media assets in bulk, grouped by their resource types.
+   *
+   * @param {Array<{publicId: string, resourceType: "image"|"video"|"raw"}>} files
+   * @returns {Promise<{success: boolean, totalRequested: number, deletedCount: number, details: Object}>}
+   */
+  deleteBulkMedia: async (files) => {
+    if (!files || (Array.isArray(files) && files.length === 0)) {
+      return {
+        success: true,
+        totalRequested: 0,
+        deletedCount: 0,
+        details: {},
+      };
+    }
+
+    if (!Array.isArray(files)) {
+      throw new ApiError(
+        STATUS_CODES.BAD_REQUEST,
+        "Files parameter must be an array for bulk media deletion"
+      );
+    }
+
+    // Validate entries and group by resourceType
+    const grouped = {
+      image: [],
+      video: [],
+      raw: [],
+    };
+
+    for (let i = 0; i < files.length; i++) {
+      const item = files[i];
+      if (!item || typeof item !== "object") {
+        throw new ApiError(
+          STATUS_CODES.BAD_REQUEST,
+          `Invalid media entry at index ${i}: item must be an object`
+        );
+      }
+
+      const { publicId, resourceType = "image" } = item;
+
+      if (!publicId || typeof publicId !== "string" || publicId.trim() === "") {
+        throw new ApiError(
+          STATUS_CODES.BAD_REQUEST,
+          `Invalid media entry at index ${i}: valid publicId is required`
+        );
+      }
+
+      if (!SUPPORTED_RESOURCE_TYPES.includes(resourceType)) {
+        throw new ApiError(
+          STATUS_CODES.BAD_REQUEST,
+          `Invalid resourceType "${resourceType}" at index ${i}. Supported types: ${SUPPORTED_RESOURCE_TYPES.join(", ")}`
+        );
+      }
+
+      grouped[resourceType].push(publicId.trim());
+    }
+
+    const allDeleted = {};
+    let totalDeleted = 0;
+
+    try {
+      for (const type of SUPPORTED_RESOURCE_TYPES) {
+        const publicIds = grouped[type];
+        if (publicIds.length === 0) continue;
+
+        logger.info(
+          `🗑️ Initiating bulk deletion of ${publicIds.length} assets of type [${type}]`
+        );
+
+        const response = await cloudinary.api.delete_resources(publicIds, {
+          resource_type: type,
+          invalidate: true,
+        });
+
+        const deletedMap = response?.deleted || {};
+
+        for (const [id, status] of Object.entries(deletedMap)) {
+          allDeleted[id] = status;
+          if (status === "deleted" || status === "not_found") {
+            totalDeleted++;
+          } else {
+            logger.error(
+              `❌ Bulk deletion unexpected status for ${id} [${type}]: ${status}`
+            );
+            throw new Error(
+              `Bulk deletion failed for asset ${id} with status: ${status}`
+            );
+          }
+        }
+      }
+
+      logger.info(
+        `✅ Bulk media deletion completed: ${totalDeleted}/${files.length} assets handled`
+      );
+
+      return {
+        success: true,
+        totalRequested: files.length,
+        deletedCount: totalDeleted,
+        details: allDeleted,
+      };
+    } catch (error) {
+      if (error instanceof ApiError) {
+        throw error;
+      }
+      logger.error(`❌ Failed bulk media deletion: ${error.message}`);
+      throw error;
+    }
+  },
+
+  /**
+   * Backward-compatibility wrapper for legacy callers that pass a file URL or path.
+   * Extracts folder/publicId and delegates to deleteMedia().
+   *
+   * @deprecated Use deleteMedia({ publicId, resourceType }) directly.
+   * @param {string} fileUrl
+   * @param {string} [legacyResourceType]
+   * @returns {Promise<boolean>}
+   */
+  deleteFile: async (fileUrl, legacyResourceType) => {
     if (!fileUrl) return false;
 
     try {
       let fullPublicId = fileUrl;
       let folder = "";
 
-      // Check if input is a full HTTP URL or a direct publicId/path string
       if (fileUrl.startsWith("http://") || fileUrl.startsWith("https://")) {
-        // Extract the filename from a standard Cloudinary URL
         const urlParts = fileUrl.split("/");
         const filenameWithExtension = urlParts[urlParts.length - 1];
-        
-        // 🔥 UPDATED: Safe extraction of the publicId, even if the filename contains multiple dots!
-        const publicId = filenameWithExtension.includes(".") 
+
+        const publicId = filenameWithExtension.includes(".")
           ? filenameWithExtension.substring(0, filenameWithExtension.lastIndexOf("."))
           : filenameWithExtension;
 
-        // Dynamically grab the folder from the URL right before the filename
-        folder = urlParts[urlParts.length - 2] || ""; 
-
-        // Combine them to get the exact path Cloudinary needs
+        folder = urlParts[urlParts.length - 2] || "";
         fullPublicId = folder ? `${folder}/${publicId}` : publicId;
       } else {
-        // Handles direct publicId or folder/publicId strings
         const parts = fileUrl.split("/");
         if (parts.length > 1) {
           folder = parts[0];
         }
       }
 
-      // 🔥 FIX: Cloudinary fails to delete raw/video files if we don't specify the resource_type!
-      // We can map the resource type based on the folders we created in uploadMiddleware.js
-      let resourceType = 'image'; // Default for avatars, covers, group icons, and chat images
-      
-      if (folder === 'chat_documents') {
-        resourceType = 'raw';
-      } else if (folder === 'chat_voice_notes') {
-        resourceType = 'video'; // Cloudinary categorizes audio under 'video' APIs
+      let resourceType = legacyResourceType || "image";
+      if (!legacyResourceType) {
+        if (folder === "chat_documents") {
+          resourceType = "raw";
+        } else if (folder === "chat_voice_notes") {
+          resourceType = "video";
+        }
       }
 
-      // Pass the resource_type to ensure PDFs, ZIPs, and Voice notes actually get deleted!
-      await cloudinary.uploader.destroy(fullPublicId, { resource_type: resourceType });
-      logger.info(`🗑️ Deleted file from Cloudinary: ${fullPublicId} [Type: ${resourceType}]`);
-      
+      await CloudinaryService.deleteMedia({
+        publicId: fullPublicId,
+        resourceType,
+      });
+
       return true;
     } catch (error) {
-      logger.error(`❌ Failed to delete from Cloudinary: ${error.message}`);
+      logger.error(`❌ Failed to delete file via legacy deleteFile: ${error.message}`);
       return false;
     }
-  }
+  },
 };
 
 module.exports = CloudinaryService;

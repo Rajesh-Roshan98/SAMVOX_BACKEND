@@ -5,7 +5,7 @@ const logger = require("../config/loggerConfig");
 const CloudinaryService = require("../services/cloudinaryService");
 
 // 🔥 Import the newly created queue constants
-const { NAMES, JOBS } = require("../constants");
+const { NAMES, JOBS, APP_CONSTANTS } = require("../constants");
 
 // Define variables in the outer scope so they can be exported at the bottom
 let mediaQueue;
@@ -18,8 +18,8 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
   mediaQueue = new Queue(NAMES.MEDIA, {
     connection,
     defaultJobOptions: {
-      attempts: 2,
-      backoff: { type: "fixed", delay: 10000 },
+      attempts: APP_CONSTANTS.QUEUE.ATTEMPTS,
+      backoff: { type: "exponential", delay: APP_CONSTANTS.QUEUE.BACKOFF_DELAY_MS },
       removeOnComplete: true,
     },
   });
@@ -27,17 +27,38 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
   mediaWorker = new Worker(
     NAMES.MEDIA,
     async (job) => {
-      // Upgraded to a switch statement for clean scalability as you add more media tasks
       switch (job.name) {
+        case JOBS.DELETE_MEDIA: {
+          const { publicId, resourceType = APP_CONSTANTS.RESOURCE_TYPES.IMAGE } = job.data;
+          logger.info(`🗑️ BullMQ worker processing media deletion: ${publicId} [${resourceType}]`);
+          const result = await CloudinaryService.deleteMedia({ publicId, resourceType });
+          return result;
+        }
+
+        case JOBS.DELETE_BULK_MEDIA: {
+          const { files = [] } = job.data;
+          logger.info(`🗑️ BullMQ worker processing bulk media deletion for ${files.length} items`);
+          const result = await CloudinaryService.deleteBulkMedia(files);
+          return result;
+        }
+
         case JOBS.DELETE_AVATAR:
-        case JOBS.DELETE_GROUP_AVATAR: { // 🔥 NEW: Seamlessly handles group avatars using identical logic
-          const { publicId } = job.data;
+        case JOBS.DELETE_GROUP_AVATAR: { // 🔥 Preserves backward compatibility
+          const { publicId, resourceType = "image" } = job.data;
           if (!publicId) {
             logger.warn(`⚠️ Media deletion skipped: No publicId provided for job ${job.id}`);
             break;
           }
           logger.info(`🗑️ Deleting old media ${publicId} from Cloudinary...`);
-          await CloudinaryService.deleteFile(publicId);
+          await CloudinaryService.deleteFile(publicId, resourceType);
+          break;
+        }
+
+        // 🔥 Phase 2/3 Video Processing & Thumbnail Generation
+        case JOBS.PROCESS_THUMBNAIL: {
+          const { fileUrl, publicId, targetId } = job.data;
+          logger.info(`🎬 Processing video thumbnail for target ${targetId} (Public ID: ${publicId})`);
+          // Future Phase 2: Generate thumbnail via Cloudinary transformations or ffmpeg
           break;
         }
 
@@ -50,9 +71,7 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           // Future Cloudinary folder/file purge logic goes here
           break;
         }
-        
-        // Future cases (e.g., case "upload_chat_image": ...) will go here
-        
+
         default:
           logger.warn(`⚠️ Unrecognized media job: ${job.name}`);
           break;
@@ -74,34 +93,62 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
   mediaQueue.on("error", (err) => logger.error(`⚠️ MediaQueue Redis Error: ${err.message}`));
 
 } else {
-  // 🔥 THE MOCK QUEUE: Redundant startup warning removed to keep the console clean
+  // 🔥 THE MOCK QUEUE: Fallback when Redis is disabled/unavailable
   mediaQueue = {
-    add: async (jobName, data) => {
+    add: async (jobName, data = {}) => {
       logger.info(`[MOCK QUEUE] Intercepted media job: ${jobName}. Executing immediately...`);
       try {
-        // 🔥 NEW: Added group avatar support here too
-        if (jobName === JOBS.DELETE_AVATAR || jobName === JOBS.DELETE_GROUP_AVATAR) {
-          const { publicId } = data;
-          if (!publicId) {
-            logger.warn(`⚠️ [MOCK QUEUE] Media deletion skipped: No publicId provided.`);
-            return;
+        switch (jobName) {
+          case JOBS.DELETE_MEDIA: {
+            const { publicId, resourceType = "image" } = data;
+            logger.info(`🗑️ [MOCK QUEUE] Deleting media ${publicId} [${resourceType}]...`);
+            const result = await CloudinaryService.deleteMedia({ publicId, resourceType });
+            logger.info(`✅ [MOCK QUEUE] Media job completed.`);
+            return result;
           }
-          logger.info(`🗑️ [MOCK QUEUE] Deleting old media ${publicId} from Cloudinary...`);
-          await CloudinaryService.deleteFile(publicId);
-          logger.info(`✅ [MOCK QUEUE] Media job completed.`);
-        }
-        // 🔥 NEW: Added Settings Module mock support
-        else if (jobName === JOBS.PURGE_USER_MEDIA) {
-          logger.info(`🧹 [MOCK QUEUE] Purging media cache simulated for user ${data.userId}...`);
-        } 
-        else {
-          logger.warn(`⚠️ [MOCK QUEUE] Unrecognized media job: ${jobName}`);
+
+          case JOBS.DELETE_BULK_MEDIA: {
+            const { files = [] } = data;
+            logger.info(`🗑️ [MOCK QUEUE] Bulk deleting ${files.length} media items...`);
+            const result = await CloudinaryService.deleteBulkMedia(files);
+            logger.info(`✅ [MOCK QUEUE] Bulk media job completed.`);
+            return result;
+          }
+
+          case JOBS.DELETE_AVATAR:
+          case JOBS.DELETE_GROUP_AVATAR: {
+            const { publicId, resourceType = "image" } = data;
+            if (!publicId) {
+              logger.warn(`⚠️ [MOCK QUEUE] Media deletion skipped: No publicId provided.`);
+              return;
+            }
+            logger.info(`🗑️ [MOCK QUEUE] Deleting old media ${publicId} (${resourceType}) from Cloudinary...`);
+            await CloudinaryService.deleteFile(publicId, resourceType);
+            logger.info(`✅ [MOCK QUEUE] Media job completed.`);
+            break;
+          }
+
+          case JOBS.PROCESS_THUMBNAIL: {
+            logger.info(`🎬 [MOCK QUEUE] Simulated video thumbnail processing for target: ${data.targetId}`);
+            break;
+          }
+
+          case JOBS.PURGE_USER_MEDIA: {
+            logger.info(`🧹 [MOCK QUEUE] Purging media cache simulated for user: ${data.userId}`);
+            break;
+          }
+
+          default: {
+            logger.warn(`⚠️ [MOCK QUEUE] Unrecognized media job: ${jobName}`);
+            break;
+          }
         }
       } catch (error) {
         logger.error(`❌ [MOCK QUEUE] Failed media job: ${error.message}`);
+        throw error;
       }
     }
   };
 }
 
-module.exports = { mediaQueue };
+module.exports = { mediaQueue, mediaWorker };

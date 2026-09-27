@@ -1,7 +1,8 @@
 const multer = require('multer');
 const { CloudinaryStorage } = require('multer-storage-cloudinary');
 const cloudinary = require('../config/cloudinaryConfig'); 
-const { APP_CONSTANTS, STATUS_CODES, ERROR_CODES } = require('../constants');
+const { APP_CONSTANTS, STATUS_CODES, ERROR_CODES, API_MESSAGES } = require('../constants');
+const GroupRepository = require('../repositories/groupRepository');
 
 // 🔥 NEW: Import your error class
 const ApiError = require("../utils/ApiError");
@@ -13,10 +14,17 @@ const avatarStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
     folder: 'chat_avatars',
-    resource_type: 'image', 
+    resource_type: APP_CONSTANTS.RESOURCE_TYPES.IMAGE, 
     // Note: Cloudinary 'allowed_formats' expects extensions (jpg, png), not full mime-types
     allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
-    transformation: [{ width: 500, height: 500, crop: 'limit' }, { quality: 'auto' }],
+    transformation: [
+      {
+        width: APP_CONSTANTS.MEDIA_DIMENSIONS.AVATAR_MAX_DIMENSION,
+        height: APP_CONSTANTS.MEDIA_DIMENSIONS.AVATAR_MAX_DIMENSION,
+        crop: 'limit'
+      },
+      { quality: 'auto' }
+    ],
     public_id: (req, file) => `user-${req.user?._id || 'guest'}-${Date.now()}`
   }
 });
@@ -44,7 +52,7 @@ const chatMediaStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
     folder: 'chat_attachments',
-    resource_type: 'auto', // Allows images, pdfs, etc.
+    resource_type: APP_CONSTANTS.RESOURCE_TYPES.AUTO, // Allows images, pdfs, etc.
     transformation: [{ quality: 'auto' }], // Vacuum-seals the media to save storage costs
     public_id: (req, file) => `media-${req.user?._id || 'guest'}-${Date.now()}`
   }
@@ -76,7 +84,7 @@ const coverStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
     folder: 'chat_covers',
-    resource_type: 'image', 
+    resource_type: APP_CONSTANTS.RESOURCE_TYPES.IMAGE, 
     allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
     public_id: (req, file) => `cover-${req.user?._id || 'guest'}-${Date.now()}`
   }
@@ -98,7 +106,7 @@ const voiceStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
     folder: 'chat_voice_notes',
-    resource_type: 'video', 
+    resource_type: APP_CONSTANTS.RESOURCE_TYPES.VIDEO, 
     public_id: (req, file) => `voice-${req.user?._id || 'guest'}-${Date.now()}`
   }
 });
@@ -113,15 +121,82 @@ const uploadVoice = multer({
 });
 
 // ==========================================
-// 5. Group Icon Configuration (Existing)
+// 5. Group Icon Configuration & Pre-Authorization
 // ==========================================
+/**
+ * Pre-upload authorization middleware for Group Icon uploads.
+ * Ensures groupId is valid, the group exists, and the requesting user
+ * is a group creator or admin BEFORE Multer streams any file to Cloudinary.
+ */
+const authorizeGroupIconUpload = async (req, res, next) => {
+  try {
+    const groupId = req.params?.groupId || req.query?.groupId || req.headers["x-group-id"] || req.body?.groupId;
+    
+    if (!groupId) {
+      return next(new ApiError(
+        STATUS_CODES.BAD_REQUEST,
+        "Group ID is required as a route parameter (/group-avatar/:groupId) or query parameter (?groupId=) to authorize upload.",
+        [],
+        ERROR_CODES.FILE_003
+      ));
+    }
+
+    if (!/^[0-9a-fA-F]{24}$/.test(groupId)) {
+      return next(new ApiError(
+        STATUS_CODES.BAD_REQUEST,
+        "Invalid Group ID format",
+        [],
+        ERROR_CODES.GROUP_002
+      ));
+    }
+
+    const group = await GroupRepository.findById(groupId);
+    if (!group || group.isDeleted) {
+      return next(new ApiError(
+        STATUS_CODES.NOT_FOUND,
+        API_MESSAGES.NOT_FOUND || "Group not found",
+        [],
+        ERROR_CODES.GROUP_001
+      ));
+    }
+
+    const userId = req.user?._id?.toString() || req.user?.userId?.toString();
+    const isCreator = group.creator && (group.creator._id ? group.creator._id.toString() : group.creator.toString()) === userId;
+    const isAdmin = group.admins && group.admins.some(adminId => (adminId._id ? adminId._id.toString() : adminId.toString()) === userId);
+
+    if (!isCreator && !isAdmin) {
+      return next(new ApiError(
+        STATUS_CODES.FORBIDDEN,
+        API_MESSAGES.GROUP_ADMIN_ICON_ERROR || "Only group admins can update the group icon.",
+        [],
+        ERROR_CODES.GROUP_013
+      ));
+    }
+
+    req.group = group;
+    req.groupId = groupId;
+    req.body = req.body || {};
+    req.body.groupId = groupId; // Ensures downstream body validation succeeds
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
 const groupIconStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
     folder: 'group_avatars',
-    resource_type: 'image', 
-    transformation: [{ width: 500, height: 500, crop: 'limit' }, { quality: 'auto' }],
-    public_id: (req, file) => `group-${req.body.groupId || 'new'}-${Date.now()}`
+    resource_type: APP_CONSTANTS.RESOURCE_TYPES.IMAGE, 
+    transformation: [
+      {
+        width: APP_CONSTANTS.MEDIA_DIMENSIONS.AVATAR_MAX_DIMENSION,
+        height: APP_CONSTANTS.MEDIA_DIMENSIONS.AVATAR_MAX_DIMENSION,
+        crop: 'limit'
+      },
+      { quality: 'auto' }
+    ],
+    public_id: (req, file) => `group-${req.group?._id || req.params?.groupId || req.query?.groupId || req.body?.groupId || 'new'}-${Date.now()}`
   }
 });
 
@@ -141,7 +216,7 @@ const documentStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
     folder: 'chat_documents',
-    resource_type: 'raw', 
+    resource_type: APP_CONSTANTS.RESOURCE_TYPES.RAW, 
     public_id: (req, file) => `doc-${req.user?._id || 'guest'}-${Date.now()}`
   }
 });
@@ -187,6 +262,7 @@ const uploadMultipleMedia = multer({
 });
 
 module.exports = {
+  authorizeGroupIconUpload,
   uploadAvatar,
   uploadChatMedia,
   uploadCover,
