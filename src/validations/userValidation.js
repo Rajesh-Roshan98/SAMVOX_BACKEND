@@ -35,7 +35,7 @@ const userValidation = {
         "string.empty": "Search query cannot be empty",
         "string.min": `Search query must be at least ${APP_CONSTANTS.VALIDATION.USER_SEARCH_MIN_LENGTH} characters long`
       }),
-    limit: Joi.number().integer().min(1).max(50).optional(),
+    limit: Joi.number().integer().min(1).max(APP_CONSTANTS.USER.DIRECTORY_MAX_LIMIT).optional(),
     page: Joi.number().integer().min(1).optional()
   }),
 
@@ -51,10 +51,10 @@ const userValidation = {
   // ==========================================
   updatePresenceSchema: Joi.object({
     presenceStatus: Joi.string()
-      .valid(...APP_CONSTANTS.USER.PRESENCE_STATES)
+      .valid(...Object.values(APP_CONSTANTS.USER.PRESENCE_STATUS))
       .optional()
       .messages({
-        "any.only": `Presence status must be one of: ${APP_CONSTANTS.USER.PRESENCE_STATES.join(", ")}`
+        "any.only": `Presence status must be one of: ${Object.values(APP_CONSTANTS.USER.PRESENCE_STATUS).join(", ")}`
       }),
     statusMessage: Joi.string()
       .max(APP_CONSTANTS.VALIDATION.STATUS_MESSAGE_MAX_LENGTH)
@@ -118,7 +118,7 @@ const userValidation = {
   reportUserSchema: Joi.object({
     reason: Joi.string()
       .trim()
-      .max(100)
+      .max(APP_CONSTANTS.VALIDATION.REPORT_REASON_MAX_LENGTH)
       .required()
       .messages({
         "string.empty": "Report reason cannot be empty",
@@ -126,7 +126,7 @@ const userValidation = {
       }),
     details: Joi.string()
       .trim()
-      .max(500)
+      .max(APP_CONSTANTS.VALIDATION.REPORT_DETAILS_MAX_LENGTH)
       .allow("", null)
       .optional()
   })

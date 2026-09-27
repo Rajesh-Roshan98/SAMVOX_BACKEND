@@ -1,10 +1,10 @@
 const crypto = require("crypto");
 const envConfig = require("../config/envConfig"); // 🔥 UPDATED: Centralized config
 const logger = require("../config/loggerConfig"); // 🔥 NEW: Security logging
-const { STATUS_CODES } = require("../constants"); // 🔥 NEW: Standardized status codes
+const { STATUS_CODES, APP_CONSTANTS } = require("../constants"); // 🔥 NEW: Standardized status codes
 
 // Fixed 2-hour token lifetime from issuance
-const CSRF_TTL_MS = 2 * 60 * 60 * 1000;
+const CSRF_TTL_MS = APP_CONSTANTS.SECURITY.CSRF_TTL_MS;
 
 const CsrfSecurity = {
   /**

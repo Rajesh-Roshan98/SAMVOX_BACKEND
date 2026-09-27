@@ -21,8 +21,8 @@ const settingsRoutes = require("./settingsRoutes");
 // ==========================================
 // 2. Mount Routes to Paths & Apply Feature Toggles
 // ==========================================
-// Note: Because app.js uses app.use("/api", apiRoutes),
-// all routes below automatically start with "/api/v1" (or /api)
+// Note: Because app.js uses app.use("/api/v1", v1Routes),
+// all routes below automatically start with "/api/v1"
 
 router.use("/auth", requireMaintenanceCheck('auth'), authRoutes);
 router.use("/users", requireMaintenanceCheck('users'), userRoutes);

@@ -57,6 +57,7 @@ router.get(
  */
 router.patch(
   "/read-all",
+  rateLimitMiddleware("read_notifications"),
   validate(notificationValidation.unreadCountQuerySchema, "query"),
   notificationController.markAllAsRead
 );
@@ -123,6 +124,7 @@ router.get(
  */
 router.patch(
   "/:notificationId/read",
+  rateLimitMiddleware("read_notifications"),
   validate(notificationValidation.markAsReadParamSchema, "params"),
   notificationController.markAsRead
 );

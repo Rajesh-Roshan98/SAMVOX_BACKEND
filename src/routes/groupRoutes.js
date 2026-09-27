@@ -6,7 +6,7 @@ const groupController = require("../controllers/groupController");
 const authMiddleware = require("../middleware/authMiddleware"); 
 const validate = require("../middleware/validateMiddleware"); // The middleware that executes the validation
 const groupValidation = require("../validations/groupValidation"); // Your Joi/Zod schemas
-const { groupLimiter } = require("../middleware/rateLimitMiddleware");
+const { rateLimitMiddleware } = require("../middleware/rateLimitMiddleware");
 
 // Require authentication for all group routes
 router.use(authMiddleware);
@@ -19,10 +19,10 @@ router.get( "/", groupController.getUserGroups );
 router.get( "/:groupId", validate(groupValidation.getGroupByIdSchema, "params"), groupController.getGroupById );
 
 // 🔥 APPLIED: Mutations (Create, Update, Delete)
-router.post( "/", groupLimiter, validate(groupValidation.createGroupSchema), groupController.createGroup );
-router.put( "/:groupId", groupLimiter, validate(groupValidation.updateGroupSchema), groupController.updateGroup );
-router.patch( "/:groupId/settings", groupLimiter, validate(groupValidation.updateGroupSettingsSchema), groupController.updateGroupSettings );
-router.delete( "/:groupId", groupLimiter, validate(groupValidation.getGroupByIdSchema, "params"), groupController.deleteGroup );
+router.post( "/", rateLimitMiddleware("group"), validate(groupValidation.createGroupSchema), groupController.createGroup );
+router.put( "/:groupId", rateLimitMiddleware("group"), validate(groupValidation.updateGroupSchema), groupController.updateGroup );
+router.patch( "/:groupId/settings", rateLimitMiddleware("group"), validate(groupValidation.updateGroupSettingsSchema), groupController.updateGroupSettings );
+router.delete( "/:groupId", rateLimitMiddleware("group"), validate(groupValidation.getGroupByIdSchema, "params"), groupController.deleteGroup );
 
 // ==========================================
 // Data Retrieval & Search
@@ -35,33 +35,33 @@ router.get( "/:groupId/messages/search", validate(groupValidation.searchQuerySch
 // Member Management
 // ==========================================
 // 🔥 APPLIED: Member Mutations
-router.post( "/:groupId/members", groupLimiter, validate(groupValidation.addMembersBodySchema), groupController.addMembers ); 
-router.delete( "/:groupId/members/:userId", groupLimiter, validate(groupValidation.groupAndUserParamSchema, "params"), groupController.removeMember );
-router.post( "/:groupId/leave", groupLimiter, validate(groupValidation.getGroupByIdSchema, "params"), groupController.leaveGroup );
+router.post( "/:groupId/members", rateLimitMiddleware("group"), validate(groupValidation.addMembersBodySchema), groupController.addMembers ); 
+router.delete( "/:groupId/members/:userId", rateLimitMiddleware("group"), validate(groupValidation.groupAndUserParamSchema, "params"), groupController.removeMember );
+router.post( "/:groupId/leave", rateLimitMiddleware("group"), validate(groupValidation.getGroupByIdSchema, "params"), groupController.leaveGroup );
 
 // ==========================================
 // Roles & Permissions
 // ==========================================
 // 🔥 APPLIED: Role Mutations
-router.put( "/:groupId/admins/:userId/promote", groupLimiter, validate(groupValidation.groupAndUserParamSchema, "params"), groupController.promoteAdmin );
-router.put( "/:groupId/admins/:userId/demote", groupLimiter, validate(groupValidation.groupAndUserParamSchema, "params"), groupController.demoteAdmin );
-router.put( "/:groupId/transfer-ownership", groupLimiter, validate(groupValidation.transferOwnershipBodySchema), groupController.transferOwnership ); 
+router.put( "/:groupId/admins/:userId/promote", rateLimitMiddleware("group"), validate(groupValidation.groupAndUserParamSchema, "params"), groupController.promoteAdmin );
+router.put( "/:groupId/admins/:userId/demote", rateLimitMiddleware("group"), validate(groupValidation.groupAndUserParamSchema, "params"), groupController.demoteAdmin );
+router.put( "/:groupId/transfer-ownership", rateLimitMiddleware("group"), validate(groupValidation.transferOwnershipBodySchema), groupController.transferOwnership ); 
 
 // ==========================================
 // Invite System
 // ==========================================
 // 🔥 APPLIED: Invite System Mutations
-router.post( "/:groupId/invite", groupLimiter, validate(groupValidation.getGroupByIdSchema, "params"), groupController.generateInviteLink );
-router.delete( "/:groupId/invite", groupLimiter, validate(groupValidation.getGroupByIdSchema, "params"), groupController.revokeInviteLink );
-router.post( "/invite/:inviteCode", groupLimiter, validate(groupValidation.inviteCodeParamSchema, "params"), groupController.joinViaInvite ); 
+router.post( "/:groupId/invite", rateLimitMiddleware("group"), validate(groupValidation.getGroupByIdSchema, "params"), groupController.generateInviteLink );
+router.delete( "/:groupId/invite", rateLimitMiddleware("group"), validate(groupValidation.getGroupByIdSchema, "params"), groupController.revokeInviteLink );
+router.post( "/invite/:inviteCode", rateLimitMiddleware("group"), validate(groupValidation.inviteCodeParamSchema, "params"), groupController.joinViaInvite ); 
 
 // ==========================================
 // Private Group Join Requests
 // ==========================================
 // 🔥 APPLIED: Join Request Mutations
 // 🔥 UPDATED: Path perfectly matches your API list now (/request instead of /request-join)
-router.post( "/:groupId/request", groupLimiter, validate(groupValidation.getGroupByIdSchema, "params"), groupController.requestJoin );
-router.put( "/:groupId/requests/:userId/approve", groupLimiter, validate(groupValidation.groupAndUserParamSchema, "params"), groupController.approveRequest );
-router.put( "/:groupId/requests/:userId/reject", groupLimiter, validate(groupValidation.groupAndUserParamSchema, "params"), groupController.rejectRequest );
+router.post( "/:groupId/request", rateLimitMiddleware("group"), validate(groupValidation.getGroupByIdSchema, "params"), groupController.requestJoin );
+router.put( "/:groupId/requests/:userId/approve", rateLimitMiddleware("group"), validate(groupValidation.groupAndUserParamSchema, "params"), groupController.approveRequest );
+router.put( "/:groupId/requests/:userId/reject", rateLimitMiddleware("group"), validate(groupValidation.groupAndUserParamSchema, "params"), groupController.rejectRequest );
 
 module.exports = router;

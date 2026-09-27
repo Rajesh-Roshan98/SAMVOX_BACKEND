@@ -16,15 +16,13 @@ const eventBus = require("../events/eventBus");
 const ApiError = require("../utils/ApiError");
 const { hashPassword } = require("../utils/hashPassword");
 const { parseUserAgent } = require("../utils/deviceDetector");
+const { generateNumericOTP } = require("../utils/helpers");
 const logger = require("../config/loggerConfig"); 
 
 const encrypt = require("../security/encrypt");
 const decrypt = require("../security/decrypt");
 
 const { STATUS_CODES, API_MESSAGES, ERROR_CODES, EVENT_CONSTANTS, APP_CONSTANTS } = require("../constants");
-
-// Helper to generate a random 6-digit OTP
-const generateNumericOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
 
 const AuthService = {
   // ==========================================

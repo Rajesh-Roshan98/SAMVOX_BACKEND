@@ -15,12 +15,12 @@ const emailSchema = Joi.string()
 
 const otpSchema = Joi.string()
   .trim()
-  .length(6)
+  .length(APP_CONSTANTS.AUTH.OTP_DEFAULT_LENGTH)
   .pattern(/^\d+$/)
   .required()
   .messages({
     "string.empty": "OTP code is required",
-    "string.length": "OTP code must be exactly 6 digits",
+    "string.length": `OTP code must be exactly ${APP_CONSTANTS.AUTH.OTP_DEFAULT_LENGTH} digits`,
     "string.pattern.base": "OTP code must contain numbers only",
     "any.required": "OTP code is required"
   });
@@ -186,12 +186,12 @@ const authValidation = {
   verify2FA: Joi.object({
     token: Joi.string()
       .trim()
-      .length(6)
+      .length(APP_CONSTANTS.AUTH.OTP_DEFAULT_LENGTH)
       .pattern(/^\d+$/)
       .required()
       .messages({
         "string.empty": "2FA verification code is required",
-        "string.length": "2FA code must be exactly 6 digits",
+        "string.length": `2FA code must be exactly ${APP_CONSTANTS.AUTH.OTP_DEFAULT_LENGTH} digits`,
         "string.pattern.base": "2FA code must contain numbers only",
         "any.required": "2FA verification code is required"
       })
@@ -202,7 +202,7 @@ const authValidation = {
       "string.empty": "Password is required to delete your account",
       "any.required": "Password is required to delete your account"
     }),
-    reason: Joi.string().max(500).optional().allow("", null)
+    reason: Joi.string().max(APP_CONSTANTS.VALIDATION.ACCOUNT_DELETE_REASON_MAX_LENGTH).optional().allow("", null)
   })
 };
 

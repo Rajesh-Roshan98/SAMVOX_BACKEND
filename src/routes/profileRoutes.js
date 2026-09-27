@@ -8,7 +8,7 @@ const profileController = require("../controllers/profileController");
 const authMiddleware = require("../middleware/authMiddleware");
 const profileValidation = require("../validations/profileValidation");
 const validate = require("../middleware/validateMiddleware");
-const { profileLimiter} = require("../middleware/rateLimitMiddleware");
+const { rateLimitMiddleware } = require("../middleware/rateLimitMiddleware");
 
 // ==========================================
 // Private Identity Routes (Require Login)
@@ -20,10 +20,10 @@ router.get("/me", profileController.getMyProfile);
 
 // PATCH /api/v1/profile/update
 // 🔥 The 'validate' middleware intercepts bad data before 'updateProfile' runs
-router.patch("/update", profileLimiter, validate(profileValidation.updateProfileSchema), profileController.updateProfile);
+router.patch("/update", rateLimitMiddleware("profile"), validate(profileValidation.updateProfileSchema), profileController.updateProfile);
 
 // DELETE /api/v1/profile/avatar
-router.delete("/avatar", profileLimiter, profileController.deleteAvatar);
+router.delete("/avatar", rateLimitMiddleware("profile"), profileController.deleteAvatar);
 
 
 // ==========================================

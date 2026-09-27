@@ -6,71 +6,72 @@ const settingsValidation = require("../validations/settingsValidation");
 
 const authMiddleware = require("../middleware/authMiddleware");
 const validate = require("../middleware/validateMiddleware");
-const { settingsLimiter } = require("../middleware/rateLimitMiddleware");
+const { rateLimitMiddleware } = require("../middleware/rateLimitMiddleware");
 
 // Apply authentication and rate limiting to all settings routes
 router.use(authMiddleware);
-router.use(settingsLimiter);
+router.use(rateLimitMiddleware("settings"));
 
 // ==========================================
 // 1. CORE SETTINGS LOOKUP
 // ==========================================
 
-// GET /api/settings - Get complete settings for the authenticated user
+// GET /api/v1/settings - Get complete settings for the authenticated user
 router.get("/", settingsController.getUserSettings);
 
-// PATCH /api/settings/privacy - Update privacy preferences
+// PATCH /api/v1/settings/privacy - Update privacy preferences
 router.patch(
   "/privacy",
   validate(settingsValidation.updatePrivacySchema),
   settingsController.updatePrivacy
 );
 
-// PATCH /api/settings/notifications - Update notification preferences
+// PATCH /api/v1/settings/notifications - Update notification preferences
 router.patch(
   "/notifications",
   validate(settingsValidation.updateNotificationSchema),
   settingsController.updateNotifications
 );
 
-// PATCH /api/settings/chat - Update chat preferences
+// PATCH /api/v1/settings/chat - Update chat preferences
 router.patch(
   "/chat",
   validate(settingsValidation.updateChatSchema),
   settingsController.updateChat
 );
 
-// PATCH /api/settings/appearance - Update appearance preferences
+// PATCH /api/v1/settings/appearance - Update appearance preferences
 router.patch(
   "/appearance",
   validate(settingsValidation.updateAppearanceSchema),
   settingsController.updateAppearance
 );
 
-// PATCH /api/settings/security - Update security preferences
+// PATCH /api/v1/settings/security - Update security preferences
 router.patch(
   "/security",
   validate(settingsValidation.updateSecuritySchema),
   settingsController.updateSecurity
 );
 
-// POST /api/settings/reset - Reset user settings back to default values
+// POST /api/v1/settings/reset - Reset user settings back to default values
 router.post(
   "/reset",
   validate(settingsValidation.resetSettingsSchema),
   settingsController.resetSettings
 );
 
-// PATCH /api/settings/data-storage - Update media upload quality and low-data usage settings
+// PATCH /api/v1/settings/data-storage - Update media upload quality and low-data usage settings
 router.patch(
   "/data-storage",
   validate(settingsValidation.updateDataStorageSchema),
   settingsController.updateDataAndStorage
 );
 
-// POST /api/settings/export-data - Request GDPR compliant user data export archive
+// POST /api/v1/settings/export-data - Request GDPR compliant user data export archive
 router.post(
   "/export-data",
+  rateLimitMiddleware("dataExport"),
   validate(settingsValidation.requestDataExportSchema),
   settingsController.requestDataExport
 );

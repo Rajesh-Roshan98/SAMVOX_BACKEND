@@ -4,7 +4,7 @@ const userController = require("../controllers/userController");
 
 // Middlewares
 const authMiddleware = require("../middleware/authMiddleware"); 
-const { userLimiter } = require("../middleware/rateLimitMiddleware");
+const { rateLimitMiddleware } = require("../middleware/rateLimitMiddleware");
 const validate = require("../middleware/validateMiddleware"); // Unified validation middleware
 const userValidation = require("../validations/userValidation");
 
@@ -13,7 +13,7 @@ const userValidation = require("../validations/userValidation");
 // All routes below this line require a valid JWT token
 // ==========================================
 router.use(authMiddleware);
-router.use(userLimiter);
+router.use(rateLimitMiddleware("user"));
 
 // ==========================================
 // 🔥 1. STATIC ROUTES (Must come BEFORE /:id)
@@ -76,6 +76,7 @@ router.get(
 router.get(
   "/:id/mutual-groups",
   validate(userValidation.userIdParamSchema, "params"),
+  validate(userValidation.paginationSchema, "query"),
   userController.getMutualGroups
 );
 

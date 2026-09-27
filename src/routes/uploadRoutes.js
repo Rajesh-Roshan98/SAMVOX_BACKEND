@@ -16,8 +16,8 @@ const {APP_CONSTANTS, STATUS_CODES, ERROR_CODES} = require("../constants");
 // 🔥 NEW: Import your error utilities for the Feature Guard
 const ApiError = require("../utils/ApiError");
 
-// Import the rate limiter we just created
-const { uploadLimiter } = require("../middleware/rateLimitMiddleware"); 
+// Import the rate limit dispatcher
+const { rateLimitMiddleware } = require("../middleware/rateLimitMiddleware"); 
 
 // Import your features configuration
 const features = require("../config/features");
@@ -25,7 +25,7 @@ const features = require("../config/features");
 /**
  * ==========================================
  * SAMVOX MEDIA ENGINE: UPLOAD ROUTES
- * Base URL: /api/v1/upload
+ * Base URL: /api/v1/uploads
  * ==========================================
  */
 
@@ -34,7 +34,7 @@ router.use(authMiddleware);
 
 // Apply the 50-per-hour upload limit to ALL routes in this file
 // This intercepts spam before it ever reaches Multer or Cloudinary!
-router.use(uploadLimiter);
+router.use(rateLimitMiddleware("upload"));
 
 // 🔥 THE FEATURE GUARD: Intercepts the request BEFORE Multer runs!
 router.use((req, res, next) => {
@@ -99,9 +99,10 @@ router.post(
 // Frontend FormData key: 'groupIcon' (Must also include 'groupId' in body)
 // ==========================================
 router.post(
-  "/group-avatar",
+  ["/group-avatar/:groupId", "/group-avatar"],
+  uploadMiddleware.authorizeGroupIconUpload,
   uploadMiddleware.uploadGroupIcon.single("groupIcon"),
-  validate(uploadValidation.groupIconSchema), // 🔥 Ensures groupId is present!
+  validate(uploadValidation.groupIconSchema),
   uploadController.uploadGroupIcon
 );
 

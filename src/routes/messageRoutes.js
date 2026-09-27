@@ -5,7 +5,7 @@ const router = express.Router();
 const messageController = require("../controllers/messageController");
 const authMiddleware = require("../middleware/authMiddleware");
 const validateRequest = require("../middleware/validateMiddleware");
-const { messageLimiter } = require("../middleware/rateLimitMiddleware");
+const { rateLimitMiddleware } = require("../middleware/rateLimitMiddleware");
 
 // Validations
 const messageValidation = require("../validations/messageValidation");
@@ -34,7 +34,7 @@ router.get(
 // POST /api/v1/messages
 router.post(
   "/",
-  messageLimiter,
+  rateLimitMiddleware("message"),
   validateRequest(messageValidation.sendMessageSchema),
   messageController.sendMessage
 );
@@ -60,7 +60,7 @@ router.get(
 // PATCH /api/v1/messages/:messageId/edit
 router.patch(
   "/:messageId/edit",
-  messageLimiter,
+  rateLimitMiddleware("message"),
   validateRequest(messageValidation.messageIdParamSchema, "params"),
   validateRequest(messageValidation.editMessageSchema),
   messageController.editMessage
@@ -70,7 +70,7 @@ router.patch(
 // DELETE /api/v1/messages/:messageId
 router.delete(
   "/:messageId",
-  messageLimiter,
+  rateLimitMiddleware("message"),
   validateRequest(messageValidation.messageIdParamSchema, "params"),
   validateRequest(messageValidation.deleteMessageSchema),
   messageController.deleteMessage
@@ -80,7 +80,7 @@ router.delete(
 // PATCH /api/v1/messages/:messageId/seen
 router.patch(
   "/:messageId/seen",
-  messageLimiter,
+  rateLimitMiddleware("message"),
   validateRequest(messageValidation.messageIdParamSchema, "params"),
   messageController.markSeen
 );
@@ -93,7 +93,7 @@ router.patch(
 // POST /api/v1/messages/:messageId/react
 router.post(
   "/:messageId/react",
-  messageLimiter,
+  rateLimitMiddleware("message"),
   validateRequest(messageValidation.messageIdParamSchema, "params"),
   validateRequest(messageValidation.reactionSchema),
   messageController.reactToMessage
@@ -103,7 +103,7 @@ router.post(
 // DELETE /api/v1/messages/:messageId/react
 router.delete(
   "/:messageId/react",
-  messageLimiter,
+  rateLimitMiddleware("message"),
   validateRequest(messageValidation.messageIdParamSchema, "params"),
   validateRequest(messageValidation.removeReactionSchema),
   messageController.removeReaction
@@ -113,7 +113,7 @@ router.delete(
 // PATCH /api/v1/messages/:messageId/pin
 router.patch(
   "/:messageId/pin",
-  messageLimiter,
+  rateLimitMiddleware("message"),
   validateRequest(messageValidation.messageIdParamSchema, "params"),
   validateRequest(messageValidation.pinMessageSchema),
   messageController.pinMessage
@@ -123,7 +123,7 @@ router.patch(
 // PATCH /api/v1/messages/:messageId/star
 router.patch(
   "/:messageId/star",
-  messageLimiter,
+  rateLimitMiddleware("message"),
   validateRequest(messageValidation.messageIdParamSchema, "params"),
   validateRequest(messageValidation.starMessageSchema),
   messageController.starMessage

@@ -9,11 +9,7 @@ const authMiddleware = require("../middleware/authMiddleware");
 const validate = require("../middleware/validateMiddleware");
 
 // 3. Rate Limiters
-const { 
-  authLimiter, 
-  otpLimiter, 
-  passwordResetLimiter 
-} = require("../middleware/rateLimitMiddleware");
+const { rateLimitMiddleware } = require("../middleware/rateLimitMiddleware");
 
 // 4. Validation Schemas
 const authValidation = require("../validations/authValidation");
@@ -26,21 +22,21 @@ const sessionValidation = require("../validations/sessionValidation"); // Needed
 // --- REGISTRATION & ONBOARDING ---
 router.post(
   "/register",
-  authLimiter,
+  rateLimitMiddleware("auth"),
   validate(authValidation.register, "body"),
   authController.register
 );
 
 router.post(
   "/verify-email",
-  otpLimiter,
+  rateLimitMiddleware("otp"),
   validate(authValidation.verifyOtp, "body"),
   authController.verifyEmail
 );
 
 router.post(
   "/resend-otp",
-  otpLimiter,
+  rateLimitMiddleware("otp"),
   validate(authValidation.sendOtp, "body"),
   authController.resendOtp
 );
@@ -48,7 +44,7 @@ router.post(
 // --- LOGIN & SESSION INITIATION ---
 router.post(
   "/login",
-  authLimiter,
+  rateLimitMiddleware("auth"),
   validate(authValidation.login, "body"),
   authController.login
 );
@@ -56,7 +52,7 @@ router.post(
 // Frontend calls this when the short-lived access token expires
 router.post(
   "/refresh-token",
-  authLimiter, // Protects against token brute-forcing
+  rateLimitMiddleware("auth"), // Protects against token brute-forcing
   validate(sessionValidation.refreshTokenSchema, "body"),
   authController.refreshToken
 );
@@ -64,28 +60,28 @@ router.post(
 // --- PASSWORD RECOVERY FLOW ---
 router.post(
   "/forgot-password",
-  passwordResetLimiter,
+  rateLimitMiddleware("passwordReset"),
   validate(authValidation.forgotPassword, "body"),
   authController.forgotPassword
 );
 
 router.post(
   "/verify-reset-otp",
-  passwordResetLimiter,
+  rateLimitMiddleware("passwordReset"),
   validate(authValidation.verifyOtp, "body"), // Uses the same email/otp/purpose schema
   authController.verifyResetOtp
 );
 
 router.post(
   "/reset-password",
-  passwordResetLimiter,
+  rateLimitMiddleware("passwordReset"),
   validate(authValidation.resetPassword, "body"),
   authController.resetPassword
 );
 
 // --- OAUTH / SOCIAL LOGINS (PHASE 3 - Public Routes) ---
-router.post("/google", authLimiter, authController.loginWithGoogle);
-router.post("/github", authLimiter, authController.loginWithGithub);
+router.post("/google", rateLimitMiddleware("auth"), authController.loginWithGoogle);
+router.post("/github", rateLimitMiddleware("auth"), authController.loginWithGithub);
 
 
 // ==========================================
@@ -133,7 +129,7 @@ router.delete(
 // ==========================================
 // --- TWO-FACTOR AUTHENTICATION (PHASE 2 - Protected Routes) ---
 router.post("/2fa/enable", authController.enableTwoFactor);
-router.post("/2fa/verify", otpLimiter, validate(authValidation.verify2FA, "body"), authController.verifyTwoFactor);
+router.post("/2fa/verify", rateLimitMiddleware("otp"), validate(authValidation.verify2FA, "body"), authController.verifyTwoFactor);
 router.post("/2fa/disable", validate(authValidation.verify2FA, "body"), authController.disableTwoFactor);
 
 module.exports = router;
