@@ -1,4 +1,6 @@
-# Backend Architecture & System Design
+# SAMVOX — Backend Architecture & System Design
+
+> **SAMVOX** (*Samvaad* + *Vox*) — *Where Conversations Connect.*
 
 This document provides a high-level overview of the SAMVOX backend architecture. This system is built using a strict **Layered (N-Tier) Architecture** combined with an **Event-Driven asynchronous processing model** to ensure massive scalability, maintainability, and clean separation of concerns.
 

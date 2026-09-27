@@ -3,7 +3,7 @@ module.exports = {
   info: {
     title: "SAMVOX API",
     version: "1.0.0",
-    description: "API Documentation for the SAMVOX Authentication Engine, Multi-Device Session System, Media Engine, Profile System, Messaging Engine, and Real-Time Notification Engine",
+    description: "SAMVOX (Samvaad + Vox) — Where Conversations Connect. Comprehensive API documentation for authentication, multi-device sessions, messaging, groups, media pipelines, and real-time notifications.",
   },
   servers: [
     {

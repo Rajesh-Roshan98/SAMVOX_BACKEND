@@ -1,5 +1,7 @@
 # SAMVOX Real-Time WebSocket Architecture
 
+> **SAMVOX** (*Samvaad* + *Vox*) — *Where Conversations Connect.*
+
 This document outlines the architecture, security protocols, and event lifecycle of the SAMVOX WebSocket server (powered by `Socket.io`). 
 
 To ensure maximum performance and maintainability, the real-time engine is heavily modularized. It follows a strict Separation of Concerns, completely isolating authentication, room management, event handling, and TCP-layer rate limiting.

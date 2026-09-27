@@ -26,7 +26,7 @@ const welcomeTemplate = ({ name }) => {
       </div>
     </div>
     <div style="background-color: #f3f4f6; padding: 20px 40px; text-align: center;">
-      <p style="color: #6b7280; font-size: 14px; margin: 0;">&copy; ${new Date().getFullYear()} SAMVOX. All rights reserved.</p>
+      <p style="color: #6b7280; font-size: 14px; margin: 0;">&copy; ${new Date().getFullYear()} SAMVOX &mdash; Where Conversations Connect. All rights reserved.</p>
     </div>
   </div>
 </body>

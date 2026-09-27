@@ -1,5 +1,7 @@
 # SAMVOX API Documentation
 
+> **SAMVOX** (*Samvaad* + *Vox*) — *Where Conversations Connect.*
+
 ## Table of Contents
 0. [System Health & Security Bootstrap](#0-system-health--security-bootstrap)
 1. [Authentication & Account Security Engine](#1-authentication--account-security-engine)

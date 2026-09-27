@@ -11,7 +11,7 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": "Enterprise Real-Time Chat Backend",
+  "description": "SAMVOX — Where Conversations Connect. Real-Time Communication Platform Backend.",
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "bullmq": "^5.79.1",
