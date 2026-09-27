@@ -6,7 +6,7 @@ const logger = require("../config/loggerConfig");
 const NotificationService = require("../services/notificationService");
 
 // 🔥 Import the newly created queue constants
-const { NAMES, JOBS } = require("../constants");
+const { NAMES, JOBS, ROLES, APP_CONSTANTS } = require("../constants");
 
 // Define variables in the outer scope so they can be exported at the bottom
 let notificationQueue;
@@ -19,8 +19,8 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
   notificationQueue = new Queue(NAMES.NOTIFICATION, {
     connection,
     defaultJobOptions: {
-      attempts: 3,
-      backoff: { type: "exponential", delay: 2000 },
+      attempts: APP_CONSTANTS.QUEUE.ATTEMPTS,
+      backoff: { type: "exponential", delay: APP_CONSTANTS.QUEUE.BACKOFF_DELAY_MS },
       removeOnComplete: true,
     },
   });
@@ -90,7 +90,7 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           logger.info(`🔔 Processed role change push notification for user ${targetUserId} to ${newRole}`);
           
           // 🔥 NEW: Trigger in-app database notification for ownership transfer
-          if (newRole === "creator") {
+          if (newRole === ROLES.GROUP.CREATOR) {
             // We pass groupId twice here to fulfill reference ID requirements until the senderId is fully injected
             await NotificationService.notifyOwnershipTransferred(targetUserId, null, groupId); 
           }
@@ -252,7 +252,7 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           }
           case JOBS.PUSH_GROUP_ROLE_CHANGE: {
             const { groupId, targetUserId, newRole } = data;
-            if (newRole === "creator") {
+            if (newRole === ROLES.GROUP.CREATOR) {
               await NotificationService.notifyOwnershipTransferred(targetUserId, null, groupId);
             }
             break;

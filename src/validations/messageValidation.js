@@ -10,7 +10,7 @@ const validMessageTypes = Object.values(MESSAGE_TYPES);
 const messageValidation = {
   sendMessageSchema: Joi.object({
     targetId: objectId.required(),
-    targetModel: Joi.string().valid("Chat", "Group").required(),
+    targetModel: Joi.string().valid(APP_CONSTANTS.TARGET_MODELS.CHAT, APP_CONSTANTS.TARGET_MODELS.GROUP).required(),
 
     // 🔥 UPDATED: Dynamically uses your MESSAGE_TYPES (No more hardcoded strings)
     type: Joi.string()
@@ -52,9 +52,12 @@ const messageValidation = {
             .uri()
             .max(APP_CONSTANTS.VALIDATION.ATTACHMENT_URL_MAX_LENGTH)
             .required(),
+          publicId: Joi.string().trim().min(1).optional(),
+          resourceType: Joi.string().valid(APP_CONSTANTS.RESOURCE_TYPES.IMAGE, APP_CONSTANTS.RESOURCE_TYPES.VIDEO, APP_CONSTANTS.RESOURCE_TYPES.RAW).optional().default(APP_CONSTANTS.RESOURCE_TYPES.IMAGE),
           fileName: Joi.string().required(),
           mimeType: Joi.string().required(),
           size: Joi.number().required(),
+          duration: Joi.number().optional(),
         }),
       )
       .max(APP_CONSTANTS.MAX_MULTIPLE_FILES_COUNT)
@@ -62,10 +65,12 @@ const messageValidation = {
 
     // Media details for single files (preserves backward compatibility with your DB seeding)
     mediaDetails: Joi.object({
-      fileName: Joi.string(),
-      mimeType: Joi.string(),
-      size: Joi.number(),
-      duration: Joi.number(),
+      publicId: Joi.string().trim().min(1).optional(),
+      resourceType: Joi.string().valid(APP_CONSTANTS.RESOURCE_TYPES.IMAGE, APP_CONSTANTS.RESOURCE_TYPES.VIDEO, APP_CONSTANTS.RESOURCE_TYPES.RAW).optional().default(APP_CONSTANTS.RESOURCE_TYPES.IMAGE),
+      fileName: Joi.string().optional(),
+      mimeType: Joi.string().optional(),
+      size: Joi.number().optional(),
+      duration: Joi.number().optional(),
     }).optional(),
 
     // Location (Phase 3 requirement)
@@ -136,7 +141,7 @@ const messageValidation = {
   searchMessageSchema: Joi.object({
     query: Joi.string().required(),
     targetId: objectId.optional(), // Optional: if provided, limits search to a specific chat
-    targetModel: Joi.string().valid("Chat", "Group").optional(), // 🔥 FIX: Added targetModel
+    targetModel: Joi.string().valid(APP_CONSTANTS.TARGET_MODELS.CHAT, APP_CONSTANTS.TARGET_MODELS.GROUP).optional(), // 🔥 FIX: Added targetModel
     page: Joi.number().min(1).default(APP_CONSTANTS.DEFAULT_PAGE),
     limit: Joi.number()
       .min(1)

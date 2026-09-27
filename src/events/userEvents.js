@@ -117,13 +117,27 @@ const registerUserEvents = (eventBus) => {
       // payload expects: { userId, avatarPublicId, coverImagePublicId }
 
       // 1. Permanently delete avatar from Cloudinary
-      if (payload.avatarPublicId && JOBS.DELETE_AVATAR) {
-        await mediaQueue.add(JOBS.DELETE_AVATAR, { publicId: payload.avatarPublicId });
+      if (payload.avatarPublicId) {
+        const isUrl = payload.avatarPublicId.startsWith("http://") || payload.avatarPublicId.startsWith("https://");
+        const jobName = isUrl ? JOBS.DELETE_AVATAR : (JOBS.DELETE_MEDIA || JOBS.DELETE_AVATAR);
+        await mediaQueue.add(jobName, {
+          publicId: payload.avatarPublicId,
+          resourceType: "image",
+        })?.catch((err) => {
+          logger.error(`❌ Failed to enqueue avatar purge for user ${payload.userId}: ${err.message}`);
+        });
       }
 
       // 2. Permanently delete cover image from Cloudinary
-      if (payload.coverImagePublicId && JOBS.DELETE_AVATAR) {
-        await mediaQueue.add(JOBS.DELETE_AVATAR, { publicId: payload.coverImagePublicId });
+      if (payload.coverImagePublicId) {
+        const isUrl = payload.coverImagePublicId.startsWith("http://") || payload.coverImagePublicId.startsWith("https://");
+        const jobName = isUrl ? JOBS.DELETE_AVATAR : (JOBS.DELETE_MEDIA || JOBS.DELETE_AVATAR);
+        await mediaQueue.add(jobName, {
+          publicId: payload.coverImagePublicId,
+          resourceType: "image",
+        })?.catch((err) => {
+          logger.error(`❌ Failed to enqueue cover image purge for user ${payload.userId}: ${err.message}`);
+        });
       }
 
       logger.info(`🗑️ USER.PERMANENTLY_DELETED event processed: Media purged for user: ${payload.userId}`);

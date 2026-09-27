@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 const Notification = require("../models/Notification");
-const { NOTIFICATION_STATUS } = require("../constants");
+const { NOTIFICATION_STATUS, APP_CONSTANTS } = require("../constants");
 
 const NotificationRepository = {
 
@@ -24,8 +24,8 @@ const NotificationRepository = {
 
   findByRecipient: async (recipientId, options = {}) => {
     const {
-      page = 1,
-      limit = 20,
+      page = APP_CONSTANTS.DEFAULT_PAGE,
+      limit = APP_CONSTANTS.NOTIFICATION.DEFAULT_PAGE_LIMIT,
       category,
       status,
       priority,
@@ -49,7 +49,7 @@ const NotificationRepository = {
       if (endDate) query.createdAt.$lte = new Date(endDate);
     }
 
-    const skip = (Math.max(1, page) - 1) * Math.min(100, limit);
+    const skip = (Math.max(1, page) - 1) * Math.min(APP_CONSTANTS.NOTIFICATION.MAX_PAGE_LIMIT, limit);
     const sort = { [sortBy]: sortOrder === "asc" ? 1 : -1 };
 
     const [notifications, total] = await Promise.all([
@@ -57,7 +57,7 @@ const NotificationRepository = {
         .populate("senderId", "name username avatar")
         .sort(sort)
         .skip(skip)
-        .limit(Math.min(100, limit))
+        .limit(Math.min(APP_CONSTANTS.NOTIFICATION.MAX_PAGE_LIMIT, limit))
         .lean(),
       Notification.countDocuments(query),
     ]);
@@ -75,7 +75,7 @@ const NotificationRepository = {
     };
   },
 
-  findUnread: async (recipientId, limit = 50) => {
+  findUnread: async (recipientId, limit = APP_CONSTANTS.NOTIFICATION.UNREAD_PAGE_LIMIT) => {
     return await Notification.find({
       recipientId,
       isRead: false,
@@ -203,7 +203,11 @@ const NotificationRepository = {
    * @param {Date} sinceDate - Baseline date (e.g. user.lastReEngagementEmailSentAt || user.lastSeen)
    * @param {Number} [limit=5] - Number of highlight snippets to display in the email
    */
-  findMeaningfulUnreadSince: async (recipientId, sinceDate, limit = 5) => {
+  findMeaningfulUnreadSince: async (
+    recipientId,
+    sinceDate,
+    limit = APP_CONSTANTS.NOTIFICATION.RE_ENGAGEMENT.MAX_SUMMARY_ITEMS
+  ) => {
     const query = {
       recipientId,
       isRead: false,

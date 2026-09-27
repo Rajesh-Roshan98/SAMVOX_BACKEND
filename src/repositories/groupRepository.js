@@ -62,6 +62,24 @@ const GroupRepository = {
   },
 
   /**
+   * Updates the lastMessage and lastActivity on the group document.
+   * @param {String} groupId - The MongoDB ObjectId of the group.
+   * @param {String} messageId - The MongoDB ObjectId of the new message.
+   * @param {Date|Number} timestamp - Optional timestamp of the activity.
+   * @returns {Promise<Object|null>} The updated group document.
+   */
+  updateLastMessage: async (groupId, messageId, timestamp = Date.now()) => {
+    return await Group.findByIdAndUpdate(
+      groupId,
+      {
+        lastMessage: messageId,
+        lastActivity: timestamp,
+      },
+      { new: true, lean: true }
+    );
+  },
+
+  /**
    * Bulk adds multiple users to a group, preventing duplicate entries.
    * @param {String} groupId - The MongoDB ObjectId of the group.
    * @param {Array<String>} userIds - An array of user ObjectIds to add.

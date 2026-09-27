@@ -80,10 +80,10 @@ const CacheService = {
 
   checkLoginAttempts: async (identifier) => {
     const key = cacheKeys.LOGIN_ATTEMPTS(identifier);
-    // Max 5 attempts per 15 minutes
+    // Max attempts per 15 minutes from central constant
     return await checkRateLimit(
       key, 
-      5, 
+      APP_CONSTANTS.AUTH.MAX_LOGIN_ATTEMPTS, 
       APP_CONSTANTS.TTL.FIFTEEN_MINUTES, 
       "Login Brute Force Limit"
     );
@@ -381,7 +381,7 @@ const CacheService = {
     const rateLimitKey = cacheKeys.READ_NOTIFICATION_LIMIT(userId);
     return await checkRateLimit(
       rateLimitKey,
-      100,
+      APP_CONSTANTS.NOTIFICATION.READ_RATE_LIMIT,
       APP_CONSTANTS.TTL.ONE_MINUTE,
       "Read Notification HTTP Rate Limit"
     );
@@ -391,7 +391,7 @@ const CacheService = {
     const rateLimitKey = cacheKeys.DELETE_NOTIFICATION_LIMIT(userId);
     return await checkRateLimit(
       rateLimitKey,
-      50,
+      APP_CONSTANTS.NOTIFICATION.DELETE_RATE_LIMIT,
       APP_CONSTANTS.TTL.ONE_MINUTE,
       "Delete Notification HTTP Rate Limit"
     );
@@ -483,10 +483,10 @@ const CacheService = {
       ? cacheKeys.SETTINGS_UPDATE_LIMIT(userId)
       : `ratelimit:settings_update:${userId}`;
       
-    // 🔥 Uses central TTL constant for 60 seconds
+    // 🔥 Uses central TTL and rate limit constants
     return await checkRateLimit(
       rateLimitKey, 
-      20, 
+      APP_CONSTANTS.SOCKET_RATE_LIMITS.SETTINGS_UPDATE_LIMIT, 
       APP_CONSTANTS.TTL.ONE_MINUTE || 60, 
       "Settings Update Rate Limit"
     );

@@ -127,11 +127,6 @@ const chatSchema = new mongoose.Schema(
   }
 );
 
-// 🔥 FIXED: Update index to target the nested userId
-// Optimize loading a user's 1-on-1 inbox
-chatSchema.index({ "participants.userId": 1 });
-
-// Note: As per your architecture, the rest of the complex indexes (compound sorting, etc.)
-// will be placed cleanly inside `src/database/indexes/chatIndexes.js`
+// Note: Collection indexes are authoritatively managed in src/database/indexes/chatIndexes.js
 
 module.exports = mongoose.model("Chat", chatSchema);

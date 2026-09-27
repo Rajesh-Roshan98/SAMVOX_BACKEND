@@ -1,5 +1,6 @@
 const UserMapper = require("./userMapper");
 const dateHelpers = require("../utils/dateHelpers");
+const { MESSAGE_TYPES } = require("../constants");
 
 const MessageMapper = {
   toMessageResponse: (message) => {
@@ -67,6 +68,7 @@ const MessageMapper = {
     if (response.deletedForEveryone) {
       response.content = "This message was deleted";
       response.mediaUrl = null;
+      response.mediaDetails = null;
       response.attachments = [];
       response.location = null;
       response.contact = null;
@@ -83,7 +85,7 @@ const MessageMapper = {
     // 🔥 Fix: Account for populated sender in the preview as well to prevent bugs
     const senderId = message.sender && message.sender._id ? message.sender._id.toString() : message.sender.toString();
     
-    let previewContent = message.type === "text" ? message.content : `Sent a ${message.type}`;
+    let previewContent = message.type === MESSAGE_TYPES.TEXT ? message.content : `Sent a ${message.type}`;
     
     // Respect the deleted status in the inbox preview
     if (message.deletedForEveryone) {

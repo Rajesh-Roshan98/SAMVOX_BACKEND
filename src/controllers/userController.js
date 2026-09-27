@@ -43,11 +43,12 @@ const getSuggestedUsers = asyncHandler(async (req, res) => {
 const getMutualGroups = asyncHandler(async (req, res) => {
   const currentUserId = req.user._id;
   const targetUserId = req.params.id; // From URL: /users/:id/mutual-groups
+  const { page, limit } = req.query;
 
-  const groups = await UserService.getMutualGroups(currentUserId, targetUserId);
+  const result = await UserService.getMutualGroups(currentUserId, targetUserId, page, limit);
 
   return res.status(STATUS_CODES.OK).json(
-    new ApiResponse(STATUS_CODES.OK, groups, API_MESSAGES.MUTUAL_GROUPS_FETCHED)
+    new ApiResponse(STATUS_CODES.OK, result, API_MESSAGES.MUTUAL_GROUPS_FETCHED)
   );
 });
 

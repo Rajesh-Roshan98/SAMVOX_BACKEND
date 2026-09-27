@@ -1,4 +1,5 @@
 const Message = require("../models/Message");
+const { APP_CONSTANTS } = require("../constants");
 
 const MessageRepository = {
   // ==========================================
@@ -12,7 +13,11 @@ const MessageRepository = {
     return await message.populate("sender", "name username avatar");
   },
 
-  getMessagesByTarget: async (targetId, page = 1, limit = 50) => {
+  getMessagesByTarget: async (
+    targetId,
+    page = APP_CONSTANTS.DEFAULT_PAGE,
+    limit = APP_CONSTANTS.CHAT.MESSAGES_PAGE_LIMIT
+  ) => {
     const skip = (page - 1) * limit;
 
     return await Message.find({ targetId })
@@ -55,7 +60,18 @@ const MessageRepository = {
 
   softDeleteMessage: async (messageId, deletedForEveryone, userId) => {
     const updateQuery = deletedForEveryone
-      ? { $set: { deletedForEveryone: true } } // Deletes for everyone in the chat
+      ? {
+          $set: {
+            deletedForEveryone: true,
+            content: "This message was deleted",
+            mediaUrl: null,
+            mediaDetails: null,
+            attachments: [],
+            location: null,
+            contact: null,
+            poll: null,
+          },
+        }
       : { $addToSet: { deletedForUsers: userId } }; // Hides it only for the person who clicked delete
 
     return await Message.findByIdAndUpdate(messageId, updateQuery, { new: true });
@@ -144,7 +160,12 @@ const MessageRepository = {
   },
 
   // --- Phase 2 & 3: Advanced Search (Using the Text Index) ---
-  searchMessages: async (query, targetId, page = 1, limit = 20) => {
+  searchMessages: async (
+    query,
+    targetId,
+    page = APP_CONSTANTS.DEFAULT_PAGE,
+    limit = APP_CONSTANTS.DEFAULT_LIMIT
+  ) => {
     const skip = (page - 1) * limit;
     
     // Uses the { content: "text" } index you built in messageIndexes.js
@@ -163,18 +184,48 @@ const MessageRepository = {
       .lean();
   },
 
-  // --- Phase 3: Cron Job Utilities (The Digital Janitor) ---
-  getExpiredMessages: async (currentDate) => {
+  countSearchMessages: async (query, targetId) => {
+    const searchQuery = { $text: { $search: query } };
+    if (targetId) {
+      searchQuery.targetId = targetId;
+    }
+    return await Message.countDocuments(searchQuery);
+  },
+
+  // --- Phase 3/4: Cron Job Utilities (The Digital Janitor) ---
+  getExpiredMessages: async (currentDate = new Date(), limit = APP_CONSTANTS.CLEANUP.BATCH_SIZE) => {
     // Finds all disappearing messages where the expiration time has passed
     return await Message.find({
       isDisappearing: true,
-      expiresAt: { $lte: currentDate }
-    }).lean();
+      expiresAt: { $exists: true, $ne: null, $lte: currentDate }
+    })
+      .limit(limit)
+      .lean();
+  },
+
+  findExpiredDisappearingMessages: async (limit = APP_CONSTANTS.CLEANUP.BATCH_SIZE) => {
+    return await MessageRepository.getExpiredMessages(new Date(), limit);
+  },
+
+  findEligibleSoftDeletedMessages: async (olderThanDate, limit = APP_CONSTANTS.CLEANUP.BATCH_SIZE) => {
+    return await Message.find({
+      $or: [{ deletedForEveryone: true }, { isDeleted: true }],
+      updatedAt: { $lt: olderThanDate }
+    })
+      .limit(limit)
+      .lean();
   },
 
   bulkHardDelete: async (messageIds) => {
     // Permanently wipes the expired messages from the database
+    if (!Array.isArray(messageIds) || messageIds.length === 0) {
+      return { deletedCount: 0 };
+    }
     return await Message.deleteMany({ _id: { $in: messageIds } });
+  },
+
+  deleteMessagesByIds: async (messageIds) => {
+    return await MessageRepository.bulkHardDelete(messageIds);
   }
 };
 

@@ -2,7 +2,7 @@ const { Queue, Worker } = require("bullmq");
 const envConfig = require("../config/envConfig");
 const logger = require("../config/loggerConfig");
 const emailService = require("../services/emailService");
-const { NAMES, JOBS } = require("../constants");
+const { NAMES, JOBS, APP_CONSTANTS } = require("../constants");
 
 // Define variables in the outer scope so they can be exported at the bottom
 let emailQueue;
@@ -20,10 +20,10 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
   emailQueue = new Queue(NAMES.EMAIL, {
     connection,
     defaultJobOptions: {
-      attempts: 3, // Retry failed emails 3 times
-      backoff: { type: "exponential", delay: 5000 }, // Wait 5s, 10s, 20s between retries
+      attempts: APP_CONSTANTS.QUEUE.ATTEMPTS, // Retry failed emails using central constant
+      backoff: { type: "exponential", delay: APP_CONSTANTS.QUEUE.EMAIL_BACKOFF_DELAY_MS }, // Exponential backoff from constants
       removeOnComplete: true, // Keep Redis RAM clean
-      removeOnFail: { count: 50 },    // Keep failed jobs so you can inspect them
+      removeOnFail: { count: APP_CONSTANTS.QUEUE.FAILED_JOBS_RETENTION }, // Keep failed jobs per constant limit
     },
   });
 

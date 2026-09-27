@@ -66,8 +66,7 @@ const UserService = {
     let stats = { mutualGroupsCount: 0, totalGroupsCount: 0 };
 
     if (currentUserId && currentUserId.toString() !== clean.userId.toString()) {
-      const mutualGroups = await UserRepository.getMutualGroups(currentUserId, clean.userId);
-      stats.mutualGroupsCount = mutualGroups.length;
+      stats.mutualGroupsCount = await UserRepository.countMutualGroups(currentUserId, clean.userId);
     }
 
     return UserMapper.toPublicProfile(user, stats);
@@ -264,9 +263,15 @@ const UserService = {
     return UserMapper.toSearchListResponse(suggestions);
   },
 
-  getMutualGroups: async (currentUserId, targetUserId) => {
+  getMutualGroups: async (currentUserId, targetUserId, page, limit) => {
     const clean = UserDTO.userRelationshipDto(currentUserId, targetUserId);
-    return await UserRepository.getMutualGroups(clean.currentUserId, clean.targetUserId);
+    const cleanPagination = UserDTO.paginationDto({ page, limit });
+    return await UserRepository.getMutualGroups(
+      clean.currentUserId,
+      clean.targetUserId,
+      cleanPagination.page,
+      cleanPagination.limit
+    );
   },
 
   // ==========================================

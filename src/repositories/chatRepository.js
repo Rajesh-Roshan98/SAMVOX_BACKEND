@@ -39,7 +39,7 @@ const ChatRepository = {
   },
 
   // 🔥 UPDATED: Fixed query paths for new schema, added pagination and proper sorting
-  getUserChats: async (userId, filter = {}, skip = 0, limit = 20) => {
+  getUserChats: async (userId, filter = {}, skip = 0, limit = APP_CONSTANTS.DEFAULT_LIMIT) => {
     // Merge the base userId requirement with any additional filters (like isDeleted: false)
     const query = { "participants.userId": userId, ...filter };
 
@@ -56,7 +56,7 @@ const ChatRepository = {
   // ==========================================
   // 🔥 FIXED: Advanced 2-Step Search (Teacher's Recommendation)
   // ==========================================
-  searchUserChats: async (userId, searchQuery, skip = 0, limit = 20) => {
+  searchUserChats: async (userId, searchQuery, skip = 0, limit = APP_CONSTANTS.DEFAULT_LIMIT) => {
     // Step 1: Find IDs of other users matching the search query
     const matchingUsers = await User.find({
       _id: { $ne: userId }, // Ignore the current user's own name

@@ -76,8 +76,7 @@ const otpSchema = new mongoose.Schema(
   { versionKey: false } // No updatedAt needed for OTPs
 );
 
-// Compound query index for fast lookups
-otpSchema.index({ email: 1, purpose: 1, isUsed: 1 });
+// Note: Compound query indexes are authoritatively managed in src/database/indexes/authIndexes.js
 
 // ==========================================
 // PRE-SAVE HOOK: Automatic OTP Hashing

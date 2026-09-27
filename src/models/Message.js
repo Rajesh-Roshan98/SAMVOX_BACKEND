@@ -15,7 +15,7 @@ const messageSchema = new mongoose.Schema(
     targetModel: { 
       type: String, 
       required: true, 
-      enum: ["Chat", "Group"] 
+      enum: [APP_CONSTANTS.TARGET_MODELS.CHAT, APP_CONSTANTS.TARGET_MODELS.GROUP] 
     },
     sender: { 
       type: mongoose.Schema.Types.ObjectId, 
@@ -39,6 +39,11 @@ const messageSchema = new mongoose.Schema(
       ] // 🔥 Secures the Cloudinary URL 
     }, 
     mediaDetails: {
+      publicId: { type: String, trim: true },
+      resourceType: { 
+        type: String, 
+        enum: [APP_CONSTANTS.RESOURCE_TYPES.IMAGE, APP_CONSTANTS.RESOURCE_TYPES.VIDEO, APP_CONSTANTS.RESOURCE_TYPES.RAW]
+      },
       fileName: { type: String },
       mimeType: { type: String },
       size: { type: Number },
@@ -66,9 +71,15 @@ const messageSchema = new mongoose.Schema(
             API_MESSAGES.VALIDATION.ATTACHMENT_URL_TOO_LONG(APP_CONSTANTS.VALIDATION.ATTACHMENT_URL_MAX_LENGTH)
           ] 
         },
+        publicId: { type: String, trim: true },
+        resourceType: { 
+          type: String, 
+          enum: [APP_CONSTANTS.RESOURCE_TYPES.IMAGE, APP_CONSTANTS.RESOURCE_TYPES.VIDEO, APP_CONSTANTS.RESOURCE_TYPES.RAW]
+        },
         fileName: { type: String },
         mimeType: { type: String },
-        size: { type: Number }
+        size: { type: Number },
+        duration: { type: Number }
       }
     ],
 
@@ -140,13 +151,7 @@ const messageSchema = new mongoose.Schema(
   }
 );
 
-// ==========================================
-// 🔥 UPGRADE: Enterprise Database Indexes
-// ==========================================
-// 1. Performance Index: Dramatically speeds up fetching messages for a chat
-messageSchema.index({ targetId: 1, createdAt: -1 });
-
-// 2. TTL (Time-To-Live) Index: Automatically deletes messages when Phase 3 'expiresAt' time is reached!
-messageSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+// Compound query index for cron cleanup job to efficiently find expired disappearing messages
+messageSchema.index({ isDisappearing: 1, expiresAt: 1 });
 
 module.exports = mongoose.model("Message", messageSchema);

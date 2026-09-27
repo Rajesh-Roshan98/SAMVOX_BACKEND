@@ -137,7 +137,7 @@ const settingsValidation = {
 
   // A. Request Data Export (GDPR Compliance)
   requestDataExportSchema: Joi.object({
-    format: Joi.string().valid("json", "html").default("json").optional(),
+    format: Joi.string().valid(...APP_CONSTANTS.SETTINGS.EXPORT_FORMATS).default(APP_CONSTANTS.SETTINGS.DEFAULT_EXPORT_FORMAT).optional(),
   }),
 
 };

@@ -10,11 +10,14 @@ const CacheService = require("./cacheService");
 const cacheKeys = require("../cache/cacheKeys");
 const MessageMapper = require("../mappers/messageMapper");
 const MessageDTO = require("../dto/message.dto");
+const ChatDTO = require("../dto/chat.dto");
 const logger = require("../config/loggerConfig");
 
 // 🔥 UPGRADE: Imported robust error handling tools AND ERROR_CODES
 const ApiError = require("../utils/ApiError");
-const { EVENT_CONSTANTS, APP_CONSTANTS, STATUS_CODES, ERROR_CODES, MESSAGE_PERMISSIONS, MESSAGE_STATUS, API_MESSAGES } = require("../constants");
+const { EVENT_CONSTANTS, APP_CONSTANTS, STATUS_CODES, ERROR_CODES, MESSAGE_PERMISSIONS, MESSAGE_STATUS, API_MESSAGES, JOBS } = require("../constants");
+const { mediaQueue } = require("../queues/mediaQueue");
+const { extractMessageMedia } = require("../utils/mediaExtractor");
 
 const MessageService = {
   // ==========================================
@@ -24,22 +27,25 @@ const MessageService = {
   sendMessage: async (messageData) => {
     // 1. Validate Target Exists
     let target;
-    if (messageData.targetModel === "Chat") {
+    if (messageData.targetModel === APP_CONSTANTS.TARGET_MODELS.CHAT) {
       // 🔥 ARCHITECTURE FIX: Clearly separate User ID from Chat ID
-      // At this stage, the incoming targetId is actually the receiver's User ID
+      // At this stage, the incoming targetId is either the receiver's User ID or an existing Chat ID
       const receiverId = messageData.targetId; 
       let chatId;
 
-      target = await ChatRepository.findChatByParticipants(
+      target = await ChatRepository.findDirectChat(
         messageData.sender,
         receiverId,
       );
       // Auto-create 1-on-1 chat if it doesn't exist yet
       if (!target) {
-        target = await ChatRepository.createChat([
-          messageData.sender,
-          receiverId,
-        ]);
+        const existingChat = await ChatRepository.findChatById(receiverId);
+        if (existingChat) {
+          target = existingChat;
+        } else {
+          const chatPayload = ChatDTO.toCreateChat({ targetUserId: receiverId }, messageData.sender);
+          target = await ChatRepository.createChat(chatPayload);
+        }
       }
 
       // Explicitly define the Chat ID
@@ -95,16 +101,14 @@ const MessageService = {
   },
 
   deleteMessage: async (messageId, currentUser) => {
-    // 🔥 UPDATED: Changed findById to getMessageById to match the Repository we built
+    // Fetch message first to verify existence and extract media
     const message = await MessageRepository.getMessageById(messageId);
     if (!message) {
-      // 🔥 UPGRADED: Added MESSAGE_001
       throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.MESSAGE_001);
     }
 
     // Entity-level check: Are they the sender or a System Admin?
     if (!AccessControl.canModifyMessage(message, currentUser)) {
-      // 🔥 CONSTANTS WIRED IN
       throw new ApiError(
         STATUS_CODES.FORBIDDEN, 
         API_MESSAGES.MISSING_PERMISSION(MESSAGE_PERMISSIONS.ACTIONS.DELETE_FOR_ALL), 
@@ -113,15 +117,30 @@ const MessageService = {
       );
     }
 
+    // 1. Collect media BEFORE deleting from DB
+    const mediaFiles = extractMessageMedia(message);
+
+    // 2. Perform DB deletion
     await MessageRepository.deleteMessage(messageId);
 
-    // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
+    // 3. Clear cache and log
     await CacheService.clearChatCacheO1(message.targetId);
-    
     logger.info(`[MessageService] Message ${messageId} permanently deleted from DB`);
 
+    // 4. Enqueue media deletion AFTER confirmed DB deletion
+    if (mediaFiles.length === 1) {
+      logger.info(`🗑️ Queueing single media deletion for message ${messageId}: ${mediaFiles[0].publicId}`);
+      mediaQueue.add(JOBS.DELETE_MEDIA, mediaFiles[0]).catch(err => {
+        logger.error(`❌ Failed to enqueue media deletion for message ${messageId}: ${err.message}`);
+      });
+    } else if (mediaFiles.length > 1) {
+      logger.info(`🗑️ Queueing bulk media deletion (${mediaFiles.length} files) for message ${messageId}`);
+      mediaQueue.add(JOBS.DELETE_BULK_MEDIA, { files: mediaFiles }).catch(err => {
+        logger.error(`❌ Failed to enqueue bulk media deletion for message ${messageId}: ${err.message}`);
+      });
+    }
+
     // Tell connected clients to remove the bubble from the screen
-    // 🔥 UPDATED: Replaced magic string with EVENT_CONSTANTS
     eventBus.emit(EVENT_CONSTANTS.MESSAGE.DELETED, {
       messageId,
       targetId: message.targetId,
@@ -136,13 +155,18 @@ const MessageService = {
   // ==========================================
 
   // --- Phase 1: High-Performance Paginated Fetching ---
-  getMessages: async (targetId, page = 1, limit = 50, currentUser) => {
+  getMessages: async (
+    targetId,
+    page = APP_CONSTANTS.DEFAULT_PAGE,
+    limit = APP_CONSTANTS.CHAT.MESSAGES_PAGE_LIMIT,
+    currentUser
+  ) => {
     // 🔥 FIX 1: User ID Normalization
     const userId = currentUser._id || currentUser.userId;
 
     // 🔥 FIX 2: Security Validation (IDOR Protection)
     let isAuthorized = false;
-    const chat = await ChatRepository.findById(targetId);
+    const chat = await ChatRepository.findChatById(targetId);
     if (chat && chat.participants.some(p => (p.userId?._id || p.userId || p).toString() === userId.toString())) {
       isAuthorized = true;
     } else {
@@ -194,13 +218,13 @@ const MessageService = {
 
     // 🔥 SECURITY FIX (ISSUE 2): IDOR Validation
     let target;
-    if (message.targetModel === "Group") {
+    if (message.targetModel === APP_CONSTANTS.TARGET_MODELS.GROUP) {
       target = await GroupRepository.findById(message.targetId);
       if (!target || !AccessControl.getGroupRole(target, currentUser._id)) {
         throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.GROUP_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
       }
-    } else if (message.targetModel === "Chat") {
-      target = await ChatRepository.findById(message.targetId);
+    } else if (message.targetModel === APP_CONSTANTS.TARGET_MODELS.CHAT) {
+      target = await ChatRepository.findChatById(message.targetId);
       if (!target || !target.participants.some(p => (p.userId?._id || p.userId || p).toString() === currentUser._id.toString())) {
         throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.CHAT_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
       }
@@ -258,15 +282,12 @@ const MessageService = {
   softDeleteMessage: async (messageId, deletedForEveryone, currentUser) => {
     const message = await MessageRepository.getMessageById(messageId);
     if (!message) {
-      // 🔥 UPGRADED: Added MESSAGE_001
       throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.MESSAGE_001);
     }
 
-    // 🔥 DTO WIRED IN
     const sanitizedDelete = MessageDTO.toDeleteMessage({ deletedForEveryone });
 
     if (sanitizedDelete.deletedForEveryone && message.sender._id.toString() !== currentUser._id.toString()) {
-      // 🔥 CONSTANTS WIRED IN
       throw new ApiError(
         STATUS_CODES.FORBIDDEN, 
         API_MESSAGES.MISSING_PERMISSION(MESSAGE_PERMISSIONS.ACTIONS.DELETE_FOR_ALL), 
@@ -275,18 +296,42 @@ const MessageService = {
       );
     }
 
-    const updatedMessage = await MessageRepository.softDeleteMessage(messageId, sanitizedDelete.deletedForEveryone, currentUser._id);
-    
-    // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
-    await CacheService.clearChatCacheO1(message.targetId);
+    // Delete-for-Me: Only hide for this user; DO NOT delete Cloudinary media!
+    if (!sanitizedDelete.deletedForEveryone) {
+      const updatedMessage = await MessageRepository.softDeleteMessage(messageId, false, currentUser._id);
+      await CacheService.clearChatCacheO1(message.targetId);
+      logger.info(`[MessageService] Message ${messageId} deleted for user ${currentUser._id}`);
+      return MessageMapper.toMessageResponse(updatedMessage);
+    }
 
-    // 🔥 CONSTANTS WIRED IN
-    logger.info(`[MessageService] Message ${messageId} marked as ${MESSAGE_STATUS.DELETED}`);
+    // Delete-for-Everyone:
+    // 1. Collect media BEFORE DB update
+    const mediaFiles = extractMessageMedia(message);
+
+    // 2. Perform DB update (tombstones message and clears media references)
+    const updatedMessage = await MessageRepository.softDeleteMessage(messageId, true, currentUser._id);
+    
+    // 3. Clear cache and log
+    await CacheService.clearChatCacheO1(message.targetId);
+    logger.info(`[MessageService] Message ${messageId} marked as ${MESSAGE_STATUS.DELETED} for everyone`);
+
+    // 4. Enqueue media deletion AFTER confirmed DB update
+    if (mediaFiles.length === 1) {
+      logger.info(`🗑️ Queueing single media deletion for message ${messageId}: ${mediaFiles[0].publicId}`);
+      mediaQueue.add(JOBS.DELETE_MEDIA, mediaFiles[0]).catch(err => {
+        logger.error(`❌ Failed to enqueue media deletion for message ${messageId}: ${err.message}`);
+      });
+    } else if (mediaFiles.length > 1) {
+      logger.info(`🗑️ Queueing bulk media deletion (${mediaFiles.length} files) for message ${messageId}`);
+      mediaQueue.add(JOBS.DELETE_BULK_MEDIA, { files: mediaFiles }).catch(err => {
+        logger.error(`❌ Failed to enqueue bulk media deletion for message ${messageId}: ${err.message}`);
+      });
+    }
 
     eventBus.emit(EVENT_CONSTANTS.MESSAGE.DELETED, {
       messageId,
       targetId: message.targetId,
-      deletedForEveryone: sanitizedDelete.deletedForEveryone
+      deletedForEveryone: true
     });
 
     return MessageMapper.toMessageResponse(updatedMessage);
@@ -301,13 +346,13 @@ const MessageService = {
 
     // 🔥 SECURITY FIX (ISSUE 3): IDOR Validation
     let target;
-    if (message.targetModel === "Group") {
+    if (message.targetModel === APP_CONSTANTS.TARGET_MODELS.GROUP) {
       target = await GroupRepository.findById(message.targetId);
       if (!target || !AccessControl.getGroupRole(target, currentUser._id)) {
         throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.GROUP_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
       }
-    } else if (message.targetModel === "Chat") {
-      target = await ChatRepository.findById(message.targetId);
+    } else if (message.targetModel === APP_CONSTANTS.TARGET_MODELS.CHAT) {
+      target = await ChatRepository.findChatById(message.targetId);
       if (!target || !target.participants.some(p => (p.userId?._id || p.userId || p).toString() === currentUser._id.toString())) {
         throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.CHAT_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
       }
@@ -337,7 +382,7 @@ const MessageService = {
       // 🔥 SECURITY FIX (ISSUE 4): Validate Target ID exists and user belongs to it
       let isAuthorized = false;
       
-      const chat = await ChatRepository.findById(targetId);
+      const chat = await ChatRepository.findChatById(targetId);
       if (chat && chat.participants.some(p => (p.userId?._id || p.userId || p).toString() === userId.toString())) {
         isAuthorized = true;
       } else {
@@ -448,10 +493,10 @@ const MessageService = {
 
     // 🔥 ARCHITECTURE FIX: Secure Pinning Validation
     let target;
-    if (message.targetModel === "Group") {
+    if (message.targetModel === APP_CONSTANTS.TARGET_MODELS.GROUP) {
       target = await GroupRepository.findById(message.targetId);
-    } else if (message.targetModel === "Chat") {
-      target = await ChatRepository.findById(message.targetId);
+    } else if (message.targetModel === APP_CONSTANTS.TARGET_MODELS.CHAT) {
+      target = await ChatRepository.findChatById(message.targetId);
     }
 
     if (!target || !AccessControl.canPinMessage(target, message.targetModel, currentUser)) {
@@ -502,13 +547,20 @@ const MessageService = {
 
   // --- Phase 2 & 3: Advanced Search ---
   // 🔥 ARCHITECTURE FIX: Added targetModel and currentUser to validate access
-  searchMessages: async (query, targetId, targetModel, currentUser, page = 1, limit = 20) => {
+  searchMessages: async (
+    query,
+    targetId,
+    targetModel,
+    currentUser,
+    page = APP_CONSTANTS.DEFAULT_PAGE,
+    limit = APP_CONSTANTS.DEFAULT_LIMIT
+  ) => {
     
     // ==========================================
     // 1. SECURITY VALIDATION (IDOR PROTECTION)
     // ==========================================
-    if (targetModel === "Chat") {
-      const chat = await ChatRepository.findById(targetId);
+    if (targetModel === APP_CONSTANTS.TARGET_MODELS.CHAT) {
+      const chat = await ChatRepository.findChatById(targetId);
       if (!chat) {
         throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.CHAT_001);
       }
@@ -518,7 +570,7 @@ const MessageService = {
         throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.CHAT_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
       }
 
-    } else if (targetModel === "Group") {
+    } else if (targetModel === APP_CONSTANTS.TARGET_MODELS.GROUP) {
       const group = await GroupRepository.findById(targetId);
       if (!group) {
         throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
@@ -534,14 +586,11 @@ const MessageService = {
     // 2. EXISTING LOGIC PRESERVED & PAGINATION ADDED
     // ==========================================
     // Note: Search results are strictly NOT cached because queries are highly variable
-    const messages = await MessageRepository.searchMessages(query, targetId, page, limit);
+    const [messages, totalItems] = await Promise.all([
+      MessageRepository.searchMessages(query, targetId, page, limit),
+      MessageRepository.countSearchMessages(query, targetId)
+    ]);
     const formattedMessages = messages.map(msg => MessageMapper.toMessageResponse(msg));
-
-    // 🔥 ADDED: Get total matching count for pagination
-    const totalItems = await Message.countDocuments({
-      targetId,
-      content: { $regex: query, $options: "i" } // Matches standard MongoDB regex string searching
-    });
 
     return {
       data: formattedMessages,

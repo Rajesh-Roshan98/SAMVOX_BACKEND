@@ -165,6 +165,6 @@ const groupSchema = new mongoose.Schema(
   }
 );
 
-groupSchema.index({ "members.user": 1 });
+// Note: Collection indexes are authoritatively managed in src/database/indexes/groupIndexes.js
 
 module.exports = mongoose.model("Group", groupSchema);

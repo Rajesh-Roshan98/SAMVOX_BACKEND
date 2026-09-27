@@ -1,4 +1,5 @@
 const Session = require("../models/Session");
+const { APP_CONSTANTS } = require("../constants");
 
 const SessionRepository = {
   /**
@@ -213,7 +214,7 @@ const SessionRepository = {
    * @param {Number} limit - Number of documents to retrieve.
    * @returns {Promise<Object>} Sessions array and total count.
    */
-  findSessionHistory: async (userId, skip = 0, limit = 10) => {
+  findSessionHistory: async (userId, skip = 0, limit = APP_CONSTANTS.SESSION.HISTORY_PAGE_LIMIT) => {
     const [sessions, total] = await Promise.all([
       Session.find({ userId })
         .sort({ createdAt: -1 })

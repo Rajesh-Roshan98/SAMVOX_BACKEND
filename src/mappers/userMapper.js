@@ -3,6 +3,8 @@
  * Transforms raw Mongoose User documents into clean, sanitized API response payloads.
  * Prevents sensitive database fields (passwords, internal flags) from leaking to clients.
  */
+const { APP_CONSTANTS } = require("../constants");
+
 const UserMapper = {
   /**
    * 🔥 Teacher's Strategy: toUserResponse
@@ -29,7 +31,7 @@ const UserMapper = {
       coverImage: doc.coverImage || "",
       role: doc.role || "user",
       isOnline: doc.isOnline ?? false,
-      presenceStatus: doc.presenceStatus || doc.status || "offline",
+      presenceStatus: doc.presenceStatus || doc.status || APP_CONSTANTS.USER.PRESENCE_STATUS.OFFLINE,
       statusMessage: doc.statusMessage || "",
       lastSeen: doc.lastSeen || null,
       isEmailVerified: doc.isEmailVerified ?? false,
@@ -56,7 +58,7 @@ const UserMapper = {
       avatar: doc.avatar || "",
       coverImage: doc.coverImage || "",
       isOnline: doc.isOnline ?? false,
-      presenceStatus: doc.presenceStatus || doc.status || "offline",
+      presenceStatus: doc.presenceStatus || doc.status || APP_CONSTANTS.USER.PRESENCE_STATUS.OFFLINE,
       statusMessage: doc.statusMessage || "",
       lastSeen: doc.lastSeen || null,
       joinedAt: doc.createdAt || null,
@@ -84,7 +86,7 @@ const UserMapper = {
       name: doc.name || "",
       avatar: doc.avatar || "",
       isOnline: doc.isOnline ?? false,
-      presenceStatus: doc.presenceStatus || doc.status || "offline",
+      presenceStatus: doc.presenceStatus || doc.status || APP_CONSTANTS.USER.PRESENCE_STATUS.OFFLINE,
       statusMessage: doc.statusMessage || ""
     };
   },
@@ -103,7 +105,7 @@ const UserMapper = {
     return {
       userId: doc._id ? doc._id.toString() : null,
       isOnline: doc.isOnline ?? false,
-      presenceStatus: doc.presenceStatus || doc.status || "offline",
+      presenceStatus: doc.presenceStatus || doc.status || APP_CONSTANTS.USER.PRESENCE_STATUS.OFFLINE,
       statusMessage: doc.statusMessage || "",
       lastSeen: doc.lastSeen || null
     };

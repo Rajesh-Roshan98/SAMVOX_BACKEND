@@ -8,7 +8,7 @@ const { mediaQueue } = require("../queues/mediaQueue"); // 🔥 NEW: Imported me
 // 🔥 NEW: Import the dedicated GroupEmitters (matches your MessageEmitters structure)
 const GroupEmitters = require("../socket/utils/groupEmitters"); 
 
-const { EVENT_CONSTANTS, JOBS } = require("../constants");
+const { EVENT_CONSTANTS, JOBS, ROLES } = require("../constants");
 
 /**
  * Registers all group-related event listeners to the global bus.
@@ -125,7 +125,7 @@ const registerGroupEvents = (eventBus) => {
       await notificationQueue.add(JOBS.PUSH_GROUP_ROLE_CHANGE, {
         groupId: payload.groupId,
         targetUserId: payload.newOwnerId,
-        newRole: "creator" // Matches your new database structure logic
+        newRole: ROLES.GROUP.CREATOR // Matches your new database structure logic
       });
     } catch (error) {
       logger.error(`❌ Error queueing owner transfer notification: ${error.message}`);
@@ -137,7 +137,7 @@ const registerGroupEvents = (eventBus) => {
     try {
       // payload expects: { groupId, targetUserId, promotedBy }
       GroupEmitters.emitAdminPromoted(payload.groupId, payload);
-      await notificationQueue.add(JOBS.PUSH_GROUP_ROLE_CHANGE, { ...payload, newRole: "admin" });
+      await notificationQueue.add(JOBS.PUSH_GROUP_ROLE_CHANGE, { ...payload, newRole: ROLES.GROUP.ADMIN });
     } catch (error) {
       logger.error(`❌ Error queueing admin promotion notification: ${error.message}`);
     }
@@ -148,7 +148,7 @@ const registerGroupEvents = (eventBus) => {
     try {
       // payload expects: { groupId, targetUserId, demotedBy }
       GroupEmitters.emitAdminDemoted(payload.groupId, payload);
-      await notificationQueue.add(JOBS.PUSH_GROUP_ROLE_CHANGE, { ...payload, newRole: "member" });
+      await notificationQueue.add(JOBS.PUSH_GROUP_ROLE_CHANGE, { ...payload, newRole: ROLES.GROUP.MEMBER });
     } catch (error) {
       logger.error(`❌ Error queueing admin demotion notification: ${error.message}`);
     }

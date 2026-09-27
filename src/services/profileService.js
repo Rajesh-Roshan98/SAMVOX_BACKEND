@@ -129,32 +129,49 @@ const ProfileService = {
   },
 
   deleteAvatar: async (userId) => {
-    // 🔥 NEW: Fetch the user FIRST to get their current avatar URL before we delete it
-    const currentUser = await ProfileRepository.getProfileById(userId);
-    const oldAvatarUrl = currentUser?.avatar;
+    logger.info(`👤 Avatar deletion requested for user: ${userId}`);
 
-    const updatedUser = await ProfileRepository.updateProfileById(userId, { avatar: "" });
-    
-    if (!updatedUser) {
-      // 🔥 FIXED
+    // 1. Fetch the user first to retrieve current stored avatar metadata
+    const currentUser = await ProfileRepository.getProfileById(userId);
+    if (!currentUser) {
       throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.PROFILE_001);
     }
 
-    // 🔥 NEW: Hand the old image to the queue to be destroyed in the background
-    if (oldAvatarUrl) {
-      const publicId = oldAvatarUrl.split('/').pop().split('.')[0];
-      mediaQueue.add(JOBS.DELETE_AVATAR, { publicId }); // Applied JOBS constant
+    const oldAvatarPublicId = currentUser.avatarPublicId;
+
+    // 2. Clear both avatar URL and avatarPublicId in the database
+    const updatedUser = await ProfileRepository.updateProfileById(userId, {
+      avatar: "",
+      avatarPublicId: "",
+    });
+    
+    if (!updatedUser) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.PROFILE_001);
+    }
+
+    // 3. Hand the exact stored Cloudinary identifier to Phase 2 mediaQueue
+    // Preserves folder prefixes and does NOT guess identifiers from URLs
+    if (oldAvatarPublicId && typeof oldAvatarPublicId === "string" && oldAvatarPublicId.trim() !== "") {
+      logger.info(`🗑️ Queueing avatar deletion for user ${userId} with publicId: ${oldAvatarPublicId.trim()}`);
+      mediaQueue.add(JOBS.DELETE_MEDIA, {
+        publicId: oldAvatarPublicId.trim(),
+        resourceType: "image",
+      })?.catch((err) => {
+        logger.error(
+          `❌ Failed to enqueue avatar deletion for user ${userId}: ${err.message}`
+        );
+      });
+    } else if (currentUser.avatar) {
+      logger.warn(`⚠️ User ${userId} has legacy avatar URL without avatarPublicId. Skipping Cloudinary deletion to avoid guessing identifiers.`);
     }
 
     const formattedProfile = ProfileMapper.toPrivateProfile(updatedUser);
 
-    // 🔥 Delegated to CacheService
+    // Delegated to CacheService
     await CacheService.refreshProfileCache(userId, formattedProfile);
     
-    // 🔥 P4 FIX: Structured logging (Production Standard)
     logger.info({ userId, action: "AVATAR_DELETED" });
 
-    // 🔥 Updated to new Mapper naming
     return formattedProfile;
   }
 };

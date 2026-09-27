@@ -66,7 +66,7 @@ const notificationSchema = new mongoose.Schema(
 
     targetModel: { 
       type: String, 
-      enum: ["User", "Chat", "Message", "Group"] 
+      enum: Object.values(APP_CONSTANTS.TARGET_MODELS) 
     },
 
     data: {
@@ -118,8 +118,8 @@ const notificationSchema = new mongoose.Schema(
     // Multi-channel transport tracking
     channels: {
       type: [String],
-      enum: ["in_app", "push", "email", "sms"],
-      default: ["in_app"],
+      enum: Object.values(APP_CONSTANTS.NOTIFICATION.CHANNELS),
+      default: [APP_CONSTANTS.NOTIFICATION.CHANNELS.IN_APP],
     },
 
     // Push gateway receipt metadata (FCM message ID / APNs ID)

@@ -1,7 +1,7 @@
 const NotificationService = require("../services/notificationService");
 const asyncHandler = require("../utils/asyncHandler");
 const ApiResponse = require("../utils/ApiResponse");
-const { STATUS_CODES, API_MESSAGES } = require("../constants");
+const { STATUS_CODES, API_MESSAGES, APP_CONSTANTS } = require("../constants");
 
 // ==========================================
 // 1. INBOX & FEED RETRIEVAL
@@ -106,7 +106,10 @@ const clearAllNotifications = asyncHandler(async (req, res) => {
   const category = req.body?.category || req.query?.category || null;
 
   // Uses purely service layer logic to handle the wipe
-  const feed = await NotificationService.getNotifications(req.user._id, { limit: 500, category });
+  const feed = await NotificationService.getNotifications(req.user._id, {
+    limit: APP_CONSTANTS.NOTIFICATION.MAX_BATCH_IDS_LIMIT,
+    category,
+  });
 
   // Defensively handle both { notifications: [...] } and raw array responses
   const notificationList = Array.isArray(feed)

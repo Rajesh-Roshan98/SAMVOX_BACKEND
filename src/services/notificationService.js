@@ -33,7 +33,11 @@ const NotificationService = {
   },
 
   getNotifications: async (userId, queryOptions = {}) => {
-    const { page = 1, limit = 20, category = "all" } = queryOptions;
+    const {
+      page = APP_CONSTANTS.DEFAULT_PAGE,
+      limit = APP_CONSTANTS.NOTIFICATION.DEFAULT_PAGE_LIMIT,
+      category = "all",
+    } = queryOptions;
 
     // 1. Try Redis Cache first
     const cachedData = await CacheService.getNotificationListCache(userId, page, limit, category);
@@ -335,8 +339,12 @@ const NotificationService = {
       title: title || "Security Alert",
       body,
       targetId: userId,
-      targetModel: "User",
-      channels: ["in_app", "email", "push"],
+      targetModel: APP_CONSTANTS.TARGET_MODELS.USER,
+      channels: [
+        APP_CONSTANTS.NOTIFICATION.CHANNELS.IN_APP,
+        APP_CONSTANTS.NOTIFICATION.CHANNELS.EMAIL,
+        APP_CONSTANTS.NOTIFICATION.CHANNELS.PUSH,
+      ],
       data: metadata,
     });
   },
@@ -350,8 +358,12 @@ const NotificationService = {
       title: "New Device Login Detected",
       body: `Your account was accessed from ${deviceName || "an unrecognized device"} (${location || ipAddress || "Unknown location"}).`,
       targetId: userId,
-      targetModel: "User",
-      channels: ["in_app", "push", "email"],
+      targetModel: APP_CONSTANTS.TARGET_MODELS.USER,
+      channels: [
+        APP_CONSTANTS.NOTIFICATION.CHANNELS.IN_APP,
+        APP_CONSTANTS.NOTIFICATION.CHANNELS.PUSH,
+        APP_CONSTANTS.NOTIFICATION.CHANNELS.EMAIL,
+      ],
       data: { deviceName, ipAddress, location },
     });
   },
@@ -372,7 +384,7 @@ const NotificationService = {
       title,
       body: message,
       targetId: groupId,
-      targetModel: "Group",
+      targetModel: APP_CONSTANTS.TARGET_MODELS.GROUP,
       groupKey: `group_${groupId}`,
       data: { groupId },
     });
@@ -392,7 +404,7 @@ const NotificationService = {
         title: "New Conversation",
         body: "started a new conversation with you.",
         targetId: chatId,
-        targetModel: "Chat",
+        targetModel: APP_CONSTANTS.TARGET_MODELS.CHAT,
         groupKey: `chat_${chatId}`,
         data: { chatId },
       });
@@ -416,7 +428,7 @@ const NotificationService = {
         title: "Group Invitation",
         body: "added you to a group.",
         targetId: groupId,
-        targetModel: "Group",
+        targetModel: APP_CONSTANTS.TARGET_MODELS.GROUP,
         groupKey: `group_${groupId}`,
         data: { groupId },
       });
@@ -436,7 +448,7 @@ const NotificationService = {
       title: "Group Update",
       body: "removed you from the group.",
       targetId: groupId,
-      targetModel: "Group",
+      targetModel: APP_CONSTANTS.TARGET_MODELS.GROUP,
       groupKey: `group_${groupId}`,
       data: { groupId },
     });
@@ -456,7 +468,7 @@ const NotificationService = {
         title: "New Mention",
         body: "mentioned you in a message.",
         targetId: chatId,
-        targetModel: "Chat",
+        targetModel: APP_CONSTANTS.TARGET_MODELS.CHAT,
         data: { messageId, chatId },
       });
     });
@@ -475,7 +487,7 @@ const NotificationService = {
       title: "Group Ownership",
       body: "transferred group ownership to you.",
       targetId: groupId,
-      targetModel: "Group",
+      targetModel: APP_CONSTANTS.TARGET_MODELS.GROUP,
       data: { groupId },
     });
   },
@@ -505,7 +517,10 @@ const NotificationService = {
     logger.info("⏳ [Inactivity Digest Engine] Starting candidate scan...");
 
     // 1. Fetch eligible candidates from UserRepository (Rules 1, 4, 5)
-    const candidates = await UserRepository.findInactiveCandidates(inactivityCutoff, 200);
+    const candidates = await UserRepository.findInactiveCandidates(
+      inactivityCutoff,
+      APP_CONSTANTS.NOTIFICATION.RE_ENGAGEMENT.CANDIDATE_BATCH_LIMIT
+    );
     if (!candidates || candidates.length === 0) {
       logger.info("ℹ️ [Inactivity Digest Engine] No eligible inactive candidates found.");
       return { processed: 0, sent: 0 };

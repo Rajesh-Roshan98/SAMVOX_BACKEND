@@ -106,7 +106,12 @@ const UserRepository = {
    * Performs a full-text search across user fields (requires text index on the model).
    * 🔥 CODE QUALITY UPGRADE: Added currentUserId exclusion and pagination to match Teacher's rules.
    */
-  searchUsers: async (searchTerm, currentUserId = null, page = 1, limit = 20) => {
+  searchUsers: async (
+    searchTerm,
+    currentUserId = null,
+    page = APP_CONSTANTS.DEFAULT_PAGE,
+    limit = APP_CONSTANTS.USER.DIRECTORY_PAGE_LIMIT
+  ) => {
     const skip = (page - 1) * limit;
 
     // 🔥 UPDATE: Switched from $text to $or with case-insensitive regex
@@ -217,21 +222,54 @@ const UserRepository = {
   },
 
   /**
-   * Gets mutual groups between two users.
+   * Counts mutual groups between two users.
    */
-  getMutualGroups: async (userAId, userBId) => {
-    return await Group.find({
+  countMutualGroups: async (userAId, userBId) => {
+    return await Group.countDocuments({
       isDeleted: false,
       "members.user": { $all: [userAId, userBId] }
-    })
-      .select("_id name description avatar membersCount")
-      .lean();
+    });
+  },
+
+  /**
+   * Gets mutual groups between two users with pagination.
+   */
+  getMutualGroups: async (userAId, userBId, page = 1, limit = APP_CONSTANTS.USER.DIRECTORY_PAGE_LIMIT) => {
+    const pageNum = Math.max(parseInt(page, 10) || APP_CONSTANTS.DEFAULT_PAGE, 1);
+    const limitNum = Math.min(
+      Math.max(parseInt(limit, 10) || APP_CONSTANTS.USER.DIRECTORY_PAGE_LIMIT, 1),
+      APP_CONSTANTS.USER.MAX_MUTUAL_GROUPS_LIMIT || 50
+    );
+    const skip = (pageNum - 1) * limitNum;
+
+    const query = {
+      isDeleted: false,
+      "members.user": { $all: [userAId, userBId] }
+    };
+
+    const [groups, total] = await Promise.all([
+      Group.find(query)
+        .select("_id name description avatar membersCount")
+        .sort({ updatedAt: -1 })
+        .skip(skip)
+        .limit(limitNum)
+        .lean(),
+      Group.countDocuments(query)
+    ]);
+
+    return {
+      groups,
+      total,
+      page: pageNum,
+      limit: limitNum,
+      totalPages: Math.ceil(total / limitNum)
+    };
   },
 
   /**
    * Gets recent contacts populated with their profile info.
    */
-  getRecentContacts: async (userId, limit = 10) => {
+  getRecentContacts: async (userId, limit = APP_CONSTANTS.USER.DEFAULT_RECENT_CONTACTS_LIMIT) => {
     const user = await User.findOne({ _id: userId, isDeleted: false })
       .populate({
         path: "recentContacts.userId",
@@ -251,7 +289,7 @@ const UserRepository = {
   /**
    * Suggests active users excluding self and already blocked users.
    */
-  getSuggestedUsers: async (currentUserId, limit = 5) => {
+  getSuggestedUsers: async (currentUserId, limit = APP_CONSTANTS.USER.DEFAULT_SUGGESTIONS_LIMIT) => {
     const currentUser = await User.findById(currentUserId, "blockedUsers").lean();
     const blocked = currentUser?.blockedUsers || [];
 
@@ -315,7 +353,7 @@ const UserRepository = {
         $set: { 
           isDeleted: true, 
           isOnline: false, 
-          presenceStatus: "offline",
+          presenceStatus: APP_CONSTANTS.USER.PRESENCE_STATUS.OFFLINE,
           deletionScheduledAt: gracePeriodEndsAt 
         } 
       },
@@ -389,7 +427,10 @@ const UserRepository = {
    * @param {Date} inactivityCutoffDate - (e.g. Date.now() - 7 days)
    * @param {Number} [limit=100] - Batch size to prevent memory spikes
    */
-  findInactiveCandidates: async (inactivityCutoffDate, limit = 100) => {
+  findInactiveCandidates: async (
+    inactivityCutoffDate,
+    limit = APP_CONSTANTS.NOTIFICATION.RE_ENGAGEMENT.CANDIDATE_BATCH_LIMIT
+  ) => {
     return await User.find({
       isDeleted: false,
       deletionScheduledAt: null,
@@ -408,7 +449,9 @@ const UserRepository = {
    * @param {Date} sentAt - Timestamp when the email was queued/sent
    */
   updateReEngagementSentState: async (userId, sentAt = new Date()) => {
-    const thirtyDaysFromNow = new Date(sentAt.getTime() + (30 * 24 * 60 * 60 * 1000));
+    const thirtyDaysFromNow = new Date(
+      sentAt.getTime() + (APP_CONSTANTS.NOTIFICATION.RE_ENGAGEMENT.ROLLING_WINDOW_DAYS * 24 * 60 * 60 * 1000)
+    );
 
     // Uses an update pipeline to conditionally initialize reEngagementCountResetAt if missing/null
     return await User.findOneAndUpdate(

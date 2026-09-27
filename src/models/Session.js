@@ -48,14 +48,12 @@ const sessionSchema = new mongoose.Schema(
     tokenFamily: {
       type: String,
       default: null,
-      index: true,
     },
     
     // Session tracking (Unique client device fingerprint/UUID)
     deviceId: {
       type: String,
       required: true,
-      index: true,
     },
     
     deviceName: {

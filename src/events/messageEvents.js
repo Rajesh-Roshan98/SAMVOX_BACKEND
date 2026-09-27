@@ -9,7 +9,7 @@ const { notificationQueue } = require("../queues/notificationQueue");
 const MessageEmitters = require("../socket/utils/messageEmitters"); 
 
 // Note: We removed SOCKET_EVENTS from here because messageEmitters.js handles it internally now!
-const { EVENT_CONSTANTS, JOBS } = require("../constants");
+const { EVENT_CONSTANTS, JOBS, APP_CONSTANTS } = require("../constants");
 
 /**
  * Registers all message-related event listeners to the global bus.
@@ -24,11 +24,14 @@ const registerMessageEvents = (eventBus) => {
    */
   eventBus.onUnique(EVENT_CONSTANTS.MESSAGE.NEW, async (message) => {
     try {
+      const senderId = message.sender?._id || message.sender;
+      const timestamp = message.createdAt || Date.now();
+
       // 1. Safe Database Update (No dangerous dynamic model injection!)
-      if (message.targetModel === "Chat") {
-        await ChatRepository.updateLastMessage(message.targetId, message._id);
-      } else if (message.targetModel === "Group") {
-        await GroupRepository.updateLastMessage(message.targetId, message._id);
+      if (message.targetModel === APP_CONSTANTS.TARGET_MODELS.CHAT) {
+        await ChatRepository.updateLastMessage(message.targetId, message._id, senderId, timestamp);
+      } else if (message.targetModel === APP_CONSTANTS.TARGET_MODELS.GROUP) {
+        await GroupRepository.updateLastMessage(message.targetId, message._id, timestamp);
       } else {
         logger.warn(`⚠️ Unknown target model for message: ${message.targetModel}`);
         return; // Exit early if the data is malformed
@@ -43,7 +46,7 @@ const registerMessageEvents = (eventBus) => {
         messageId: message._id,
         targetId: message.targetId,
         targetModel: message.targetModel,
-        senderId: message.sender
+        senderId: senderId
       });
 
       logger.info(`✅ Message ${message._id} processed (Inbox updated, Sockets fired, Push queued)`);

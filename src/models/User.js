@@ -57,6 +57,12 @@ const userSchema = new mongoose.Schema(
         API_MESSAGES.VALIDATION.AVATAR_TOO_LONG(APP_CONSTANTS.VALIDATION.AVATAR_URL_MAX_LENGTH)
       ] // 🔥 Dynamic from constants
     }, // URL to Cloudinary
+
+    avatarPublicId: {
+      type: String,
+      default: "",
+      trim: true
+    },
     
     // 🔥 Added coverImage (required by your profileValidation)
     coverImage: {
@@ -66,6 +72,12 @@ const userSchema = new mongoose.Schema(
         APP_CONSTANTS.VALIDATION.COVER_IMAGE_URL_MAX_LENGTH,
         API_MESSAGES.VALIDATION.COVER_IMAGE_TOO_LONG(APP_CONSTANTS.VALIDATION.COVER_IMAGE_URL_MAX_LENGTH)
       ] // 🔥 Dynamic from constants
+    },
+
+    coverImagePublicId: {
+      type: String,
+      default: "",
+      trim: true
     },
 
     role: {
@@ -85,8 +97,8 @@ const userSchema = new mongoose.Schema(
 
     presenceStatus: { 
       type: String, 
-      enum: APP_CONSTANTS.USER.PRESENCE_STATES,
-      default: "offline" 
+      enum: Object.values(APP_CONSTANTS.USER.PRESENCE_STATUS),
+      default: APP_CONSTANTS.USER.DEFAULT_PRESENCE 
     },
 
     statusMessage: {
