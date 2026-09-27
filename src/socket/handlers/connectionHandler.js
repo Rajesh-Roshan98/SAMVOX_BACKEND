@@ -7,7 +7,7 @@ const groupRooms = require("../rooms/groupRooms");
 const GroupRepository = require("../../repositories/groupRepository");
 const CacheService = require("../../services/cacheService");
 const SessionService = require("../../services/sessionService");
-const {SOCKET_EVENTS} = require("../../constants");
+const { SOCKET_EVENTS, APP_CONSTANTS } = require("../../constants");
 
 const connectionHandler = {
   handleConnection: async (io, socket) => {
@@ -54,9 +54,9 @@ const connectionHandler = {
         // 🔥 TEACHER'S STRATEGY ADDED: isOnline: true, lastSeen: null, presenceStatus: "online"
         // ------------------------------------------
         await UserService.updatePresence(userId, { 
-            status: "online",         
+            status: APP_CONSTANTS.USER.PRESENCE_STATUS.ONLINE,         
             isOnline: true,           
-            presenceStatus: "online", 
+            presenceStatus: APP_CONSTANTS.USER.PRESENCE_STATUS.ONLINE, 
             lastSeen: null            
         });
         

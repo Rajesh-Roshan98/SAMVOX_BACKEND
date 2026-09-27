@@ -1,5 +1,5 @@
 const { SYSTEM_ROLE_PERMISSIONS, GROUP_ROLE_PERMISSIONS } = require("./roles");
-const { ROLES } = require("../constants");
+const { ROLES, APP_CONSTANTS } = require("../constants");
 const PERMISSIONS = require("./permissions"); // 🔥 NEW: Imported permissions dictionary
 
 /**
@@ -105,14 +105,14 @@ const AccessControl = {
     // Safely extract current user ID
     const currentUserId = currentUser._id ? currentUser._id.toString() : currentUser.userId.toString();
 
-    if (targetModel === "Group") {
+    if (targetModel === APP_CONSTANTS.TARGET_MODELS.GROUP) {
       const role = AccessControl.getGroupRole(target, currentUserId);
       // Only Creators and Admins can pin messages in a Group
       return role === ROLES.GROUP.CREATOR || role === ROLES.GROUP.ADMIN;
-    } else if (targetModel === "Chat") {
+    } else if (targetModel === APP_CONSTANTS.TARGET_MODELS.CHAT) {
       // In a 1-on-1 Chat, any participant can pin a message
       if (!target.participants) return false;
-      return target.participants.some(p => (p._id ? p._id.toString() : p.toString()) === currentUserId);
+      return target.participants.some(p => (p.userId?._id || p.userId || p._id || p).toString() === currentUserId);
     }
 
     return false; // Failsafe fallback
@@ -164,7 +164,7 @@ const AccessControl = {
     const targetId = userId._id ? userId._id.toString() : userId.toString();
     
     return chat.participants.some(p => {
-      const pId = p._id ? p._id.toString() : p.toString();
+      const pId = (p.userId?._id || p.userId || p._id || p).toString();
       return pId === targetId;
     });
   },

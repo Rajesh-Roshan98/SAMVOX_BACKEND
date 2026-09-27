@@ -77,6 +77,8 @@ const SOCKET_EVENTS = Object.freeze({
   // Chat & Messages
   JOIN_ROOM: "room:join",
   LEAVE_ROOM: "room:leave",
+  JOIN_ACTIVE_CHATS: "join_active_chats",
+  LEAVE_ACTIVE_CHATS: "leave_active_chats",
   
   MESSAGE_DELIVERED: "message:delivered",
   MESSAGE_SEEN: "message:seen",

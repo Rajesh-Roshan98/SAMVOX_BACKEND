@@ -21,12 +21,10 @@ const groupHandler = (io, socket) => {
    * Frontend emits this when a user is dynamically added to a group while online,
    * or when they explicitly open a specific group chat screen.
    */
-  socket.on(SOCKET_EVENTS.JOIN_ROOM, (groupId) => {
+  socket.on(SOCKET_EVENTS.JOIN_ROOM, async (groupId) => {
     try {
-      // 🔥 TEACHER FIX: Stronger validation prevents junk socket traffic
       if (groupId && mongoose.Types.ObjectId.isValid(groupId)) {
-        groupRooms.joinGroup(socket, groupId);
-        logger.info(`🔌 Socket ${socket.id} dynamically joined group room: ${groupId}`);
+        await groupRooms.joinGroup(socket, groupId);
       }
     } catch (error) {
       logger.error(`❌ Socket Group Join Room Error: ${error.message}`);

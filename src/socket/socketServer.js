@@ -16,7 +16,7 @@ let io;
 const initializeSocketServer = (httpServer) => {
   io = new Server(httpServer, {
     cors: {
-      origin: envConfig.clientUrl || "http://localhost:3000",
+      origin: envConfig.isProduction ? envConfig.clientUrl : (envConfig.clientUrl || "http://localhost:3000"),
       methods: ["GET", "POST"],
       credentials: true,
     },

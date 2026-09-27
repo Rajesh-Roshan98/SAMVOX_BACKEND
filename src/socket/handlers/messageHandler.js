@@ -15,20 +15,38 @@ const messageHandler = (io, socket) => {
   // 🔥 ROOM MANAGEMENT (Upgraded for Unified Chat Containers)
   // ==========================================
   
-  socket.on("join_active_chats", (chatIds, groupIds) => {
-    if (chatIds && Array.isArray(chatIds)) {
-      // 🔥 UPGRADED: Uses the unified `joinChat` we just built to handle Direct & Group Chat containers securely
-      chatIds.forEach(id => chatRooms.joinChat(socket, id));
-    }
-    
-    // Kept for backward compatibility if older frontend components still send raw group IDs
-    if (groupIds && Array.isArray(groupIds)) {
-      groupIds.forEach(id => groupRooms.joinGroup(socket, id));
-      logger.info(`🔌 Socket ${socket.id} joined legacy groups: ${groupIds.length}`);
+  socket.on(SOCKET_EVENTS.JOIN_ACTIVE_CHATS, async (chatIds, groupIds) => {
+    try {
+      if (chatIds && Array.isArray(chatIds)) {
+        await Promise.all(
+          chatIds.map(async (id) => {
+            try {
+              await chatRooms.joinChat(socket, id);
+            } catch (err) {
+              logger.error(`❌ Error joining chat room ${id}: ${err.message}`);
+            }
+          })
+        );
+      }
+      
+      // Kept for backward compatibility if older frontend components still send raw group IDs
+      if (groupIds && Array.isArray(groupIds)) {
+        await Promise.all(
+          groupIds.map(async (id) => {
+            try {
+              await groupRooms.joinGroup(socket, id);
+            } catch (err) {
+              logger.error(`❌ Error joining legacy group room ${id}: ${err.message}`);
+            }
+          })
+        );
+      }
+    } catch (error) {
+      logger.error(`❌ Socket join_active_chats error: ${error.message}`);
     }
   });
 
-  socket.on("leave_active_chats", (chatIds, groupIds) => {
+  socket.on(SOCKET_EVENTS.LEAVE_ACTIVE_CHATS, (chatIds, groupIds) => {
     if (chatIds && Array.isArray(chatIds)) {
       // 🔥 UPGRADED: Uses the unified `leaveChat` for the new safety null-checks
       chatIds.forEach(id => chatRooms.leaveChat(socket, id));
@@ -51,34 +69,10 @@ const messageHandler = (io, socket) => {
     }
   });
 
-  // 🔥 NEW: Added missing Phase 1 feature -> "Seen / Blue Ticks" relay
-  socket.on(SOCKET_EVENTS.MESSAGE_SEEN, (payload) => {
-    if (!payload?.targetId) return; // 🔥 NEW: Protection against malformed packets
-    try {
-      socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.MESSAGE_SEEN, payload);
-    } catch (error) {
-      logger.error(`❌ Socket Seen Ack Error: ${error.message}`);
-    }
-  });
-
-  // 🔥 NEW: Added missing real-time UI typing indicators
-  socket.on(SOCKET_EVENTS.TYPING_START, (payload) => {
-    if (!payload?.targetId) return; // 🔥 NEW: Protection against malformed packets
-    try {
-      socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.TYPING_START, payload);
-    } catch (error) {
-      logger.error(`❌ Socket Typing Start Error: ${error.message}`);
-    }
-  });
-
-  socket.on(SOCKET_EVENTS.TYPING_END, (payload) => {
-    if (!payload?.targetId) return; // 🔥 NEW: Protection against malformed packets
-    try {
-      socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.TYPING_END, payload);
-    } catch (error) {
-      logger.error(`❌ Socket Typing End Error: ${error.message}`);
-    }
-  });
+  // Note: SOCKET_EVENTS.MESSAGE_SEEN is authoritatively handled by seenHandler.js
+  // (with Redis debouncing, rate limiting, DB updates, and broadcast)
+  // Note: SOCKET_EVENTS.TYPING_START and TYPING_STOP are authoritatively handled by typingHandler.js
+  // (with Redis debouncing, rate limiting, and room broadcast)
 
   // ==========================================
   // 🔥 PHASE 3: FAST-PATH MESSAGING (Preserved Exactly)

@@ -3,7 +3,7 @@ const onlineStatusHandler = require("./onlineStatusHandler");
 const UserService = require("../../services/userService");
 const logger = require("../../config/loggerConfig");
 const CacheService = require("../../services/cacheService"); // 🔥 IMPORT CACHE SERVICE
-const {SOCKET_EVENTS} = require("../../constants"); // 🔥 TEACHER'S STRATEGY: IMPORT SOCKET EVENTS
+const { SOCKET_EVENTS, APP_CONSTANTS } = require("../../constants"); // 🔥 TEACHER'S STRATEGY: IMPORT SOCKET EVENTS
 
 const disconnectHandler = {
   handleDisconnect: async (io, socket, reason = "unknown") => {
@@ -32,9 +32,9 @@ const disconnectHandler = {
           // 🔥 TEACHER'S STRATEGY ADDED: isOnline: false, presenceStatus: "offline"
           // ------------------------------------------
           await UserService.updatePresence(userId, { 
-            status: "offline", 
+            status: APP_CONSTANTS.USER.PRESENCE_STATUS.OFFLINE, 
             isOnline: false,
-            presenceStatus: "offline",
+            presenceStatus: APP_CONSTANTS.USER.PRESENCE_STATUS.OFFLINE,
             lastSeen: disconnectTime 
           });
 

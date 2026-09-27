@@ -1,6 +1,7 @@
 // 🔥 NEW: Imported Redis and Logger for background presence syncing
 const { redisClient } = require("../cache/redisClient"); 
 const logger = require("../config/loggerConfig");
+const { SOCKET_EVENTS } = require("../constants");
 
 // Map to track userId -> Map(socketId -> { socket, deviceId, sessionId })
 const userSockets = new Map();
@@ -94,7 +95,7 @@ const SocketRegistry = {
 
     for (const [socketId, entry] of socketMap.entries()) {
       if (entry.deviceId === deviceId || entry.sessionId === deviceId) {
-        entry.socket.emit("session:revoked", {
+        entry.socket.emit(SOCKET_EVENTS.SESSION_REVOKED, {
           reason: "This device session has been logged out or revoked."
         });
         entry.socket.disconnect(true);
@@ -121,7 +122,7 @@ const SocketRegistry = {
 
     for (const [socketId, entry] of socketMap.entries()) {
       if (entry.deviceId !== preservedDeviceId) {
-        entry.socket.emit("session:revoked", {
+        entry.socket.emit(SOCKET_EVENTS.SESSION_REVOKED, {
           reason: "Your session was terminated remotely from another device."
         });
         entry.socket.disconnect(true);
@@ -147,7 +148,7 @@ const SocketRegistry = {
     if (!socketMap) return;
 
     for (const [, entry] of socketMap.entries()) {
-      entry.socket.emit("session:revoked", {
+      entry.socket.emit(SOCKET_EVENTS.SESSION_REVOKED, {
         reason: "All active sessions have been terminated."
       });
       entry.socket.disconnect(true);

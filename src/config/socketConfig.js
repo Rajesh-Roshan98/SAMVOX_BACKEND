@@ -13,7 +13,7 @@ const socketConfig = {
   
   // 🔥 SECURITY UPGRADE: Prevent WebSocket Memory Exhaustion (DDoS)
   // Limits socket messages to 1 Megabyte. If a user wants to send a file, 
-  // they MUST use your protected /api/upload routes instead of the socket tunnel!
+  // they MUST use your protected /api/v1/uploads routes instead of the socket tunnel!
   maxHttpBufferSize: 1e6 
 };
 
