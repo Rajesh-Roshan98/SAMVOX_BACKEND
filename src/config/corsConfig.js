@@ -1,10 +1,18 @@
 const envConfig = require("./envConfig");
 
 // Supports multiple origins (e.g., local dev and production Vercel)
-// 🔥 IMPROVEMENT: Added .trim() to prevent whitespace issues from .env
-const allowedOrigins = envConfig.clientUrl
+// In production, CLIENT_URL is mandatory and validated by validateEnv.
+// In development/test, fallback to http://localhost:3000 if CLIENT_URL is absent.
+const defaultDevOrigin = (envConfig.nodeEnv === "development" || envConfig.nodeEnv === "test")
+  ? "http://localhost:3000"
+  : "";
+
+const rawClientUrl = envConfig.clientUrl || defaultDevOrigin;
+
+const allowedOrigins = rawClientUrl
   .split(",")
-  .map(origin => origin.trim());
+  .map(origin => origin.trim())
+  .filter(Boolean);
 
 const corsOptions = {
   origin: (origin, callback) => {

@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon",
-    "test": "jest"
+    "test": "jest",
+    "seed": "node src/database/seed/seedData.js"
   },
   "keywords": [],
   "author": "",

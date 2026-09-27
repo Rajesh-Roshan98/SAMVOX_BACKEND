@@ -1,10 +1,14 @@
 require("dotenv").config();
+const validateEnv = require("./config/validateEnv");
+
+// Fail-fast environment validation before importing application modules
+validateEnv();
+
 const http = require("http");
 const mongoose = require("mongoose"); // 🔥 Added to allow graceful database disconnection
 const app = require("./app");
 const logger = require("./config/loggerConfig");
 const { connectDB } = require("./config/dbConnect");
-const validateEnv = require("./config/validateEnv");
 const { connectRedis, disconnectRedis } = require("./cache/redisClient");
 const { initializeSocketServer } = require("./socket/socketServer");
 const initializeJobs = require("./jobs/index");
@@ -31,8 +35,7 @@ const server = http.createServer(app);
  */
 const startServer = async () => {
   try {
-    // 0. 🔥 Validate configuration FIRST before connecting to any data sources
-    validateEnv();
+    
     // 1. Connect to Data Sources First
     await connectDB();
     await connectRedis();

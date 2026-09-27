@@ -19,6 +19,26 @@ const APP_CONSTANTS = Object.freeze({
   MAX_MULTIPLE_FILES_COUNT: 10,          // Max files allowed in a single bulk upload request
 
   // ==========================================
+  // TARGET MODELS (Dynamic references & Polymorphic queries)
+  // ==========================================
+  TARGET_MODELS: {
+    CHAT: "Chat",
+    GROUP: "Group",
+    USER: "User",
+    MESSAGE: "Message",
+  },
+
+  // ==========================================
+  // RESOURCE TYPES (Cloudinary & Local Storage)
+  // ==========================================
+  RESOURCE_TYPES: {
+    IMAGE: "image",
+    VIDEO: "video",
+    RAW: "raw",
+    AUTO: "auto",
+  },
+
+  // ==========================================
   // AUTH MODULE CONSTANTS
   // ==========================================
   AUTH: {
@@ -56,6 +76,7 @@ const APP_CONSTANTS = Object.freeze({
   SESSION: {
     MAX_ACTIVE_SESSIONS_PER_USER: 10,     // Prevents session collection bloat
     INACTIVE_SESSION_CLEANUP_DAYS: 30,    // Remove stale revoked sessions after 30 days
+    HISTORY_PAGE_LIMIT: 10,               // Default login/session history pagination limit
     
     // Device Fallbacks
     DEFAULT_DEVICE_NAME: "Unknown Device",
@@ -118,6 +139,9 @@ const APP_CONSTANTS = Object.freeze({
     DEFAULT_PAGE_LIMIT: 20,
     MAX_PAGE_LIMIT: 100,
     MAX_BATCH_IDS_LIMIT: 500,        // Max notification IDs in a single bulk operation
+    UNREAD_PAGE_LIMIT: 50,           // Default unread notification query limit
+    READ_RATE_LIMIT: 100,            // Max mark-read requests per user window
+    DELETE_RATE_LIMIT: 50,           // Max delete requests per user window
     DUPLICATE_THROTTLE_SECONDS: 60,   // Aggregation window for rapid duplicate notifications
     RETENTION_DAYS: 30,               // Soft-deleted/read notification retention before cleanup
     EXPIRY_DAYS: 90,                  // Default TTL expiry for general alerts
@@ -129,6 +153,7 @@ const APP_CONSTANTS = Object.freeze({
       MAX_EMAILS_PER_MONTH: 4,        // Hard safety cap per 30-day window
       ROLLING_WINDOW_DAYS: 30,        // Window for resetting monthly counter
       MAX_SUMMARY_ITEMS: 5,           // Number of missed activity snippets in email
+      CANDIDATE_BATCH_LIMIT: 100,     // Max candidates scanned per digest run
     }
   },
 
@@ -136,12 +161,20 @@ const APP_CONSTANTS = Object.freeze({
   // USER MODULE CONSTANTS
   // ========================
   USER: {
-    PRESENCE_STATES: ["online", "offline", "away", "busy"],
+    PRESENCE_STATUS: {
+      ONLINE: "online",
+      OFFLINE: "offline",
+      AWAY: "away",
+      BUSY: "busy",
+    },
+    DEFAULT_PRESENCE: "offline",
     MAX_RECENT_CONTACTS: 20,       // Caps array size in User document
     MAX_BLOCKED_USERS: 1000,       // Safety limit against array bloat
     MAX_MUTED_USERS: 1000,         // Safety limit against array bloat
     MAX_MUTUAL_GROUPS_LIMIT: 50,   // Max mutual groups returned in one query
     MAX_SUGGESTIONS_LIMIT: 20,     // Max suggested users returned
+    DEFAULT_RECENT_CONTACTS_LIMIT: 10, // Default recent contacts limit
+    DEFAULT_SUGGESTIONS_LIMIT: 5,      // Default suggestions limit
     IDLE_TIMEOUT_MINUTES: 15, // Auto-switch to "away" after 15 mins of inactivity
     DIRECTORY_PAGE_LIMIT: 20,
     DIRECTORY_MAX_LIMIT: 50,
@@ -161,6 +194,8 @@ const APP_CONSTANTS = Object.freeze({
     SESSION_TIMEOUTS: ["immediately", "1min", "15min", "never"],
     MEDIA_QUALITIES: ["standard", "hd"],
     SUPPORTED_LANGUAGES: ["en", "hi", "fr", "de"],
+    EXPORT_FORMATS: ["json", "html"],
+    DEFAULT_EXPORT_FORMAT: "json",
     DATA_EXPORT_COOLDOWN_HOURS: 24, // Limits data export requests to once per day
     MAX_EXPORT_FILE_AGE_DAYS: 7,
     EXPORT_RETENTION_DAYS: 7,
@@ -243,11 +278,46 @@ const APP_CONSTANTS = Object.freeze({
   // ========================
   CHAT: {
     MAX_PINNED_CHATS: 5, // Prevents UI and DB sorting chaos
+    MESSAGES_PAGE_LIMIT: 50, // Default paginated message fetch limit
     TYPES: {             
       DIRECT: "direct",
       GROUP: "group"
     }
-  },  
+  },
+
+  // ========================
+  // NOTIFICATION MODULE CONSTANTS
+  // ========================
+  NOTIFICATION: {
+    CHANNELS: {
+      IN_APP: "in_app",
+      PUSH: "push",
+      EMAIL: "email",
+      SMS: "sms",
+    },
+  },
+
+  // ==========================================
+  // QUEUE MODULE CONSTANTS & RETRY LIMITS
+  // ==========================================
+  QUEUE: {
+    ATTEMPTS: 3,                   // Default retry count for BullMQ jobs
+    BACKOFF_DELAY_MS: 2000,        // Default retry backoff delay (2 seconds)
+    EMAIL_BACKOFF_DELAY_MS: 5000,  // Email queue backoff delay (5 seconds)
+    FAILED_JOBS_RETENTION: 50,     // Max failed jobs kept in Redis for audit
+  },
+
+  // ==========================================
+  // CLEANUP & CRON BATCH LIMITS
+  // ==========================================
+  CLEANUP: {
+    BATCH_SIZE: 500,        // Default records processed per database query batch (e.g., zombie accounts, disappearing msgs, soft-deleted msgs)
+    MAX_ITERATIONS: 20,     // Max loop cycles per cron run (safety cap: 20 * 500 = 10,000 records max)
+    MEDIA_CHUNK_SIZE: 100,  // Max media files batched into a single BullMQ bulk deletion job
+    RETENTION_DAYS: 30,     // Soft-deleted messages, groups, chats, notifications retention
+    ZOMBIE_CUTOFF_HOURS: 24, // Unverified zombie accounts age cutoff
+    TEMP_FILE_MAX_AGE_HOURS: 24, // Maximum lifetime for orphaned temp upload files
+  },
 
   VALIDATION: {
     DEVICE_ID_MAX_LENGTH: 255,
@@ -287,6 +357,9 @@ const APP_CONSTANTS = Object.freeze({
     WALLPAPER_MAX_LENGTH: 500, // Enforces URL/String constraints for custom wallpaper paths
     LANGUAGE_CODE_MAX_LENGTH: 10, // Supports language tags like "en", "en-US", "hi"
     LOCATION_MAX_LENGTH: 100,
+    ACCOUNT_DELETE_REASON_MAX_LENGTH: 500, // Max characters for delete account feedback
+    REPORT_REASON_MAX_LENGTH: 100,         // Max characters for report user reason
+    REPORT_DETAILS_MAX_LENGTH: 500,        // Max characters for report user details
   },
 
   SOCKET_RATE_LIMITS: {
@@ -310,6 +383,20 @@ const APP_CONSTANTS = Object.freeze({
 
   SOCKET_ROOMS: {
     GLOBAL_PRESENCE: "global_presence"
+  },
+
+  // ========================
+  // MEDIA TRANSFORMATION DIMENSIONS
+  // ========================
+  MEDIA_DIMENSIONS: {
+    AVATAR_MAX_DIMENSION: 500, // Cloudinary resize transformation limit for avatars and group icons
+  },
+
+  // ========================
+  // SECURITY & TOKENS
+  // ========================
+  SECURITY: {
+    CSRF_TTL_MS: 2 * 60 * 60 * 1000, // 2 hours CSRF token validity
   }
 });
 

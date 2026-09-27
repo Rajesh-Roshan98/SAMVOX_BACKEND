@@ -41,6 +41,8 @@ const QUEUE_CONSTANTS = Object.freeze({
     DELETE_AVATAR: "delete_old_avatar",
     PROCESS_THUMBNAIL: "process_video_thumbnail",
     DELETE_GROUP_AVATAR: "delete_group_avatar", // 🔥 NEW: Cleanup when group is deleted or avatar changed
+    DELETE_MEDIA: "delete_media",               // Explicit media deletion by publicId + resourceType
+    DELETE_BULK_MEDIA: "delete_bulk_media",     // Bulk media deletion by resource types
     
     // Notification Jobs
     PUSH_DIRECT: "send_direct_push",

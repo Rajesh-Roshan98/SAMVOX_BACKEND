@@ -1,4 +1,5 @@
 const logger = require("../config/loggerConfig");
+const envConfig = require("../config/envConfig");
 
 // 🔥 NEW: Import your global constants
 const { STATUS_CODES, API_MESSAGES, ERROR_CODES } = require("../constants");
@@ -54,7 +55,7 @@ const errorHandler = (err, req, res, next) => {
     requestId: req.id, // 🔥 TRACEABILITY: Passes the request correlation ID back to the user/client
     errors, 
     // SECURITY: Never expose the stack trace in production!
-    stack: process.env.NODE_ENV === "production" ? undefined : err.stack,
+    stack: envConfig.isProduction ? undefined : err.stack,
   });
 };
 

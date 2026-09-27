@@ -1,7 +1,8 @@
-require("dotenv").config({ path: "../../.env" });
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, "../../../.env") });
 const mongoose = require("mongoose");
-const bcrypt = require("bcrypt");
-const connectWithRetry = require("../../config/dbConnect");
+const bcrypt = require("bcryptjs");
+const { connectDB } = require("../../config/dbConnect");
 
 const setupUserIndexes = require("../indexes/userIndexes");
 const setupAuthIndexes = require("../indexes/authIndexes"); // 🔥 NEW
@@ -33,10 +34,16 @@ const {
 
 const seedDatabase = async () => {
   try {
+    if (process.env.NODE_ENV === "production") {
+      console.error("🚨 CRITICAL SAFETY STOP: Cannot execute database seeder in production mode!");
+      if (require.main === module) process.exit(1);
+      return false;
+    }
+
     console.log("🌱 Starting Database Seeding Process...");
 
     // 1. Connect to Database
-    await connectWithRetry(3, 2000);
+    await connectDB();
 
     // 2. Build explicit indexes
     await setupUserIndexes(mongoose);
@@ -441,5 +448,9 @@ const seedDatabase = async () => {
   }
 };
 
-// Execute the script
-seedDatabase();
+// Execute the script directly if invoked via CLI
+if (require.main === module) {
+  seedDatabase();
+}
+
+module.exports = seedDatabase;

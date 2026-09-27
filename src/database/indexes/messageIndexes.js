@@ -32,11 +32,8 @@ const setupMessageIndexes = async (mongoose) => {
   // Extremely useful for the frontend UI when a user clicks "View Media sent by this user"
   await collection.createIndex({ sender: 1, createdAt: -1 });
 
-  // Phase 3: The Cron Job Optimizer!
-  // Since you have a Cron Job running daily to delete disappearing messages,
-  // this index ensures that database scan takes milliseconds instead of seconds.
-  await collection.createIndex({ isDisappearing: 1, expiresAt: 1 });
-
+  // Note: { isDisappearing: 1, expiresAt: 1 } is defined in Message model schema (src/models/Message.js)
+  // to avoid duplicate index creation during boot.
 };
 
 module.exports = setupMessageIndexes;

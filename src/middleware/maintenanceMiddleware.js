@@ -1,6 +1,6 @@
 const features = require("../config/features");
-
 const { STATUS_CODES, API_MESSAGES, ERROR_CODES } = require("../constants");
+const { capitalize } = require("../utils/helpers");
 
 // Mapping table for Phase 2 & 3 feature flags and their centralized messages
 const AUTH_FEATURE_MAP = {
@@ -84,7 +84,7 @@ const requireMaintenanceCheck = (moduleName = null) => {
       return res.status(STATUS_CODES.SERVICE_UNAVAILABLE).json({
         success: false,
         // Dynamically creates messages like "Uploads services are currently undergoing maintenance."
-        message: `${moduleName.charAt(0).toUpperCase() + moduleName.slice(1)} services are currently undergoing maintenance.`,
+        message: `${capitalize(moduleName)} services are currently undergoing maintenance.`,
         errorCode: ERROR_CODES.SYS_001,
         retryAfter: 300 // 5 minutes for smaller feature-level maintenance
       });

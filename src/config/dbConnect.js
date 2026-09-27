@@ -22,6 +22,7 @@ const connectWithRetry = async (retries = 5, delay = 3000) => {
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       await mongoose.connect(DB_URL, {
+        autoIndex: !envConfig.isProduction,
         serverSelectionTimeoutMS: 5000, // Fail early if it can't connect (5s instead of 30s)
         socketTimeoutMS: 45000,         // Close idle sockets after 45 seconds
         maxIdleTimeMS: 10000,           // Remove idle connections

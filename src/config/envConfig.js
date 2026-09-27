@@ -1,10 +1,15 @@
 require("dotenv").config();
 
+const nodeEnv = (process.env.NODE_ENV || "development").trim().toLowerCase();
+
 // Centralized source of truth for all environment variables
 const envConfig = {
   // Core Server
   port: parseInt(process.env.PORT, 10),
-  nodeEnv: process.env.NODE_ENV,
+  nodeEnv,
+  isProduction: nodeEnv === "production",
+  isDevelopment: nodeEnv === "development",
+  isTest: nodeEnv === "test",
   clientUrl: process.env.CLIENT_URL,
   appVersion: process.env.npm_package_version,
   

@@ -16,7 +16,7 @@ const requireMaintenanceCheck = require("./middleware/maintenanceMiddleware");
 
 // Route Imports
 const healthRoutes = require("./routes/healthRoutes");
-const apiRoutes = require("./routes"); 
+const v1Routes = require("./routes/v1Routes"); 
 
 const app = express();
 
@@ -47,7 +47,7 @@ app.use(requireMaintenanceCheck());
 app.use("/health", healthRoutes);
 
 // 🔥 5. CSRF Bootstrap Endpoint (Public GET - Issues anonymous token on frontend boot)
-app.get("/api/csrf-token", (req, res) => {
+app.get("/api/v1/csrf-token", (req, res) => {
   const csrfToken = CsrfSecurity.generateCsrfToken(res, "anon");
 
   res.setHeader("Cache-Control", "no-store");
@@ -61,8 +61,8 @@ app.get("/api/csrf-token", (req, res) => {
 // Verifies x-csrf-token header against XSRF-TOKEN cookie on all state-changing API requests
 app.use(CsrfSecurity.verifyCsrf);
 
-// 7. API Routes (The Master Hub)
-app.use("/api", apiRoutes);
+// 7. API Routes (The Master Hub) - Version 1
+app.use("/api/v1", v1Routes);
 
 // 8. Global Error Handler (Must be the last middleware)
 app.use(errorHandler);
