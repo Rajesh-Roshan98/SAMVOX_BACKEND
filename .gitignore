@@ -40,9 +40,9 @@ build/
 dist/
 
 # IDE
-.vscode/*
-!.vscode/settings.json
+.vscode/
 .idea/
+
 
 # OS
 .DS_Store
