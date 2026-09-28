@@ -13,7 +13,7 @@ const ApiError = require("../utils/ApiError");
 const avatarStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
-    folder: 'chat_avatars',
+    folder: 'samvox/avatars',
     resource_type: APP_CONSTANTS.RESOURCE_TYPES.IMAGE, 
     // Note: Cloudinary 'allowed_formats' expects extensions (jpg, png), not full mime-types
     allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
@@ -51,7 +51,7 @@ const uploadAvatar = multer({
 const chatMediaStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
-    folder: 'chat_attachments',
+    folder: 'samvox/attachments',
     resource_type: APP_CONSTANTS.RESOURCE_TYPES.AUTO, // Allows images, pdfs, etc.
     transformation: [{ quality: 'auto' }], // Vacuum-seals the media to save storage costs
     public_id: (req, file) => `media-${req.user?._id || 'guest'}-${Date.now()}`
@@ -83,7 +83,7 @@ const uploadChatMedia = multer({
 const coverStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
-    folder: 'chat_covers',
+    folder: 'samvox/covers',
     resource_type: APP_CONSTANTS.RESOURCE_TYPES.IMAGE, 
     allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
     public_id: (req, file) => `cover-${req.user?._id || 'guest'}-${Date.now()}`
@@ -105,7 +105,7 @@ const uploadCover = multer({
 const voiceStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
-    folder: 'chat_voice_notes',
+    folder: 'samvox/voice_notes',
     resource_type: APP_CONSTANTS.RESOURCE_TYPES.VIDEO, 
     public_id: (req, file) => `voice-${req.user?._id || 'guest'}-${Date.now()}`
   }
@@ -186,7 +186,7 @@ const authorizeGroupIconUpload = async (req, res, next) => {
 const groupIconStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
-    folder: 'group_avatars',
+    folder: 'samvox/group_avatars',
     resource_type: APP_CONSTANTS.RESOURCE_TYPES.IMAGE, 
     transformation: [
       {
@@ -215,7 +215,7 @@ const uploadGroupIcon = multer({
 const documentStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
-    folder: 'chat_documents',
+    folder: 'samvox/documents',
     resource_type: APP_CONSTANTS.RESOURCE_TYPES.RAW, 
     public_id: (req, file) => `doc-${req.user?._id || 'guest'}-${Date.now()}`
   }
@@ -236,7 +236,7 @@ const uploadAttachment = multer({
 const multipleMediaStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
-    folder: 'chat_attachments', 
+    folder: 'samvox/attachments', 
     resource_type: 'auto', 
     transformation: [{ quality: 'auto' }], 
     public_id: (req, file) => `bulk-${req.user?._id || 'guest'}-${Date.now()}-${Math.round(Math.random() * 10000)}`

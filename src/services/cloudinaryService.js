@@ -201,15 +201,25 @@ const CloudinaryService = {
       let folder = "";
 
       if (fileUrl.startsWith("http://") || fileUrl.startsWith("https://")) {
-        const urlParts = fileUrl.split("/");
-        const filenameWithExtension = urlParts[urlParts.length - 1];
+        const uploadIndex = fileUrl.indexOf("/upload/");
+        if (uploadIndex !== -1) {
+          let pathAfterUpload = fileUrl.substring(uploadIndex + 8);
+          // Strip optional transformations and version: e.g. "w_200,h_200/v1612345/" or "v1/"
+          pathAfterUpload = pathAfterUpload.replace(/^(?:[^\/]+\/)*?(?:v\d+\/)/, "");
+          const lastDot = pathAfterUpload.lastIndexOf(".");
+          fullPublicId = lastDot !== -1 ? pathAfterUpload.substring(0, lastDot) : pathAfterUpload;
+          folder = fullPublicId.includes("/") ? fullPublicId.substring(0, fullPublicId.lastIndexOf("/")) : "";
+        } else {
+          const urlParts = fileUrl.split("/");
+          const filenameWithExtension = urlParts[urlParts.length - 1];
 
-        const publicId = filenameWithExtension.includes(".")
-          ? filenameWithExtension.substring(0, filenameWithExtension.lastIndexOf("."))
-          : filenameWithExtension;
+          const publicId = filenameWithExtension.includes(".")
+            ? filenameWithExtension.substring(0, filenameWithExtension.lastIndexOf("."))
+            : filenameWithExtension;
 
-        folder = urlParts[urlParts.length - 2] || "";
-        fullPublicId = folder ? `${folder}/${publicId}` : publicId;
+          folder = urlParts[urlParts.length - 2] || "";
+          fullPublicId = folder ? `${folder}/${publicId}` : publicId;
+        }
       } else {
         const parts = fileUrl.split("/");
         if (parts.length > 1) {
@@ -219,9 +229,9 @@ const CloudinaryService = {
 
       let resourceType = legacyResourceType || "image";
       if (!legacyResourceType) {
-        if (folder === "chat_documents") {
+        if (folder === "chat_documents" || fullPublicId.includes("documents")) {
           resourceType = "raw";
-        } else if (folder === "chat_voice_notes") {
+        } else if (folder === "chat_voice_notes" || fullPublicId.includes("voice_notes")) {
           resourceType = "video";
         }
       }

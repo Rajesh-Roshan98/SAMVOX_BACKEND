@@ -25,7 +25,7 @@ class CloudinaryStorage {
     return new Promise((resolve, reject) => {
       const uploadStream = cloudinary.uploader.upload_stream(
         {
-          folder: `chat_app/${folder}`,
+          folder: `samvox/${folder}`,
           resource_type: "auto", // Automatically handles images, videos, or raw files like PDFs
         },
         (error, result) => {

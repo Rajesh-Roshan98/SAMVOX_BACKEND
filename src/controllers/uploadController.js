@@ -10,10 +10,10 @@ const {STATUS_CODES, API_MESSAGES} = require("../constants");
 // @desc    Upload/Update Profile Picture explicitly
 // ==========================================
 const uploadAvatar = asyncHandler(async (req, res) => {
-  // 🔥 UPDATED: Defensive fallback against Cloudinary 'secure_url' vs 'path' changes
-  const avatarUrl = req.file?.path || req.file?.secure_url || req.body.avatarUrl;
+  // 🔥 Normalize the file path before sending it to the Service
+  if (req.file) req.file.path = req.file.path || req.file.secure_url;
 
-  const updatedProfile = await UploadService.uploadAvatar(req.user._id, avatarUrl);
+  const updatedProfile = await UploadService.uploadAvatar(req.user._id, req.file || req.body.avatarUrl, req.body);
 
   return res.status(STATUS_CODES.OK).json(
     new ApiResponse(STATUS_CODES.OK, updatedProfile, API_MESSAGES.AVATAR_UPLOADED)

@@ -167,6 +167,13 @@ const resolveMediaPublicId = (storedPublicId, legacyUrlOrId) => {
   const trimmed = legacyUrlOrId.trim();
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
     try {
+      const uploadIndex = trimmed.indexOf("/upload/");
+      if (uploadIndex !== -1) {
+        let pathAfterUpload = trimmed.substring(uploadIndex + 8);
+        pathAfterUpload = pathAfterUpload.replace(/^(?:[^\/]+\/)*?(?:v\d+\/)/, "");
+        const lastDot = pathAfterUpload.lastIndexOf(".");
+        return lastDot !== -1 ? pathAfterUpload.substring(0, lastDot) : pathAfterUpload;
+      }
       const urlParts = trimmed.split("/");
       const filenameWithExtension = urlParts[urlParts.length - 1];
       if (!filenameWithExtension) return null;

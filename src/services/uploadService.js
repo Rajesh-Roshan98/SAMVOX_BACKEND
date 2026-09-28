@@ -15,11 +15,21 @@ const logger = require("../config/loggerConfig");
 
 /**
  * Helper to extract Cloudinary folder/publicId from a Cloudinary URL string if present.
+ * Supports both single-level (e.g. chat_avatars/xxx) and nested paths (e.g. samvox/avatars/xxx).
  */
 const extractPublicIdFromUrl = (url) => {
   if (!url || typeof url !== "string") return "";
   if (!url.startsWith("http://") && !url.startsWith("https://")) return "";
   try {
+    const uploadIndex = url.indexOf("/upload/");
+    if (uploadIndex !== -1) {
+      let pathAfterUpload = url.substring(uploadIndex + 8);
+      // Strip optional transformations and version: e.g. "w_200,h_200/v1612345/" or "v1/"
+      pathAfterUpload = pathAfterUpload.replace(/^(?:[^\/]+\/)*?(?:v\d+\/)/, "");
+      const lastDot = pathAfterUpload.lastIndexOf(".");
+      return lastDot !== -1 ? pathAfterUpload.substring(0, lastDot) : pathAfterUpload;
+    }
+
     const urlParts = url.split("/");
     const filenameWithExtension = urlParts[urlParts.length - 1];
     if (!filenameWithExtension) return "";
