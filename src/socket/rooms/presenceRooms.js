@@ -1,4 +1,4 @@
-const APP_CONSTANTS = require("../../constants");
+const { APP_CONSTANTS } = require("../../constants");
 
 const presenceRooms = {
   joinGlobalPresence: (socket) => {
