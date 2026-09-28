@@ -33,7 +33,7 @@ Every incoming Socket connection must pass through a strict security pipeline be
     * `socket.user` (`{ _id, userId, name, email, role, isActive }`)
 *   **Registry Mapping (`socketRegistry.js`):** Maps `userId -> Map(socketId -> { socket, deviceId, sessionId })` in memory while maintaining distributed presence sets with a transient expiration window for cross-process presence discovery.
 *   **Room Subscriptions & Activity Sync (`connectionHandler.js`):**
-    * Automatically joins the personal room (`user:<userId>`), global presence room (`global_presence`), and device-specific room (`user:<userId>:device:<deviceId>`).
+    * Automatically joins the personal room (`user_<userId>`), global presence room (`global_presence`), and device-specific room (`user:<userId>:device:<deviceId>`).
     * Direct chat and group conversation room subscriptions require asynchronous database authorization before `socket.join()`.
     * Asynchronously updates the database session activity timestamp, client IP, and User-Agent via `SessionService.updateSessionActivity`.
 

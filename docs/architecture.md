@@ -461,10 +461,11 @@ The SAMVOX logging subsystem combines structured application-level event logging
 
 The backend implements automated testing using **Jest** and **Supertest** to ensure code reliability, security enforcement, and regression protection:
 
-* **Verification Snapshot:** The test suite currently encompasses **23 test suites** and **274 automated tests** (all passing in the verified baseline).
+* **Verification Snapshot:** The test suite currently encompasses **26 test suites** and **303 automated tests** (all passing in the verified baseline).
 * **Test Categorization:**
   * **Unit Tests (`tests/unit/`):** Target isolated business logic across Repositories, Services, DTOs, Mappers, Permissions, Queue Workers, and Socket Handlers without external network dependencies.
   * **Integration Tests (`tests/integration/`):** Exercise the full Express HTTP pipeline across authentication, session management, CSRF enforcement, user relationships, chat containers, group operations, messaging, file uploads, settings, notifications, and health endpoints.
+  * **Socket Integration Tests (`tests/socket/`):** Test live client-server WebSockets over real TCP connections, handshake token validation, anti-BOLA room authorization, real-time typing indicators, direct user notifications, and disconnect presence teardown.
 * **Isolated Testing Environment (`tests/setup.js`):**
   * Employs an in-memory MongoDB server (`mongodb-memory-server`) to isolate database writes during test execution without altering production or development databases.
   * Mocks external service boundaries (Cloudinary streaming, Redis cache, SMTP mailers) to ensure fast, deterministic, and repeatable test runs.
