@@ -7,6 +7,7 @@ const requireMaintenanceCheck = require("../middleware/maintenanceMiddleware");
 // ==========================================
 // 1. Import Domain Routes
 // ==========================================
+const configRoutes = require("./configRoutes");
 const authRoutes = require("./authRoutes");
 const userRoutes = require("./userRoutes");
 const profileRoutes = require("./profileRoutes");
@@ -24,6 +25,7 @@ const settingsRoutes = require("./settingsRoutes");
 // Note: Because app.js uses app.use("/api/v1", v1Routes),
 // all routes below automatically start with "/api/v1"
 
+router.use("/config", configRoutes);
 router.use("/auth", requireMaintenanceCheck('auth'), authRoutes);
 router.use("/users", requireMaintenanceCheck('users'), userRoutes);
 router.use("/profile", requireMaintenanceCheck("profile"), profileRoutes);
