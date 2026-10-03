@@ -28,7 +28,16 @@ const corsOptions = {
   },
   credentials: true, // Crucial for sending cookies (Refresh Tokens)
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization",
+    "X-Requested-With",
+    "x-csrf-token",
+    "x-device-id",
+    "x-device-name",
+    "x-request-id",
+  ],
+  exposedHeaders: ["x-request-id"],
   
   // 🔥 PERF UPGRADE: Cache preflight responses for 24 hours (in seconds)
   // Stops the browser from sending an OPTIONS request before every API call
