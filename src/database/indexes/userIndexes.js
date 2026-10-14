@@ -8,7 +8,22 @@ const setupUserIndexes = async (mongoose) => {
 
   // 1. Unique Lookups for Authentication
   await collection.createIndex({ email: 1 }, { unique: true });
-  await collection.createIndex({ username: 1 }, { unique: true });
+
+  // Safely sync username index: if a legacy non-sparse index exists in MongoDB, drop it to prevent conflict
+  try {
+    if (typeof collection.indexes === "function") {
+      const existingIndexes = await collection.indexes();
+      const legacyUsernameIndex = existingIndexes.find((idx) => idx.name === "username_1");
+      if (legacyUsernameIndex && !legacyUsernameIndex.sparse) {
+        await collection.dropIndex("username_1");
+      }
+    }
+  } catch (err) {
+    // Ignore if collection or index does not exist yet
+  }
+
+  await collection.createIndex({ username: 1 }, { unique: true, sparse: true });
+  await collection.createIndex({ name: 1 });
 
   // ==========================================
   // 🔥 AUTH MODULE & ACCOUNT SECURITY INDEXES

@@ -9,19 +9,23 @@ const userSchema = new mongoose.Schema(
     // ==========================================
     name: {
       type: String,
+      required: [true, "Full name is required"],
       trim: true,
+      minlength: [APP_CONSTANTS.VALIDATION.NAME_MIN_LENGTH || 2, "Name must be at least 2 characters"],
       maxlength: [
         APP_CONSTANTS.VALIDATION.NAME_MAX_LENGTH,
         API_MESSAGES.VALIDATION.NAME_TOO_LONG(APP_CONSTANTS.VALIDATION.NAME_MAX_LENGTH)
-      ] // 🔥 Dynamic from constants
+      ]
     },
 
     username: {
       type: String,
-      required: true,
+      required: false,
       unique: true,
+      sparse: true,
       trim: true,
       lowercase: true,
+      default: undefined,
     },
 
     email: {
@@ -261,10 +265,9 @@ userSchema.virtual("status").get(function () {
 // 🔥 AUTOMATIC PASSWORD HASHING (Pre-Save Hook)
 // Automatically hashes the password before saving if modified
 // ==========================================
-userSchema.pre("save", async function (next) {
-  if (!this.isModified("password")) return next();
+userSchema.pre("save", async function () {
+  if (!this.isModified("password")) return;
   this.password = await hashPassword(this.password);
-  next();
 });
 
 // ==========================================

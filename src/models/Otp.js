@@ -82,10 +82,9 @@ const otpSchema = new mongoose.Schema(
 // PRE-SAVE HOOK: Automatic OTP Hashing
 // Automatically hashes the OTP before storing it in the database
 // ==========================================
-otpSchema.pre("save", async function (next) {
-  if (!this.isModified("otp")) return next();
+otpSchema.pre("save", async function () {
+  if (!this.isModified("otp")) return;
   this.otp = await hashPassword(this.otp);
-  next();
 });
 
 // ==========================================
