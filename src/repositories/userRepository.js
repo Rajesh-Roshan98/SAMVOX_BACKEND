@@ -114,11 +114,17 @@ const UserRepository = {
   ) => {
     const skip = (page - 1) * limit;
 
-    // 🔥 UPDATE: Switched from $text to $or with case-insensitive regex
-    // This allows partial typing like "raj" to match "rajesh_r" or "Rajesh Roshan"
+    // 🔥 Search by Full Name ('name') and optional 'username' using case-insensitive regex
+    // Escaping special characters prevents ReDoS or regex syntax errors
+    const escapedTerm = searchTerm.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const searchRegex = new RegExp(escapedTerm, "i");
+
     const filter = {
       isDeleted: false,
-      $text: { $search: searchTerm }
+      $or: [
+        { name: searchRegex },
+        { username: searchRegex }
+      ]
     };
 
     // Exclude the person doing the searching so they don't chat with themselves
@@ -129,7 +135,7 @@ const UserRepository = {
     const [users, total] = await Promise.all([
       User.find(filter)
         .select("_id username name avatar isOnline presenceStatus statusMessage")
-        .sort({ isOnline: -1, username: 1 }) // Online users first, then alphabetically
+        .sort({ isOnline: -1, name: 1 }) // Online users first, then alphabetically by name
         .skip(skip)
         .limit(limit)
         .lean(),
