@@ -100,7 +100,7 @@ describe("INT-AUTH: Full End-to-End Authentication Journey Integration Tests", (
           name: "Alex Mercer",
           username: "alexmercer",
           email: "alex@example.com",
-          password: "SecurePassword123!",
+          password: "SecurePass123!",
         });
 
       expect(res.status).toBe(201);
@@ -122,7 +122,7 @@ describe("INT-AUTH: Full End-to-End Authentication Journey Integration Tests", (
           name: "Alex Mercer",
           username: "alexmercer",
           email: "alex@example.com",
-          password: "SecurePassword123!",
+          password: "SecurePass123!",
         });
 
       expect(res.status).toBe(409);

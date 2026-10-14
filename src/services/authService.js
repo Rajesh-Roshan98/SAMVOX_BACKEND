@@ -35,11 +35,15 @@ const AuthService = {
     // 1. Check for duplicates
     const [existingEmail, existingUsername] = await Promise.all([
       UserRepository.findByEmail(cleanData.email),
-      UserRepository.findByUsername(cleanData.username)
+      cleanData.username ? UserRepository.findByUsername(cleanData.username) : Promise.resolve(null)
     ]);
 
-    if (existingEmail || existingUsername) {
-      throw new ApiError(STATUS_CODES.CONFLICT, "Email or Username is already registered", [], ERROR_CODES.USER_002);
+    if (existingEmail) {
+      throw new ApiError(STATUS_CODES.CONFLICT, "Email is already registered", [], ERROR_CODES.USER_002);
+    }
+
+    if (existingUsername) {
+      throw new ApiError(STATUS_CODES.CONFLICT, "Username is already taken", [], ERROR_CODES.USER_002);
     }
 
     // 2. Create User (Password is hashed automatically by User Schema pre-save hook)
@@ -71,15 +75,32 @@ const AuthService = {
 
     // 1. Find the latest OTP for this email
     const otpRecord = await AuthRepository.findLatestOtp(cleanData.email, purpose);
-    if (!otpRecord || !otpRecord.isValid()) {
-      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.VALIDATION_ERROR, [], ERROR_CODES.AUTH_009);
+    if (!otpRecord) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "No verification code was found. Please request a new code.", [], ERROR_CODES.AUTH_009);
+    }
+
+    if (otpRecord.isUsed) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "This verification code has already been used. Please request a new code.", [], ERROR_CODES.AUTH_009);
+    }
+
+    if (otpRecord.expiresAt && Date.now() > new Date(otpRecord.expiresAt).getTime()) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "The verification code has expired. Please request a new code.", [], ERROR_CODES.AUTH_010);
+    }
+
+    const maxOtpAttempts = APP_CONSTANTS.AUTH?.OTP_MAX_ATTEMPTS || 3;
+    const isEmailOtpMaxExceeded = typeof otpRecord.isMaxAttemptsExceeded === "function"
+      ? otpRecord.isMaxAttemptsExceeded()
+      : (otpRecord.attempts !== undefined && otpRecord.attempts >= maxOtpAttempts);
+
+    if (isEmailOtpMaxExceeded) {
+      throw new ApiError(STATUS_CODES.TOO_MANY_REQUESTS, "Too many failed attempts. This code is no longer valid. Please request a new one.", [], ERROR_CODES.AUTH_012);
     }
 
     // 2. Mathematically verify the hash
     const isMatch = await otpRecord.isOtpCorrect(cleanData.otp);
     if (!isMatch) {
       await AuthRepository.incrementOtpAttempts(otpRecord._id);
-      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.INVALID_CREDENTIALS, [], ERROR_CODES.AUTH_009);
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid verification code. Please check your email and try again.", [], ERROR_CODES.AUTH_009);
     }
 
     // 3. Mark as used and Verify User
@@ -329,7 +350,27 @@ const AuthService = {
     const cleanData = AuthDTO.forgotPasswordDto(bodyData);
     const purpose = APP_CONSTANTS.AUTH.OTP_PURPOSES.PASSWORD_RESET;
 
-    // 1. Redis Cooldown Check (Prevents email spamming & brute-force flooding)
+    // 1. Verify user exists before doing anything else
+    const user = await UserRepository.findByEmail(cleanData.email);
+    if (!user) {
+      throw new ApiError(
+        STATUS_CODES.NOT_FOUND,
+        "No account is registered with this email address.",
+        [],
+        ERROR_CODES.USER_001
+      );
+    }
+
+    if (user.isActive === false) {
+      throw new ApiError(
+        STATUS_CODES.FORBIDDEN,
+        "This account has been deactivated. Please contact support.",
+        [],
+        ERROR_CODES.AUTH_003
+      );
+    }
+
+    // 2. Redis Cooldown Check (Prevents email spamming & brute-force flooding)
     const canSend = await CacheService.checkOtpCooldown(cleanData.email);
     if (!canSend) {
       throw new ApiError(
@@ -340,27 +381,22 @@ const AuthService = {
       );
     }
 
-    const user = await UserRepository.findByEmail(cleanData.email);
-    
-    // 2. Prevent email enumeration: only generate and send OTP if user actually exists
-    if (user) {
-      // 🔥 Invalidate all previous active password-reset OTPs for this email
-      await AuthRepository.deleteOtpsByEmailAndPurpose(cleanData.email, purpose);
+    // 3. Invalidate all previous active password-reset OTPs for this email
+    await AuthRepository.deleteOtpsByEmailAndPurpose(cleanData.email, purpose);
 
-      const otpCode = generateNumericOTP();
-      await AuthRepository.createOtp({
-        userId: user._id,
-        email: user.email,
-        otp: otpCode,
-        purpose: purpose,
-        requestedIp: clientIp
-      });
+    const otpCode = generateNumericOTP();
+    await AuthRepository.createOtp({
+      userId: user._id,
+      email: user.email,
+      otp: otpCode,
+      purpose: purpose,
+      requestedIp: clientIp
+    });
 
-      // 🔥 Set Redis cooldown
-      await CacheService.setOtpCooldown(cleanData.email);
+    // 4. Set Redis cooldown
+    await CacheService.setOtpCooldown(cleanData.email);
 
-      eventBus.emit(EVENT_CONSTANTS.AUTH.OTP_GENERATED, { email: user.email, otp: otpCode, purpose: "PASSWORD_RESET" });
-    }
+    eventBus.emit(EVENT_CONSTANTS.AUTH.OTP_GENERATED, { email: user.email, otp: otpCode, purpose: "PASSWORD_RESET" });
 
     return { success: true, message: API_MESSAGES.FORGOT_PASSWORD_OTP_SENT };
   },
@@ -369,9 +405,31 @@ const AuthService = {
     const cleanData = AuthDTO.verifyOtpDto(bodyData);
     const otpRecord = await AuthRepository.findLatestOtp(cleanData.email, APP_CONSTANTS.AUTH.OTP_PURPOSES.PASSWORD_RESET);
     
-    if (!otpRecord || !otpRecord.isValid() || !(await otpRecord.isOtpCorrect(cleanData.otp))) {
-      if (otpRecord) await AuthRepository.incrementOtpAttempts(otpRecord._id);
-      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid or expired OTP", [], ERROR_CODES.AUTH_009);
+    if (!otpRecord) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "No verification code was found. Please request a new code.", [], ERROR_CODES.AUTH_009);
+    }
+
+    if (otpRecord.isUsed) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "This verification code has already been used. Please request a new code.", [], ERROR_CODES.AUTH_009);
+    }
+
+    if (otpRecord.expiresAt && Date.now() > new Date(otpRecord.expiresAt).getTime()) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "The verification code has expired. Please request a new code.", [], ERROR_CODES.AUTH_010);
+    }
+
+    const maxOtpAttempts = APP_CONSTANTS.AUTH?.OTP_MAX_ATTEMPTS || 3;
+    const isResetOtpMaxExceeded = typeof otpRecord.isMaxAttemptsExceeded === "function"
+      ? otpRecord.isMaxAttemptsExceeded()
+      : (otpRecord.attempts !== undefined && otpRecord.attempts >= maxOtpAttempts);
+
+    if (isResetOtpMaxExceeded) {
+      throw new ApiError(STATUS_CODES.TOO_MANY_REQUESTS, "Too many failed attempts. This code is no longer valid. Please request a new one.", [], ERROR_CODES.AUTH_012);
+    }
+
+    const isMatch = await otpRecord.isOtpCorrect(cleanData.otp);
+    if (!isMatch) {
+      await AuthRepository.incrementOtpAttempts(otpRecord._id);
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid verification code. Please check your email and try again.", [], ERROR_CODES.AUTH_009);
     }
 
     // Note: Do NOT mark as used here. It must only be consumed in resetPassword.
@@ -381,26 +439,62 @@ const AuthService = {
   resetPassword: async (bodyData) => {
     const cleanData = AuthDTO.resetPasswordDto(bodyData);
     
-    // 🔥 FIX: Find, verify, AND consume the OTP securely in one step
+    // 1. Find and verify the OTP with granular checks
     const otpRecord = await AuthRepository.findLatestOtp(cleanData.email, APP_CONSTANTS.AUTH.OTP_PURPOSES.PASSWORD_RESET);
-    if (!otpRecord || !otpRecord.isValid() || !(await otpRecord.isOtpCorrect(cleanData.otp))) {
-      if (otpRecord) await AuthRepository.incrementOtpAttempts(otpRecord._id);
-      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid or expired OTP", [], ERROR_CODES.AUTH_009);
+    if (!otpRecord) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, "No verification code was found. Please request a new code.", [], ERROR_CODES.AUTH_009);
     }
 
-    // 1. Consume OTP
+    if (otpRecord.isUsed) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "This verification code has already been used. Please request a new code.", [], ERROR_CODES.AUTH_009);
+    }
+
+    if (otpRecord.expiresAt && Date.now() > new Date(otpRecord.expiresAt).getTime()) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "The verification code has expired. Please request a new code.", [], ERROR_CODES.AUTH_010);
+    }
+
+    const maxOtpAttempts = APP_CONSTANTS.AUTH?.OTP_MAX_ATTEMPTS || 3;
+    const isResetMaxExceeded = typeof otpRecord.isMaxAttemptsExceeded === "function"
+      ? otpRecord.isMaxAttemptsExceeded()
+      : (otpRecord.attempts !== undefined && otpRecord.attempts >= maxOtpAttempts);
+
+    if (isResetMaxExceeded) {
+      throw new ApiError(STATUS_CODES.TOO_MANY_REQUESTS, "Too many failed attempts. This code is no longer valid. Please request a new one.", [], ERROR_CODES.AUTH_012);
+    }
+
+    const isMatch = await otpRecord.isOtpCorrect(cleanData.otp);
+    if (!isMatch) {
+      await AuthRepository.incrementOtpAttempts(otpRecord._id);
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid verification code. Please check your email and try again.", [], ERROR_CODES.AUTH_009);
+    }
+
+    // 2. Consume OTP
     await AuthRepository.markOtpAsUsed(otpRecord._id); 
 
-    const user = await UserRepository.findByEmail(cleanData.email);
+    // 3. Find User with existing password hash
+    const user = (await UserRepository.findByEmail(cleanData.email)) || (await AuthRepository.findUserWithPasswordByEmail(cleanData.email));
     if (!user) {
       throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.USER_NOT_FOUND, [], ERROR_CODES.USER_001);
     }
+
+    // 4. Prevent old password reuse!
+    if (typeof user.isPasswordCorrect === "function") {
+      const isSamePassword = await user.isPasswordCorrect(cleanData.newPassword);
+      if (isSamePassword) {
+        throw new ApiError(
+          STATUS_CODES.BAD_REQUEST,
+          "Your new password cannot be the same as your previous password. Please choose a new, unique password.",
+          [],
+          ERROR_CODES.AUTH_023
+        );
+      }
+    }
     
-    // 2. Hash and update password explicitly
+    // 5. Hash and update password explicitly
     const hashedPassword = await hashPassword(cleanData.newPassword);
     await AuthRepository.updatePassword(user._id, hashedPassword);
     
-    // 3. Nuke all active sessions and disconnect open sockets across all devices
+    // 6. Nuke all active sessions and disconnect open sockets across all devices
     await SessionService.revokeAllSessions(user._id);
     eventBus.emit(EVENT_CONSTANTS.SESSION.ALL_REVOKED, { userId: user._id.toString() });
 

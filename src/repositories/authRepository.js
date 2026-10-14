@@ -18,6 +18,16 @@ const AuthRepository = {
   },
 
   /**
+   * Finds an active user by email and explicitly includes the hashed password.
+   * Does NOT use .lean() so Mongoose instance methods (like isPasswordCorrect) remain intact.
+   * @param {String} email - User email address.
+   * @returns {Promise<Object|null>} Full user document or null.
+   */
+  findUserWithPasswordByEmail: async (email) => {
+    return await User.findOne({ email: email.toLowerCase(), isDeleted: false }).select("+password");
+  },
+
+  /**
    * Updates user password and records passwordChangedAt timestamp.
    * @param {String} userId - MongoDB ObjectId string.
    * @param {String} hashedPassword - Bcrypt hashed password.

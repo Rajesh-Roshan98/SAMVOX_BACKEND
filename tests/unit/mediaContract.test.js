@@ -166,6 +166,7 @@ describe("Phase 1: Media Contract & Data Model Tests", () => {
   describe("2. User Model Media Identifiers", () => {
     test("supports avatar, avatarPublicId, coverImage, and coverImagePublicId", () => {
       const user = new User({
+        name: "John Doe",
         username: "johndoe",
         email: "john@example.com",
         password: "password123!",
@@ -182,6 +183,7 @@ describe("Phase 1: Media Contract & Data Model Tests", () => {
 
     test("backward compatibility: defaults public IDs to empty string", () => {
       const user = new User({
+        name: "Jane Doe",
         username: "janedoe",
         email: "jane@example.com",
         password: "password123!"

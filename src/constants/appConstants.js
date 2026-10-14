@@ -59,7 +59,7 @@ const APP_CONSTANTS = Object.freeze({
     
     // Passwords & Usernames
     PASSWORD_MIN_LENGTH: 8,
-    PASSWORD_MAX_LENGTH: 128,
+    PASSWORD_MAX_LENGTH: 16,
 
     // OTP Purpose Types
     OTP_PURPOSES: {

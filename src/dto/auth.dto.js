@@ -21,10 +21,13 @@ const AuthDTO = {
 
     const sanitizedObj = {
       name: SanitizeData ? SanitizeData.escapeHtml(rawName.trim()) : rawName.trim(),
-      username: rawUsername.trim().toLowerCase() || undefined,
       email: rawEmail.trim().toLowerCase() || undefined,
       password: bodyData.password || undefined
     };
+
+    if (rawUsername.trim()) {
+      sanitizedObj.username = rawUsername.trim().toLowerCase();
+    }
 
     return SanitizeData ? SanitizeData.cleanObject(sanitizedObj) : sanitizedObj;
   },

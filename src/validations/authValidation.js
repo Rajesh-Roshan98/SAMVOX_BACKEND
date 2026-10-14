@@ -1,16 +1,35 @@
 const Joi = require("joi");
 const { APP_CONSTANTS, API_MESSAGES } = require("../constants");
 
+// Strict RFC-compliant email regex: requires valid user, valid domain, and a recognized TLD (rejects fake TLDs like .abc)
+const STRICT_EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@([a-zA-Z0-9-]+\.)+(com|org|net|edu|gov|mil|info|biz|io|ai|co|app|dev|tech|me|cloud|online|site|live|pro|xyz|store|shop|club|design|team|email|[a-z]{2})$/i;
+
+// Strict Password regex: 8-16 chars, at least one letter, one number, and one special character
+const PASSWORD_REGEX = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*?&#^()_\-+=\[\]{}|:;<>,.~`])[A-Za-z\d@$!%*?&#^()_\-+=\[\]{}|:;<>,.~`]{8,16}$/;
+
 // Reusable schemas for common fields to keep code DRY
 const emailSchema = Joi.string()
   .trim()
-  .email()
   .lowercase()
+  .pattern(STRICT_EMAIL_REGEX)
   .required()
   .messages({
     "string.empty": "Email address is required",
-    "string.email": "Please enter a valid email address",
+    "string.pattern.base": "Please enter a valid email address with a recognized domain (e.g., user@example.com)",
     "any.required": "Email address is required"
+  });
+
+const passwordSchema = Joi.string()
+  .min(APP_CONSTANTS.AUTH.PASSWORD_MIN_LENGTH)
+  .max(APP_CONSTANTS.AUTH.PASSWORD_MAX_LENGTH)
+  .pattern(PASSWORD_REGEX)
+  .required()
+  .messages({
+    "string.empty": "Password is required",
+    "string.min": `Password must be at least ${APP_CONSTANTS.AUTH.PASSWORD_MIN_LENGTH} characters long`,
+    "string.max": `Password cannot exceed ${APP_CONSTANTS.AUTH.PASSWORD_MAX_LENGTH} characters`,
+    "string.pattern.base": "Password must be 8-16 characters and contain a mix of letters, numbers, and special characters",
+    "any.required": "Password is required"
   });
 
 const otpSchema = Joi.string()
@@ -33,13 +52,16 @@ const authValidation = {
   register: Joi.object({
     name: Joi.string()
       .trim()
+      .min(APP_CONSTANTS.VALIDATION.NAME_MIN_LENGTH)
       .max(APP_CONSTANTS.VALIDATION.NAME_MAX_LENGTH)
-      .optional()
-      .allow("", null)
+      .required()
       .messages({
+        "string.empty": "Full name is required",
+        "string.min": `Full name must be at least ${APP_CONSTANTS.VALIDATION.NAME_MIN_LENGTH} characters long`,
         "string.max": API_MESSAGES.VALIDATION.NAME_TOO_LONG(
           APP_CONSTANTS.VALIDATION.NAME_MAX_LENGTH
-        )
+        ),
+        "any.required": "Full name is required"
       }),
 
     username: Joi.string()
@@ -48,27 +70,17 @@ const authValidation = {
       .min(APP_CONSTANTS.VALIDATION?.USERNAME_MIN_LENGTH) 
       .max(APP_CONSTANTS.VALIDATION?.USERNAME_MAX_LENGTH) 
       .pattern(/^[a-z0-9_]+$/)
-      .required()
+      .optional()
+      .allow("", null)
       .messages({
-        "string.empty": "Username is required",
         "string.min": "Username must be at least 3 characters long",
         "string.max": "Username cannot exceed 30 characters",
         "string.pattern.base": "Username can only contain lowercase letters, numbers, and underscores",
-        "any.required": "Username is required"
       }),
 
     email: emailSchema,
 
-    password: Joi.string()
-      .min(APP_CONSTANTS.AUTH.PASSWORD_MIN_LENGTH)
-      .max(APP_CONSTANTS.AUTH.PASSWORD_MAX_LENGTH) // 🔥 Prevents Bcrypt CPU DoS
-      .required()
-      .messages({
-        "string.empty": "Password is required",
-        "string.min": "Password must be at least 8 characters long",
-        "string.max": "Password cannot exceed 128 characters",
-        "any.required": "Password is required"
-      })
+    password: passwordSchema
   }),
 
   login: Joi.object({
@@ -147,16 +159,7 @@ const authValidation = {
     email: emailSchema,
     otp: otpSchema, // 🔥 Reuses shared 6-digit numeric-only schema
 
-    newPassword: Joi.string()
-      .min(APP_CONSTANTS.AUTH.PASSWORD_MIN_LENGTH)
-      .max(APP_CONSTANTS.AUTH.PASSWORD_MAX_LENGTH)
-      .required()
-      .messages({
-        "string.empty": "New password is required",
-        "string.min": "New password must be at least 8 characters long",
-        "string.max": "New password cannot exceed 128 characters",
-        "any.required": "New password is required"
-      })
+    newPassword: passwordSchema
   }),
 
   changePassword: Joi.object({
@@ -167,16 +170,7 @@ const authValidation = {
         "any.required": "Current password is required"
       }),
 
-    newPassword: Joi.string()
-      .min(APP_CONSTANTS.AUTH.PASSWORD_MIN_LENGTH)
-      .max(APP_CONSTANTS.AUTH.PASSWORD_MAX_LENGTH)
-      .required()
-      .messages({
-        "string.empty": "New password is required",
-        "string.min": "New password must be at least 8 characters long",
-        "string.max": "New password cannot exceed 128 characters",
-        "any.required": "New password is required"
-      })
+    newPassword: passwordSchema
   }),
 
   // ==========================================
