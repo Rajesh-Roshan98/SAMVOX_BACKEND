@@ -31,11 +31,18 @@ const getMessages = asyncHandler(async (req, res) => {
   const page = parseInt(req.query.page, 10) || APP_CONSTANTS.DEFAULT_PAGE;
   const limit = parseInt(req.query.limit, 10) || APP_CONSTANTS.DEFAULT_LIMIT;
 
-  // 🔥 FIX: Service returns an array directly
-  const messages = await MessageService.getMessages(targetId, page, limit, req.user);
+  const result = await MessageService.getMessages(targetId, page, limit, req.user);
+  const messages = Array.isArray(result) ? result : (result?.data || []);
+  const totalItems = Array.isArray(result)
+    ? result.length
+    : (result?.totalItems ?? messages.length);
 
-  // 🔥 FIX: Pass array and array.length to PaginationService
-  const formattedResponse = PaginationService.formatPaginatedResponse(messages, messages.length, page, limit);
+  const formattedResponse = PaginationService.formatPaginatedResponse(
+    messages,
+    totalItems,
+    page,
+    limit
+  );
 
   return res
     .status(STATUS_CODES.OK)
@@ -157,8 +164,7 @@ const searchMessages = asyncHandler(async (req, res) => {
   const parsedPage = parseInt(page, 10) || APP_CONSTANTS.DEFAULT_PAGE;
   const parsedLimit = parseInt(limit, 10) || APP_CONSTANTS.DEFAULT_LIMIT;
 
-  // 🔥 FIX: Service returns an array directly
-  const messages = await MessageService.searchMessages(
+  const result = await MessageService.searchMessages(
     query,
     targetId,
     targetModel,
@@ -166,9 +172,17 @@ const searchMessages = asyncHandler(async (req, res) => {
     parsedPage,
     parsedLimit
   );
+  const messages = Array.isArray(result) ? result : (result?.data || []);
+  const totalItems = Array.isArray(result)
+    ? result.length
+    : (result?.totalItems ?? messages.length);
 
-  // 🔥 FIX: Pass array and array.length to PaginationService
-  const formattedResponse = PaginationService.formatPaginatedResponse(messages, messages.length, parsedPage, parsedLimit);
+  const formattedResponse = PaginationService.formatPaginatedResponse(
+    messages,
+    totalItems,
+    parsedPage,
+    parsedLimit
+  );
 
   return res
     .status(STATUS_CODES.OK)
