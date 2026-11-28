@@ -38,19 +38,61 @@ const AuthService = {
       cleanData.username ? UserRepository.findByUsername(cleanData.username) : Promise.resolve(null)
     ]);
 
-    if (existingEmail) {
+    if (existingEmail && existingEmail.isEmailVerified) {
       throw new ApiError(STATUS_CODES.CONFLICT, "Email is already registered", [], ERROR_CODES.USER_002);
     }
 
-    if (existingUsername) {
+    if (existingUsername && (!existingEmail || existingUsername._id.toString() !== existingEmail._id.toString())) {
       throw new ApiError(STATUS_CODES.CONFLICT, "Username is already taken", [], ERROR_CODES.USER_002);
     }
 
-    // 2. Create User (Password is hashed automatically by User Schema pre-save hook)
+    const purpose = APP_CONSTANTS.AUTH.OTP_PURPOSES.EMAIL_VERIFICATION;
+
+    // 2A. Resumable Verification: If unverified account already exists, refresh info & reissue OTP
+    if (existingEmail && !existingEmail.isEmailVerified) {
+      existingEmail.name = cleanData.name;
+      existingEmail.password = cleanData.password;
+      if (cleanData.username) existingEmail.username = cleanData.username;
+      await existingEmail.save();
+
+      // Guarantee default settings exist even if an earlier registration attempt was interrupted
+      try {
+        await SettingsRepository.createDefaultSettings(existingEmail._id);
+      } catch (settingsErr) {
+        if (settingsErr?.code !== 11000) throw settingsErr;
+      }
+
+      await AuthRepository.deleteOtpsByEmailAndPurpose(existingEmail.email, purpose);
+      const refreshedOtp = generateNumericOTP();
+      await AuthRepository.createOtp({
+        userId: existingEmail._id,
+        email: existingEmail.email,
+        otp: refreshedOtp,
+        purpose,
+        requestedIp: clientIp,
+      });
+
+      await CacheService.setOtpCooldown(existingEmail.email);
+
+      eventBus.emit(EVENT_CONSTANTS.AUTH.OTP_GENERATED, {
+        email: existingEmail.email,
+        otp: refreshedOtp,
+        purpose: "EMAIL_VERIFICATION",
+      });
+
+      return AuthMapper.toRegisterResponse(existingEmail);
+    }
+
+    // 2B. Create New User (Password is hashed automatically by User Schema pre-save hook)
     const newUser = await UserRepository.createUser(cleanData);
 
-    // 3. 🔥 GUARANTEED ONBOARDING: Create default Settings record immediately
-    await SettingsRepository.createDefaultSettings(newUser._id);
+    // 3. 🔥 GUARANTEED ONBOARDING: Create default Settings record immediately (rollback user if failed)
+    try {
+      await SettingsRepository.createDefaultSettings(newUser._id);
+    } catch (err) {
+      await newUser.deleteOne().catch(() => {});
+      throw err;
+    }
 
     // 4. Generate 6-digit OTP
     const otpCode = generateNumericOTP();
@@ -58,9 +100,11 @@ const AuthService = {
       userId: newUser._id,
       email: newUser.email,
       otp: otpCode, // Will be hashed automatically by Otp Schema pre-save hook
-      purpose: APP_CONSTANTS.AUTH.OTP_PURPOSES.EMAIL_VERIFICATION,
-      requestedIp: clientIp
+      purpose,
+      requestedIp: clientIp,
     });
+
+    await CacheService.setOtpCooldown(newUser.email);
 
     // 5. Emit Events (Offloads email dispatch to BullMQ)
     eventBus.emit(EVENT_CONSTANTS.AUTH.REGISTERED, { userId: newUser._id, email: newUser.email, name: newUser.name });
@@ -93,7 +137,7 @@ const AuthService = {
       : (otpRecord.attempts !== undefined && otpRecord.attempts >= maxOtpAttempts);
 
     if (isEmailOtpMaxExceeded) {
-      throw new ApiError(STATUS_CODES.TOO_MANY_REQUESTS, "Too many failed attempts. This code is no longer valid. Please request a new one.", [], ERROR_CODES.AUTH_012);
+      throw new ApiError(STATUS_CODES.TOO_MANY_REQUESTS, "Too many failed attempts. This code is no longer valid. Please request a new one.", [], ERROR_CODES.AUTH_011);
     }
 
     // 2. Mathematically verify the hash
@@ -107,7 +151,7 @@ const AuthService = {
     await AuthRepository.markOtpAsUsed(otpRecord._id);
     const user = await AuthRepository.updateEmailVerificationStatus(cleanData.email);
 
-    eventBus.emit(EVENT_CONSTANTS.AUTH.EMAIL_VERIFIED, { userId: user._id, email: user.email });
+    eventBus.emit(EVENT_CONSTANTS.AUTH.EMAIL_VERIFIED, { userId: user._id, email: user.email, name: user.name });
     return { success: true, message: API_MESSAGES.EMAIL_VERIFIED };
   },
 
@@ -123,6 +167,10 @@ const AuthService = {
 
     const user = await UserRepository.findByEmail(cleanData.email);
     if (!user) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.USER_NOT_FOUND, [], ERROR_CODES.USER_001);
+
+    if (user.isEmailVerified) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Email address is already verified. Please sign in.", [], ERROR_CODES.AUTH_021);
+    }
 
     // 2. Clear old OTPs and Generate new one
     await AuthRepository.deleteOtpsByEmailAndPurpose(cleanData.email, purpose);

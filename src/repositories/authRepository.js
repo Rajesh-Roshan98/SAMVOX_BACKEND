@@ -142,7 +142,7 @@ const AuthRepository = {
   createOtp: async (otpData) => {
     const expiresAt =
       otpData.expiresAt ||
-      new Date(Date.now() + (APP_CONSTANTS.AUTH.OTP_EXPIRY_MINUTES || 5) * 60 * 1000);
+      new Date(Date.now() + (APP_CONSTANTS.AUTH.OTP_EXPIRY_MINUTES || 10) * 60 * 1000);
 
     return await Otp.create({
       ...otpData,

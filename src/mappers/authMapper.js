@@ -46,7 +46,7 @@ const AuthMapper = {
       user: UserMapper.toUserResponse(doc),
       isEmailVerified: doc.isEmailVerified ?? false,
       requiresVerification: !(doc.isEmailVerified ?? false),
-      message: message || "Registration successful. Please verify your email address."
+      message: message || "Verification code sent. Please verify your email to activate your account."
     };
   },
 

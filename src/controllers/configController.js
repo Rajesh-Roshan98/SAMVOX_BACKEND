@@ -58,6 +58,12 @@ const getAppConfig = asyncHandler(async (req, res) => {
       MESSAGES_PAGE_LIMIT: APP_CONSTANTS.CHAT?.MESSAGES_PAGE_LIMIT || 50,
       TYPES: APP_CONSTANTS.CHAT?.TYPES || { DIRECT: "direct", GROUP: "group" },
     },
+    TARGET_MODELS: APP_CONSTANTS.TARGET_MODELS || {
+      CHAT: "Chat",
+      GROUP: "Group",
+      USER: "User",
+      MESSAGE: "Message",
+    },
     PRESENCE: APP_CONSTANTS.USER?.PRESENCE_STATUS || {
       ONLINE: "online",
       OFFLINE: "offline",

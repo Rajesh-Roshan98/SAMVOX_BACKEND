@@ -25,11 +25,14 @@ const errorHandler = (err, req, res, next) => {
     errorCode = ERROR_CODES.SYS_003; // 🔥 Automatically tags raw database errors
   }
 
-  // 2. Mongoose Duplicate Key (e.g., registering with an email that already exists)
+  // 2. Mongoose Duplicate Key (e.g., registering with an email or username that already exists)
   if (err.code === 11000) {
     statusCode = STATUS_CODES.CONFLICT;
-    const field = Object.keys(err.keyValue)[0];
-    message = `An account with that ${field} already exists.`;
+    const field = err.keyValue ? Object.keys(err.keyValue)[0] : "";
+    const publicFields = ["email", "username"];
+    message = publicFields.includes(field)
+      ? `An account with that ${field} already exists.`
+      : "Unable to complete your request right now. Please try again.";
     errorCode = ERROR_CODES.SYS_004;
   }
 

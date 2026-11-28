@@ -22,8 +22,17 @@ const registerAuthEvents = (eventBus) => {
   eventBus.onUnique(EVENT_CONSTANTS.AUTH.REGISTERED, async (payload) => {
     try {
       // payload expects: { userId, email, name }
+      logger.info(`✅ AUTH.REGISTERED event processed (pending verification) for user: ${payload.userId}`);
+    } catch (error) {
+      logger.error(`❌ Error in AUTH.REGISTERED event: ${error?.message || String(error)}`);
+    }
+  });
 
-      // Queue welcome email for newly registered user
+  eventBus.onUnique(EVENT_CONSTANTS.AUTH.EMAIL_VERIFIED, async (payload) => {
+    try {
+      // payload expects: { userId, email, name }
+
+      // Queue welcome email only after email ownership is confirmed and account is activated
       if (payload.email && JOBS.WELCOME_EMAIL) {
         await emailQueue.add(JOBS.WELCOME_EMAIL, {
           email: payload.email,
@@ -32,9 +41,9 @@ const registerAuthEvents = (eventBus) => {
         });
       }
 
-      logger.info(`✅ AUTH.REGISTERED event processed for user: ${payload.userId}`);
+      logger.info(`🎉 AUTH.EMAIL_VERIFIED event processed for user: ${payload.userId}`);
     } catch (error) {
-      logger.error(`❌ Error in AUTH.REGISTERED event: ${error?.message || String(error)}`);
+      logger.error(`❌ Error in AUTH.EMAIL_VERIFIED event: ${error?.message || String(error)}`);
     }
   });
 
