@@ -12,6 +12,18 @@ const setupAuthIndexes = async (mongoose) => {
   // ==========================================
   // 1. SESSION MODEL INDEXES
   // ==========================================
+  // Drop stale legacy `token_1` index if present (Session schema uses `refreshTokenHash`, not `token`)
+  try {
+    if (typeof sessionsCollection.indexes === "function") {
+      const existingIndexes = await sessionsCollection.indexes();
+      if (existingIndexes.some((idx) => idx.name === "token_1")) {
+        await sessionsCollection.dropIndex("token_1");
+      }
+    }
+  } catch (err) {
+    // Ignore if collection or index does not exist yet
+  }
+
   // Fast lookup for finding or clearing OTPs by User ID (Teacher's requirement)
   await otpsCollection.createIndex({ userId: 1 });
   // Fast lookup for active multi-device user sessions

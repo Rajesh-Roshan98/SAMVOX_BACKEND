@@ -68,7 +68,7 @@ const otpSchema = new mongoose.Schema(
     expiresAt: {
       type: Date,
       required: true,
-      default: () => new Date(Date.now() + (APP_CONSTANTS.AUTH.OTP_EXPIRY_MINUTES || 5) * 60 * 1000),
+      default: () => new Date(Date.now() + (APP_CONSTANTS.AUTH.OTP_EXPIRY_MINUTES || 10) * 60 * 1000),
       index: { expires: 0 } // Background MongoDB TTL garbage collection at target timestamp
     }
   },

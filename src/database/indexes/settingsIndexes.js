@@ -6,6 +6,18 @@ const setupSettingsIndexes = async (mongoose) => {
   const db = mongoose.connection.db;
   const collection = db.collection("settings");
 
+  // Drop stale legacy `user_1` index if present (schema uses `userId`, not `user`)
+  try {
+    if (typeof collection.indexes === "function") {
+      const existingIndexes = await collection.indexes();
+      if (existingIndexes.some((idx) => idx.name === "user_1")) {
+        await collection.dropIndex("user_1");
+      }
+    }
+  } catch (err) {
+    // Ignore if collection or index does not exist yet
+  }
+
   // 1. Standard O(1) lookups (enforces unique 1-to-1 settings document per user)
   await collection.createIndex({ userId: 1 }, { unique: true });
 

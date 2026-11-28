@@ -6,8 +6,23 @@ const setupUserIndexes = async (mongoose) => {
   const db = mongoose.connection.db;
   const collection = db.collection("users");
 
-  // 1. Unique Lookups for Authentication
-  await collection.createIndex({ email: 1 }, { unique: true });
+  // 1. Unique Lookups for Authentication (partial unique index matches User.js soft-delete rule)
+  try {
+    if (typeof collection.indexes === "function") {
+      const existingIndexes = await collection.indexes();
+      const legacyEmailIndex = existingIndexes.find((idx) => idx.name === "email_1");
+      if (legacyEmailIndex && !legacyEmailIndex.partialFilterExpression) {
+        await collection.dropIndex("email_1");
+      }
+    }
+  } catch (err) {
+    // Ignore if collection or index does not exist yet
+  }
+
+  await collection.createIndex(
+    { email: 1 },
+    { unique: true, partialFilterExpression: { isDeleted: false } }
+  );
 
   // Safely sync username index: if a legacy non-sparse index exists in MongoDB, drop it to prevent conflict
   try {
