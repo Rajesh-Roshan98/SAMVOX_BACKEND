@@ -10,8 +10,8 @@ const SessionDTO = {
     // 1. INCOMING REQUEST DTOs (Input Sanitization)
     // ==========================================
 
-    refreshTokenDto: (bodyData = {}) => {
-        const rawToken = bodyData.refreshToken || "";
+    refreshTokenDto: (bodyData = {}, cookieData = {}) => {
+        const rawToken = cookieData.samvox_refresh_token || bodyData.refreshToken || "";
         const rawDeviceId = bodyData.deviceId || "";
         const rawDeviceName = bodyData.deviceName || "";
 

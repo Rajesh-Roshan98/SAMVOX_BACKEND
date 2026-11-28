@@ -3,8 +3,32 @@ const AuthService = require("../services/authService");
 const UserService = require("../services/userService");
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
+const envConfig = require("../config/envConfig");
 const { getLocationFromIp } = require("../utils/geoLocator");
-const { STATUS_CODES, API_MESSAGES } = require("../constants");
+const { STATUS_CODES, API_MESSAGES, APP_CONSTANTS } = require("../constants");
+
+const REFRESH_COOKIE_NAME = "samvox_refresh_token";
+
+const setRefreshTokenCookie = (res, token) => {
+  if (!token) return;
+  const ttlDays = APP_CONSTANTS.AUTH?.REFRESH_TOKEN_TTL_DAYS || 7;
+  res.cookie(REFRESH_COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: Boolean(envConfig.isProduction),
+    sameSite: envConfig.isProduction ? "none" : "lax",
+    path: "/api/v1/auth",
+    maxAge: ttlDays * 24 * 60 * 60 * 1000,
+  });
+};
+
+const clearRefreshTokenCookie = (res) => {
+  res.clearCookie(REFRESH_COOKIE_NAME, {
+    httpOnly: true,
+    secure: Boolean(envConfig.isProduction),
+    sameSite: envConfig.isProduction ? "none" : "lax",
+    path: "/api/v1/auth",
+  });
+};
 
 // ==========================================
 // 1. REGISTRATION & VERIFICATION
@@ -50,6 +74,12 @@ const login = asyncHandler(async (req, res) => {
 
   const result = await AuthService.loginUser(req.body, requestMetadata);
 
+  // Store refreshToken in HttpOnly cookie & strip from JSON payload
+  if (result?.tokens?.refreshToken) {
+    setRefreshTokenCookie(res, result.tokens.refreshToken);
+    delete result.tokens.refreshToken;
+  }
+
   // 🔥 Generate & rotate CSRF token bound to the new MongoDB Session ID
   const csrfToken = CsrfSecurity.generateCsrfToken(res, result.session.id);
   result.csrfToken = csrfToken;
@@ -66,8 +96,19 @@ const refreshToken = asyncHandler(async (req, res) => {
     userAgent: req.userAgent || req.headers["user-agent"] || "",
   };
 
+  const refreshPayload = {
+    ...req.body,
+    deviceId: req.body?.deviceId || req.deviceId || req.headers["x-device-id"],
+    refreshToken: req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken,
+  };
+
   // 🔥 Pass req.csrfContextId and requestMetadata for session binding validation & activity updates
-  const result = await AuthService.refreshAccessToken(req.body, req.csrfContextId, requestMetadata);
+  const result = await AuthService.refreshAccessToken(refreshPayload, req.csrfContextId, requestMetadata);
+
+  if (result?.refreshToken) {
+    setRefreshTokenCookie(res, result.refreshToken);
+    delete result.refreshToken;
+  }
 
   // 🔥 Rotate CSRF token using the resolved active Mongo Session ID
   const newCsrfToken = CsrfSecurity.generateCsrfToken(res, result.sessionId);
@@ -86,8 +127,9 @@ const logout = asyncHandler(async (req, res) => {
 
   const result = await AuthService.logout(authHeader, req.body, userId, currentDeviceId);
 
-  // 🔥 Clear CSRF cookie on single-device logout
+  // 🔥 Clear CSRF & refresh cookies on single-device logout
   CsrfSecurity.clearCsrfCookie(res);
+  clearRefreshTokenCookie(res);
 
   return res.status(STATUS_CODES.OK).json(
     new ApiResponse(STATUS_CODES.OK, null, result.message)
@@ -100,8 +142,9 @@ const logoutAll = asyncHandler(async (req, res) => {
 
   const result = await AuthService.logoutAll(authHeader, userId);
 
-  // 🔥 Clear CSRF cookie on single-device logout
+  // 🔥 Clear CSRF & refresh cookies on logoutAll
   CsrfSecurity.clearCsrfCookie(res);
+  clearRefreshTokenCookie(res);
 
   return res.status(STATUS_CODES.OK).json(
     new ApiResponse(STATUS_CODES.OK, null, result.message)
@@ -131,8 +174,9 @@ const verifyResetOtp = asyncHandler(async (req, res) => {
 const resetPassword = asyncHandler(async (req, res) => {
   const result = await AuthService.resetPassword(req.body);
 
-  // 🔥 Clear CSRF cookie on single-device logout
+  // 🔥 Clear CSRF & refresh cookies since all sessions were revoked
   CsrfSecurity.clearCsrfCookie(res);
+  clearRefreshTokenCookie(res);
 
   return res.status(STATUS_CODES.OK).json(
     new ApiResponse(STATUS_CODES.OK, null, result.message)
@@ -151,8 +195,9 @@ const changePassword = asyncHandler(async (req, res) => {
 
   const result = await AuthService.changePassword(userId, req.body, requestMetadata, authHeader);
 
-  // Clear CSRF cookie because all active sessions were terminated
+  // Clear CSRF & refresh cookies because all active sessions were terminated
   CsrfSecurity.clearCsrfCookie(res);
+  clearRefreshTokenCookie(res);
 
   return res.status(STATUS_CODES.OK).json(
     new ApiResponse(STATUS_CODES.OK, null, result.message)
@@ -166,8 +211,9 @@ const deleteAccount = asyncHandler(async (req, res) => {
   // AuthService validates password, schedules deletion, revokes sessions, and blacklists active JWT
   const result = await AuthService.deleteAccount(userId, req.body, authHeader);
 
-  // Clear CSRF cookie
+  // Clear CSRF & refresh cookies
   CsrfSecurity.clearCsrfCookie(res);
+  clearRefreshTokenCookie(res);
 
   return res.status(STATUS_CODES.OK).json(
     new ApiResponse(STATUS_CODES.OK, result, result.message)

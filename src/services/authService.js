@@ -301,6 +301,7 @@ const AuthService = {
       location: requestMetadata?.location || APP_CONSTANTS.SESSION?.DEFAULT_LOCATION || "Unknown Location",
       tokenFamily: decodedRefresh.tokenFamily,
       expiresAt: sessionExpiry,
+      isRevoked: false,
     });
 
     eventBus.emit(EVENT_CONSTANTS.AUTH.LOGGED_IN, { userId: user._id, ipAddress: requestMetadata.clientIp, deviceName: cleanData.deviceName });
@@ -312,8 +313,17 @@ const AuthService = {
   refreshAccessToken: async (bodyData, csrfContextId = null, requestMetadata = {}) => {
     const cleanData = SessionDTO.refreshTokenDto(bodyData);
 
+    if (!cleanData.refreshToken) {
+      throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Refresh token missing.", [], ERROR_CODES.AUTH_013);
+    }
+
     // 1. Verify cryptographic signature of the old refresh token
-    const decoded = TokenService.verifyRefreshToken(cleanData.refreshToken);
+    let decoded;
+    try {
+      decoded = TokenService.verifyRefreshToken(cleanData.refreshToken);
+    } catch {
+      throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Invalid or expired refresh token.", [], ERROR_CODES.AUTH_013);
+    }
     
     // 2. Hash it to find it securely in MongoDB
     const hashedToken = TokenService.hashToken(cleanData.refreshToken);

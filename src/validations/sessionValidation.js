@@ -15,19 +15,13 @@ const sessionValidation = {
   refreshTokenSchema: Joi.object({
     refreshToken: Joi.string()
       .trim()
-      .required()
-      .messages({
-        "string.empty": "Refresh token is required",
-        "any.required": "Refresh token is required"
-      }),
+      .optional()
+      .allow("", null),
 
     deviceId: Joi.string()
       .trim()
-      .required()
-      .messages({
-        "string.empty": "Device ID is required for session identification",
-        "any.required": "Device ID is required"
-      }),
+      .optional()
+      .allow("", null),
 
     deviceName: Joi.string()
       .trim()

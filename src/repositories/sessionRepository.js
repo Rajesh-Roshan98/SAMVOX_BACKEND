@@ -10,7 +10,7 @@ const SessionRepository = {
   createSession: async (sessionData) => {
     return await Session.findOneAndUpdate(
       { userId: sessionData.userId, deviceId: sessionData.deviceId },
-      { $set: sessionData },
+      { $set: { ...sessionData, isRevoked: false } },
       { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
     );
   },
