@@ -116,6 +116,20 @@ router.post(
   authController.changePassword
 );
 
+// Step-up identity verification (Password or Email OTP) before sensitive exports
+router.post(
+  "/send-stepup-otp",
+  rateLimitMiddleware("otp"),
+  authController.sendStepUpOtp
+);
+
+router.post(
+  "/verify-identity",
+  rateLimitMiddleware("auth"),
+  validate(authValidation.verifyIdentity, "body"),
+  authController.verifyIdentity
+);
+
 // Schedules the account for the 30-day soft-delete grace period
 router.delete(
   "/account",

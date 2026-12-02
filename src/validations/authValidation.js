@@ -191,6 +191,23 @@ const authValidation = {
       })
   }),
 
+  verifyIdentity: Joi.object({
+    method: Joi.string().valid("password", "otp").default("password").optional(),
+    password: Joi.when("method", {
+      is: "otp",
+      then: Joi.string().optional().allow("", null),
+      otherwise: Joi.string().required().messages({
+        "string.empty": "Current password is required to verify your identity",
+        "any.required": "Current password is required to verify your identity",
+      }),
+    }),
+    otp: Joi.when("method", {
+      is: "otp",
+      then: otpSchema,
+      otherwise: Joi.string().optional().allow("", null),
+    }),
+  }),
+
   deleteAccount: Joi.object({
     password: Joi.string().required().messages({
       "string.empty": "Password is required to delete your account",

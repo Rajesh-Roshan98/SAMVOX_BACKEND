@@ -416,10 +416,15 @@ const startCleanupJob = () => {
           targetId: { $in: [...groupIds, ...groupChatIds] }
         }).lean();
 
-        // 2. Extract and queue media via DELETE_BULK_MEDIA
+        // 2. Extract and queue media in bounded chunks via DELETE_BULK_MEDIA
         const groupMediaFiles = extractBulkMessagesMedia(groupMessagesWithMedia);
         if (groupMediaFiles.length > 0) {
-          await mediaQueue.add(JOBS.DELETE_BULK_MEDIA, { files: groupMediaFiles });
+          const CHUNK_SIZE = APP_CONSTANTS.CLEANUP.MEDIA_CHUNK_SIZE;
+          for (let i = 0; i < groupMediaFiles.length; i += CHUNK_SIZE) {
+            await mediaQueue.add(JOBS.DELETE_BULK_MEDIA, {
+              files: groupMediaFiles.slice(i, i + CHUNK_SIZE),
+            });
+          }
         }
 
         // 3. Clear all messages belonging to these group chat containers

@@ -221,7 +221,7 @@ const deleteAccount = asyncHandler(async (req, res) => {
 });
 
 // ==========================================
-// 4. USER CONTEXT
+// 4. USER CONTEXT & STEP-UP IDENTITY VERIFICATION
 // ==========================================
 
 const getMe = asyncHandler(async (req, res) => {
@@ -232,6 +232,20 @@ const getMe = asyncHandler(async (req, res) => {
 
   return res.status(STATUS_CODES.OK).json(
     new ApiResponse(STATUS_CODES.OK, result, API_MESSAGES.CURRENT_USER_FETCHED)
+  );
+});
+
+const sendStepUpOtp = asyncHandler(async (req, res) => {
+  const result = await AuthService.sendStepUpOtp(req.user._id, req.clientIp);
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, null, result.message)
+  );
+});
+
+const verifyIdentity = asyncHandler(async (req, res) => {
+  const result = await AuthService.verifyStepUpIdentity(req.user._id, req.body);
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, result, result.message)
   );
 });
 
@@ -278,6 +292,8 @@ module.exports = {
   changePassword,
   deleteAccount,
   getMe,
+  sendStepUpOtp,
+  verifyIdentity,
   enableTwoFactor,
   disableTwoFactor,
   verifyTwoFactor,

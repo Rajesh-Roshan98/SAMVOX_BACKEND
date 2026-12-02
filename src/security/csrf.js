@@ -96,16 +96,20 @@ const CsrfSecurity = {
       return next();
     }
 
-    // Exact Origin / Referer Validation with URL crash safety
+    // Exact Origin / Referer Validation with multi-origin support
     try {
-      const clientOrigin = new URL(envConfig.clientUrl).origin;
+      const allowedOrigins = String(envConfig.clientUrl || "")
+        .split(",")
+        .map((u) => u.trim())
+        .filter(Boolean)
+        .map((u) => new URL(u).origin);
       let requestOrigin = req.headers["origin"];
 
       if (!requestOrigin && req.headers["referer"]) {
         requestOrigin = new URL(req.headers["referer"]).origin;
       }
 
-      if (requestOrigin && requestOrigin !== clientOrigin) {
+      if (requestOrigin && allowedOrigins.length > 0 && !allowedOrigins.includes(requestOrigin)) {
         logger.warn(`🚨 CSRF Blocked: Unauthorized Origin. RequestId: ${req.id || req.requestId || "N/A"}`);
         return res.status(STATUS_CODES.FORBIDDEN || 403).json({
           success: false,

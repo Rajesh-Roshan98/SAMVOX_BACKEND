@@ -19,6 +19,7 @@ const { parseUserAgent } = require("../utils/deviceDetector");
 const { generateNumericOTP } = require("../utils/helpers");
 const logger = require("../config/loggerConfig"); 
 
+const crypto = require("crypto");
 const encrypt = require("../security/encrypt");
 const decrypt = require("../security/decrypt");
 
@@ -639,6 +640,95 @@ const AuthService = {
     await AuthRepository.deleteUserOtps(dbUser.email);
 
     return result;
+  },
+
+  // ==========================================
+  // 3B. STEP-UP IDENTITY VERIFICATION (FOR SENSITIVE ACTIONS LIKE GDPR EXPORT)
+  // ==========================================
+
+  sendStepUpOtp: async (userId, clientIp) => {
+    const user = await UserRepository.findById(userId);
+    if (!user) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.USER_NOT_FOUND, [], ERROR_CODES.USER_001);
+    }
+
+    const canSend = await CacheService.checkOtpCooldown(user.email);
+    if (!canSend) {
+      throw new ApiError(
+        STATUS_CODES.TOO_MANY_REQUESTS,
+        "Please wait before requesting a new verification code.",
+        [],
+        ERROR_CODES.AUTH_012
+      );
+    }
+
+    const purpose = APP_CONSTANTS.AUTH.OTP_PURPOSES.TWO_FACTOR;
+    await AuthRepository.deleteOtpsByEmailAndPurpose(user.email, purpose);
+
+    const otpCode = generateNumericOTP();
+    await AuthRepository.createOtp({
+      userId: user._id,
+      email: user.email,
+      otp: otpCode,
+      purpose,
+      requestedIp: clientIp,
+    });
+
+    await CacheService.setOtpCooldown(user.email);
+    eventBus.emit(EVENT_CONSTANTS.AUTH.OTP_GENERATED, {
+      email: user.email,
+      otp: otpCode,
+      purpose,
+    });
+
+    return { success: true, message: API_MESSAGES.OTP_SENT };
+  },
+
+  verifyStepUpIdentity: async (userId, bodyData) => {
+    const cleanData = AuthDTO.verifyIdentityDto(bodyData);
+    const dbUser = await AuthRepository.findUserWithPasswordById(userId);
+    if (!dbUser) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.USER_NOT_FOUND, [], ERROR_CODES.USER_001);
+    }
+
+    if (cleanData.method === "otp") {
+      const purpose = APP_CONSTANTS.AUTH.OTP_PURPOSES.TWO_FACTOR;
+      const otpRecord = await AuthRepository.findLatestOtp(dbUser.email, purpose);
+      if (!otpRecord || otpRecord.isUsed) {
+        throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid or already used verification code.", [], ERROR_CODES.AUTH_009);
+      }
+      if (otpRecord.expiresAt && Date.now() > new Date(otpRecord.expiresAt).getTime()) {
+        throw new ApiError(STATUS_CODES.BAD_REQUEST, "The verification code has expired.", [], ERROR_CODES.AUTH_010);
+      }
+      const isOtpValid = await otpRecord.isOtpCorrect(cleanData.otp);
+      if (!isOtpValid) {
+        await AuthRepository.incrementOtpAttempts(otpRecord._id);
+        throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid verification code.", [], ERROR_CODES.AUTH_009);
+      }
+      await AuthRepository.markOtpAsUsed(otpRecord._id);
+    } else {
+      if (!cleanData.password || !(await dbUser.isPasswordCorrect(cleanData.password))) {
+        throw new ApiError(STATUS_CODES.BAD_REQUEST, "Incorrect password.", [], ERROR_CODES.AUTH_006);
+      }
+    }
+
+    const verificationToken = crypto.randomBytes(24).toString("hex");
+    await CacheService.setStepUpVerificationToken(
+      userId,
+      verificationToken,
+      APP_CONSTANTS.TTL.FIVE_MINUTES
+    );
+
+    return {
+      verified: true,
+      verificationToken,
+      expiresInSeconds: APP_CONSTANTS.TTL.FIVE_MINUTES,
+      message: "Identity verified. You can now export your data.",
+    };
+  },
+
+  consumeStepUpToken: async (userId, verificationToken) => {
+    return await CacheService.consumeStepUpVerificationToken(userId, verificationToken);
   },
 
   // ==========================================

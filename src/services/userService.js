@@ -1,4 +1,5 @@
 const UserRepository = require("../repositories/userRepository");
+const SettingsRepository = require("../repositories/settingsRepository");
 const UserMapper = require("../mappers/userMapper");
 
 // 🔥 Enterprise Upgrades: Imported DTO for internal data sanitization (Skinny Controller Pattern)
@@ -69,18 +70,42 @@ const UserService = {
       stats.mutualGroupsCount = await UserRepository.countMutualGroups(currentUserId, clean.userId);
     }
 
-    return UserMapper.toPublicProfile(user, stats);
+    const privacySettings = await SettingsRepository.findByUserId(clean.userId);
+    const privacy = privacySettings?.privacy || {};
+    const sanitizedUser = { ...user };
+
+    if (privacy.profilePhotoVisibility === "nobody") {
+      sanitizedUser.avatar = "";
+    }
+    if (privacy.bioVisibility === "nobody") {
+      sanitizedUser.bio = "";
+    }
+
+    return UserMapper.toPublicProfile(sanitizedUser, stats);
   },
 
   getUserPresence: async (userId) => {
     const clean = UserDTO.userResponseDto({ userId });
     
-    const user = await UserRepository.findPresenceById(clean.userId);
+    const [user, privacySettings] = await Promise.all([
+      UserRepository.findPresenceById(clean.userId),
+      SettingsRepository.findByUserId(clean.userId),
+    ]);
     if (!user) {
       throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.USER_001);
     }
 
-    return UserMapper.toPresenceResponse(user);
+    const privacy = privacySettings?.privacy || {};
+    const maskedUser = { ...user };
+    if (privacy.showOnlineStatus === "nobody") {
+      maskedUser.isOnline = false;
+      maskedUser.presenceStatus = "offline";
+    }
+    if (privacy.showLastSeen === "nobody") {
+      maskedUser.lastSeen = null;
+    }
+
+    return UserMapper.toPresenceResponse(maskedUser);
   },
 
   updateProfile: async (userId, updateData) => {

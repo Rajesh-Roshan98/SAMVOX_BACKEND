@@ -147,6 +147,22 @@ const AuthDTO = {
     return SanitizeData ? SanitizeData.cleanObject(sanitizedObj) : sanitizedObj;
   },
 
+  /**
+- Sanitizes Step-Up Identity Verification payload (Password or Email OTP).
+   */
+  verifyIdentityDto: (bodyData = {}) => {
+    const rawMethod = (bodyData.method || "password").trim().toLowerCase();
+    const rawOtp = bodyData.otp || "";
+
+    const sanitizedObj = {
+      method: rawMethod === "otp" ? "otp" : "password",
+      password: bodyData.password || undefined,
+      otp: rawOtp.trim() || undefined,
+    };
+
+    return SanitizeData ? SanitizeData.cleanObject(sanitizedObj) : sanitizedObj;
+  },
+
   // ==========================================
   // 5. ACCOUNT DELETION & RESTORATION DTOs
   // ==========================================
