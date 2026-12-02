@@ -1,6 +1,7 @@
 const ProfileRepository = require("../repositories/profileRepository");
+const SettingsRepository = require("../repositories/settingsRepository");
 const ProfileMapper = require("../mappers/profileMapper");
-const ProfileDTO = require("../dto/profile.dto"); 
+const ProfileDTO = require("../dto/profile.dto");
 
 // 🔥 Imported your dedicated Error class
 const ApiError = require("../utils/ApiError");
@@ -72,7 +73,8 @@ const ProfileService = {
     }
 
     // 🔥 P4 FIX: Only check uniqueness if the username is actually different (Case-Insensitive)
-    if (username !== undefined && username.toLowerCase() !== currentUser.username.toLowerCase()) {
+    const currentUsernameLower = currentUser.username?.toLowerCase() || "";
+    if (username !== undefined && username.toLowerCase() !== currentUsernameLower) {
       const existingUser = await ProfileRepository.checkUsernameExists(username);
       if (existingUser) {
         // 🔥 FIXED: Correctly maps to 409 Conflict and PROFILE_002
@@ -106,24 +108,27 @@ const ProfileService = {
   },
 
   getUserProfile: async (username) => {
-    const cacheKey = cacheKeys.getPublicProfileKey(username);
+    const normalizedUsername = username.trim().toLowerCase();
+    const cacheKey = cacheKeys.getPublicProfileKey(normalizedUsername);
 
-    // 🔥 Delegated to CacheService
     const cachedProfile = await CacheService.get(cacheKey);
     if (cachedProfile) {
       return cachedProfile;
     }
 
-    const user = await ProfileRepository.getProfileByUsername(username);
+    const user = await ProfileRepository.getProfileByUsername(normalizedUsername);
     if (!user) {
-      // 🔥 FIXED
       throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.PROFILE_001);
     }
 
-    // 🔥 Updated to new Mapper naming
-    const profileDTO = ProfileMapper.toPublicProfile(user); 
-    // 🔥 Delegated to CacheService
-    await CacheService.set(cacheKey, profileDTO, APP_CONSTANTS.TTL.ONE_HOUR); 
+    const privacySettings = await SettingsRepository.findByUserId(user._id);
+    const privacy = privacySettings?.privacy || {};
+    const sanitizedUser = { ...user };
+    if (privacy.profilePhotoVisibility === "nobody") sanitizedUser.avatar = "";
+    if (privacy.bioVisibility === "nobody") sanitizedUser.bio = "";
+
+    const profileDTO = ProfileMapper.toPublicProfile(sanitizedUser);
+    await CacheService.set(cacheKey, profileDTO, APP_CONSTANTS.TTL.ONE_HOUR);
 
     return profileDTO;
   },

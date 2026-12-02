@@ -16,12 +16,16 @@ const MessageRepository = {
   getMessagesByTarget: async (
     targetId,
     page = APP_CONSTANTS.DEFAULT_PAGE,
-    limit = APP_CONSTANTS.CHAT.MESSAGES_PAGE_LIMIT
+    limit = APP_CONSTANTS.CHAT.MESSAGES_PAGE_LIMIT,
+    userId = null
   ) => {
     const skip = (page - 1) * limit;
+    const filter = { targetId };
+    if (userId) {
+      filter.deletedForUsers = { $ne: userId };
+    }
 
-    return await Message.find({ targetId })
-      // 🔥 UPDATED: Replaced 'firstName lastName' with 'name username'
+    return await Message.find(filter)
       .populate("sender", "name username avatar")
       .sort({ createdAt: -1 }) // Load newest messages first
       .skip(skip)

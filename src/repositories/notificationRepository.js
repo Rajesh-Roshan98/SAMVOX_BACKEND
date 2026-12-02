@@ -139,7 +139,7 @@ const NotificationRepository = {
     const results = await Notification.aggregate([
       {
         $match: {
-          recipientId,
+          recipientId: new mongoose.Types.ObjectId(recipientId),
           isRead: false,
           isDeleted: false,
         },
@@ -168,10 +168,11 @@ const NotificationRepository = {
    * This is critical for group chats where you might need to check 50 users at once.
    */
   getUnreadCountsBatch: async (userIds) => {
+    const objectIds = userIds.map((id) => new mongoose.Types.ObjectId(id));
     const counts = await Notification.aggregate([
       {
         $match: {
-          recipientId: { $in: userIds },
+          recipientId: { $in: objectIds },
           isRead: false,
           isDeleted: false,
         },

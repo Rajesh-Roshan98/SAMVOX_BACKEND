@@ -7,6 +7,66 @@ const { notificationQueue } = require("../queues/notificationQueue");
 
 // Dedicated Socket Emitter for real-time synchronization
 const SettingsEmitters = require("../socket/utils/settingsEmitters");
+const EmailService = require("../services/emailService");
+const User = require("../models/User");
+const Settings = require("../models/Settings");
+const Session = require("../models/Session");
+const Chat = require("../models/Chat");
+const Group = require("../models/Group");
+const Message = require("../models/Message");
+const Notification = require("../models/Notification");
+
+const escapeHtml = (value) =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+const buildHtmlExportReport = (archive) => `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>SAMVOX Account Data Export</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f8fafc; color: #0f172a; padding: 24px; line-height: 1.5; }
+    .container { max-width: 820px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    h2 { font-size: 16px; margin: 24px 0 10px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #f1f5f9; }
+    th { background: #f8fafc; color: #475569; width: 32%; }
+    .meta { color: #64748b; font-size: 12px; margin-bottom: 18px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>SAMVOX Personal Data Archive</h1>
+    <p class="meta">Exported at ${escapeHtml(archive.exportedAt)} &bull; Account ID: ${escapeHtml(archive.profile.id)}</p>
+
+    <h2>1. Profile &amp; Identity</h2>
+    <table>
+      <tr><th>Name</th><td>${escapeHtml(archive.profile.name)}</td></tr>
+      <tr><th>Username</th><td>@${escapeHtml(archive.profile.username)}</td></tr>
+      <tr><th>Email</th><td>${escapeHtml(archive.profile.email)}</td></tr>
+      <tr><th>Bio</th><td>${escapeHtml(archive.profile.bio || "—")}</td></tr>
+      <tr><th>Joined</th><td>${escapeHtml(archive.profile.createdAt)}</td></tr>
+    </table>
+
+    <h2>2. Summary Counts</h2>
+    <table>
+      <tr><th>Active / Recorded Sessions</th><td>${archive.sessions.length}</td></tr>
+      <tr><th>Direct &amp; Group Chats</th><td>${archive.chats.length}</td></tr>
+      <tr><th>Group Memberships</th><td>${archive.groups.length}</td></tr>
+      <tr><th>Authored Messages</th><td>${archive.messages.length}</td></tr>
+      <tr><th>Recent Notifications</th><td>${archive.notifications.length}</td></tr>
+    </table>
+
+    <h2>3. Workspace Settings</h2>
+    <pre style="background:#f8fafc;padding:12px;border-radius:8px;font-size:12px;overflow:auto;">${escapeHtml(JSON.stringify(archive.settings, null, 2))}</pre>
+  </div>
+</body>
+</html>`;
 
 /**
  * Registers all settings-related event listeners to the global bus.
@@ -111,20 +171,100 @@ const registerSettingsEvents = (eventBus) => {
    * ==========================================
    */
   eventBus.onUnique(EVENT_CONSTANTS.SETTINGS.DATA_EXPORT_REQUESTED, async (payload) => {
+    const { userId, format = "json", timestamp } = payload || {};
     try {
-      // payload expects: { userId, format, timestamp }
-      // Note: Future workerQueue implementation goes here
-      logger.info(`📦 Data export requested for user ${payload.userId} (Format: ${payload.format}). Job queued.`);
+      const user = await User.findById(userId)
+        .select("-password -__v")
+        .lean();
+
+      if (!user || !user.email) {
+        throw new Error("User record or email not found for data export.");
+      }
+
+      const [settings, sessions, chats, groups, messages, notifications] = await Promise.all([
+        Settings.findOne({ userId }).select("-_id -userId -__v").lean(),
+        Session.find({ userId })
+          .select("deviceId deviceName browser os ipAddress location isActive lastActiveAt createdAt -_id")
+          .lean(),
+        Chat.find({ "participants.userId": userId })
+          .select("chatType metadata.chatName lastMessageAt createdAt")
+          .lean(),
+        Group.find({ "members.user": userId, isDeleted: { $ne: true } })
+          .select("name description isPublic createdAt")
+          .lean(),
+        Message.find({ sender: userId, deletedForEveryone: { $ne: true } })
+          .select("targetModel type content mediaUrl poll.question location createdAt")
+          .sort({ createdAt: -1 })
+          .limit(2000)
+          .lean(),
+        Notification.find({ recipientId: userId, isDeleted: { $ne: true } })
+          .select("type category title body isRead createdAt -_id")
+          .sort({ createdAt: -1 })
+          .limit(500)
+          .lean(),
+      ]);
+
+      const archive = {
+        exportedAt: timestamp || new Date().toISOString(),
+        profile: {
+          id: user._id.toString(),
+          name: user.name,
+          username: user.username,
+          email: user.email,
+          bio: user.bio || "",
+          avatar: user.avatar || null,
+          coverImage: user.coverImage || null,
+          isEmailVerified: Boolean(user.isEmailVerified),
+          createdAt: user.createdAt,
+          lastLogin: user.lastLogin || null,
+        },
+        settings: settings || {},
+        sessions,
+        chats,
+        groups,
+        messages,
+        notifications,
+      };
+
+      const normalizedFormat = format === "html" ? "html" : "json";
+      const fileName = `samvox-export-${user.username || user._id}.${normalizedFormat}`;
+      const fileContent =
+        normalizedFormat === "html"
+          ? buildHtmlExportReport(archive)
+          : JSON.stringify(archive, null, 2);
+
+      await EmailService.sendDataExportEmail({
+        email: user.email,
+        name: user.name,
+        format: normalizedFormat,
+        fileName,
+        fileContent,
+      });
+
+      eventBus.emit(EVENT_CONSTANTS.SETTINGS.DATA_EXPORT_COMPLETED, {
+        userId,
+        format: normalizedFormat,
+        fileName,
+        timestamp: new Date().toISOString(),
+      });
+
+      logger.info(`📦 GDPR data export (${normalizedFormat}) generated and emailed to ${user.email}`);
     } catch (error) {
-      logger.error(`❌ Error queueing data export: ${error?.message || String(error)}`);
+      logger.error(`❌ Error processing data export for user ${userId}: ${error?.message || String(error)}`);
+      eventBus.emit(EVENT_CONSTANTS.SETTINGS.DATA_EXPORT_FAILED, {
+        userId,
+        reason: error?.message || "Export generation failed",
+        timestamp: new Date().toISOString(),
+      });
     }
   });
 
   eventBus.onUnique(EVENT_CONSTANTS.SETTINGS.DATA_EXPORT_COMPLETED, async (payload) => {
     try {
-      // payload expects: { userId, downloadUrl, expiresAt, timestamp }
-      await emailQueue.add(JOBS.DATA_EXPORT_EMAIL, payload);
-      logger.info(`✅ Data export completed for user ${payload.userId}. Email queued.`);
+      if (payload?.downloadUrl) {
+        await emailQueue.add(JOBS.DATA_EXPORT_EMAIL, payload);
+      }
+      logger.info(`✅ Data export completed for user ${payload.userId}.`);
     } catch (error) {
       logger.error(`❌ Error in DATA_EXPORT_COMPLETED: ${error?.message || String(error)}`);
     }

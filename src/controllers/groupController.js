@@ -190,7 +190,13 @@ const rejectRequest = asyncHandler(async (req, res) => {
 const searchMembers = asyncHandler(async (req, res) => {
   const { groupId } = req.params;
   const { q, page, limit } = req.query; // Used for queries like ?q=john
-  const members = await GroupService.searchMembers(groupId, q || "", page, limit);
+  const members = await GroupService.searchMembers(
+    groupId,
+    q || "",
+    page,
+    limit,
+    req.user._id
+  );
   return res.status(STATUS_CODES.OK).json(
     new ApiResponse(STATUS_CODES.OK, members, API_MESSAGES.SEARCH_SUCCESS)
   );
@@ -227,7 +233,7 @@ const searchGroupMessages = asyncHandler(async (req, res) => {
 
 const getGroupStats = asyncHandler(async (req, res) => {
   const { groupId } = req.params;
-  const stats = await GroupService.getGroupStats(groupId);
+  const stats = await GroupService.getGroupStats(groupId, req.user._id);
   return res.status(STATUS_CODES.OK).json(
     new ApiResponse(STATUS_CODES.OK, stats, API_MESSAGES.SUCCESS)
   );

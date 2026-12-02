@@ -48,7 +48,12 @@ const GroupService = {
 
   getGroupById: async (groupId, userId) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
+    if (!group || group.isDeleted) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
+    }
+    if (!group.isPublic && !AccessControl.getGroupRole(group, userId)) {
+      throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
+    }
     
     // Pass through the mapper to hide inviteCodes from non-admins
     return GroupMapper.toGroupDetailResponse(group, userId); 
@@ -266,8 +271,10 @@ const GroupService = {
     const canTransfer = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.TRANSFER_OWNERSHIP);
     if (!canTransfer) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
 
-    // Automatically ensure the new owner is an admin
+    // Promote new owner, update member roles for both old and new owners, and transfer creator
     await GroupRepository.promoteAdmin(groupId, newOwnerId);
+    await GroupRepository.updateMemberRole(groupId, newOwnerId, ROLES.GROUP.OWNER || "owner");
+    await GroupRepository.updateMemberRole(groupId, requesterId, ROLES.GROUP.ADMIN);
     const updatedGroup = await GroupRepository.transferOwnership(groupId, newOwnerId);
 
     await CacheService.invalidateGroupDetailsCache(groupId);
@@ -344,8 +351,12 @@ const GroupService = {
     if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
     
     if (group.isPublic) {
-      // If it's public, just join them instantly instead of queueing a request
-      return await GroupService.joinViaInvite(group.inviteCode, userId); 
+      const isMember = group.members.some((m) => (m.user._id || m.user).toString() === userId.toString());
+      if (isMember) throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.VALIDATION_ERROR, [], ERROR_CODES.GROUP_003);
+      const updatedGroup = await GroupRepository.addMembers(group._id, [userId]);
+      await CacheService.invalidateGroupMembersCache(group._id);
+      await CacheService.invalidateUserGroupsCache(userId);
+      return updatedGroup;
     }
 
     const isPending = group.pendingRequests?.some(r => r.user.toString() === userId.toString());
@@ -419,9 +430,14 @@ const GroupService = {
     return groups.map(group => GroupMapper.toInboxResponse(group));
   },
 
-  searchMembers: async (groupId, searchQuery, page, limit) => {
+  searchMembers: async (groupId, searchQuery, page, limit, requesterId = null) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
+    if (!group || group.isDeleted) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
+    }
+    if (!group.isPublic && (!requesterId || !AccessControl.getGroupRole(group, requesterId))) {
+      throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
+    }
 
     const lowerQuery = searchQuery.toLowerCase();
     
@@ -466,9 +482,14 @@ const GroupService = {
     };
   },
 
-  getGroupStats: async (groupId) => {
+  getGroupStats: async (groupId, requesterId = null) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
+    if (!group || group.isDeleted) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
+    }
+    if (!group.isPublic && requesterId && !AccessControl.getGroupRole(group, requesterId)) {
+      throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
+    }
 
     return {
       totalMembers: group.members.length,

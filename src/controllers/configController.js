@@ -70,8 +70,13 @@ const getAppConfig = asyncHandler(async (req, res) => {
       AWAY: "away",
       BUSY: "busy",
     },
+    SESSION: {
+      MAX_ACTIVE_SESSIONS_PER_USER:
+        APP_CONSTANTS.SESSION?.MAX_ACTIVE_SESSIONS_PER_USER || 5,
+    },
     SETTINGS: {
       THEMES: APP_CONSTANTS.SETTINGS?.THEMES || ["light", "dark", "system"],
+      SUPPORTED_LANGUAGES: APP_CONSTANTS.SETTINGS?.SUPPORTED_LANGUAGES || ["en", "hi", "fr", "de"],
       FONT_SIZES: APP_CONSTANTS.SETTINGS?.FONT_SIZES || ["small", "medium", "large"],
       PRIVACY_OPTIONS: APP_CONSTANTS.SETTINGS?.PRIVACY_OPTIONS || ["everyone", "contacts", "nobody"],
       TIME_FORMATS: APP_CONSTANTS.SETTINGS?.TIME_FORMATS || ["12hr", "24hr"],

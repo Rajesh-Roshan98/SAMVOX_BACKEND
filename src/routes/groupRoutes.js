@@ -20,22 +20,22 @@ router.get( "/:groupId", validate(groupValidation.getGroupByIdSchema, "params"),
 
 // 🔥 APPLIED: Mutations (Create, Update, Delete)
 router.post( "/", rateLimitMiddleware("group"), validate(groupValidation.createGroupSchema), groupController.createGroup );
-router.put( "/:groupId", rateLimitMiddleware("group"), validate(groupValidation.updateGroupSchema), groupController.updateGroup );
-router.patch( "/:groupId/settings", rateLimitMiddleware("group"), validate(groupValidation.updateGroupSettingsSchema), groupController.updateGroupSettings );
+router.put( "/:groupId", rateLimitMiddleware("group"), validate(groupValidation.getGroupByIdSchema, "params"), validate(groupValidation.updateGroupSchema), groupController.updateGroup );
+router.patch( "/:groupId/settings", rateLimitMiddleware("group"), validate(groupValidation.getGroupByIdSchema, "params"), validate(groupValidation.updateGroupSettingsSchema), groupController.updateGroupSettings );
 router.delete( "/:groupId", rateLimitMiddleware("group"), validate(groupValidation.getGroupByIdSchema, "params"), groupController.deleteGroup );
 
 // ==========================================
 // Data Retrieval & Search
 // ==========================================
 router.get( "/:groupId/stats", validate(groupValidation.getGroupByIdSchema, "params"), groupController.getGroupStats );
-router.get( "/:groupId/members/search", validate(groupValidation.searchQuerySchema, "query"), groupController.searchMembers );
-router.get( "/:groupId/messages/search", validate(groupValidation.searchQuerySchema, "query"), groupController.searchGroupMessages );
+router.get( "/:groupId/members/search", validate(groupValidation.getGroupByIdSchema, "params"), validate(groupValidation.searchQuerySchema, "query"), groupController.searchMembers );
+router.get( "/:groupId/messages/search", validate(groupValidation.getGroupByIdSchema, "params"), validate(groupValidation.searchQuerySchema, "query"), groupController.searchGroupMessages );
 
 // ==========================================
 // Member Management
 // ==========================================
 // 🔥 APPLIED: Member Mutations
-router.post( "/:groupId/members", rateLimitMiddleware("group"), validate(groupValidation.addMembersBodySchema), groupController.addMembers ); 
+router.post( "/:groupId/members", rateLimitMiddleware("group"), validate(groupValidation.getGroupByIdSchema, "params"), validate(groupValidation.addMembersBodySchema), groupController.addMembers ); 
 router.delete( "/:groupId/members/:userId", rateLimitMiddleware("group"), validate(groupValidation.groupAndUserParamSchema, "params"), groupController.removeMember );
 router.post( "/:groupId/leave", rateLimitMiddleware("group"), validate(groupValidation.getGroupByIdSchema, "params"), groupController.leaveGroup );
 
@@ -45,7 +45,7 @@ router.post( "/:groupId/leave", rateLimitMiddleware("group"), validate(groupVali
 // 🔥 APPLIED: Role Mutations
 router.put( "/:groupId/admins/:userId/promote", rateLimitMiddleware("group"), validate(groupValidation.groupAndUserParamSchema, "params"), groupController.promoteAdmin );
 router.put( "/:groupId/admins/:userId/demote", rateLimitMiddleware("group"), validate(groupValidation.groupAndUserParamSchema, "params"), groupController.demoteAdmin );
-router.put( "/:groupId/transfer-ownership", rateLimitMiddleware("group"), validate(groupValidation.transferOwnershipBodySchema), groupController.transferOwnership ); 
+router.put( "/:groupId/transfer-ownership", rateLimitMiddleware("group"), validate(groupValidation.getGroupByIdSchema, "params"), validate(groupValidation.transferOwnershipBodySchema), groupController.transferOwnership );
 
 // ==========================================
 // Invite System

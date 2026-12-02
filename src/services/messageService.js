@@ -2,6 +2,7 @@ const Message = require("../models/Message"); // 🔥 NEW: Imported Message mode
 const MessageRepository = require("../repositories/messageRepository");
 const ChatRepository = require("../repositories/chatRepository");
 const GroupRepository = require("../repositories/groupRepository");
+const SettingsRepository = require("../repositories/settingsRepository");
 const AccessControl = require("../permissions/accessControl");
 const eventBus = require("../events/eventBus");
 
@@ -20,9 +21,21 @@ const { mediaQueue } = require("../queues/mediaQueue");
 const { extractMessageMedia } = require("../utils/mediaExtractor");
 
 const MessageService = {
-  // ==========================================
-  // EXISTING LOGIC (PRESERVED & ENHANCED)
-  // ==========================================
+  _assertMessageTargetAccess: async (message, userId) => {
+    const uid = userId?.toString();
+    if (message.targetModel === APP_CONSTANTS.TARGET_MODELS.GROUP) {
+      const group = await GroupRepository.findById(message.targetId);
+      if (!group || !AccessControl.getGroupRole(group, uid)) {
+        throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.GROUP_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
+      }
+      return group;
+    }
+    const chat = await ChatRepository.findChatById(message.targetId);
+    if (!chat || !chat.participants.some((p) => (p.userId?._id || p.userId || p).toString() === uid)) {
+      throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.CHAT_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
+    }
+    return chat;
+  },
 
   sendMessage: async (messageData) => {
     // 1. Validate Target Exists
@@ -72,9 +85,12 @@ const MessageService = {
       }
 
       // Ensure sender is actually a member of the group
-      if (!AccessControl.getGroupRole(target, messageData.sender)) {
-        // 🔥 UPGRADED: Added MESSAGE_002
+      const senderRole = AccessControl.getGroupRole(target, messageData.sender);
+      if (!senderRole) {
         throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.GROUP_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
+      }
+      if (target.allowMemberSendMessages === false && senderRole === "member") {
+        throw new ApiError(STATUS_CODES.FORBIDDEN, "Only admins can send messages in this group.", [], ERROR_CODES.MESSAGE_003);
       }
     }
 
@@ -192,7 +208,7 @@ const MessageService = {
     }
 
     // 2. If not in cache, hit the Database
-    const messages = await MessageRepository.getMessagesByTarget(targetId, page, limit);
+    const messages = await MessageRepository.getMessagesByTarget(targetId, page, limit, userId);
     const formattedMessages = messages.map(msg => MessageMapper.toMessageResponse(msg));
 
     // 🔥 ADDED: Fetch total document count for pagination metadata
@@ -242,7 +258,7 @@ const MessageService = {
     }
 
     // 🔥 NEW SECURITY: Cannot edit a message that has already been deleted
-    if (message.isDeleted) {
+    if (message.deletedForEveryone || message.isDeleted) {
       throw new ApiError(STATUS_CODES.CONFLICT, API_MESSAGES.DELETED_MESSAGE_EDIT_ERROR, [], ERROR_CODES.MESSAGE_004);
     }
 
@@ -358,6 +374,11 @@ const MessageService = {
       }
     }
 
+    const userSettings = await SettingsRepository.findByUserId(currentUser._id);
+    if (userSettings?.privacy?.readReceipts === false) {
+      return MessageMapper.toMessageResponse(message);
+    }
+
     const updatedMessage = await MessageRepository.markMessageAsSeen(messageId, currentUser._id);
     
     // 🔥 ARCHITECTURE FIX: Swapped to O(1) Cache Pattern
@@ -396,6 +417,11 @@ const MessageService = {
         throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.CHAT_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
       }
 
+      const userSettings = await SettingsRepository.findByUserId(userId);
+      if (userSettings?.privacy?.readReceipts === false) {
+        return { modifiedCount: 0, skippedByPrivacy: true };
+      }
+
       // Find all messages in this chat where the user is NOT the sender,
       // and the user hasn't already been added to the seenBy array.
       const result = await Message.updateMany(
@@ -432,12 +458,11 @@ const MessageService = {
   reactToMessage: async (messageId, emoji, currentUser) => {
     const message = await MessageRepository.getMessageById(messageId);
     if (!message) {
-      // 🔥 UPGRADED: Added MESSAGE_001
       throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.MESSAGE_001);
     }
+    await MessageService._assertMessageTargetAccess(message, currentUser._id);
 
-    // 🔥 NEW SECURITY: Cannot react to a message that has already been deleted
-    if (message.isDeleted) {
+    if (message.deletedForEveryone || message.isDeleted) {
       throw new ApiError(STATUS_CODES.CONFLICT, API_MESSAGES.DELETED_MESSAGE_REACT_ERROR, [], ERROR_CODES.MESSAGE_004);
     }
 
@@ -465,6 +490,7 @@ const MessageService = {
     if (!message) {
       throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.MESSAGE_001);
     }
+    await MessageService._assertMessageTargetAccess(message, currentUser._id);
 
     // 🔥 DTO WIRED IN
     const sanitizedData = MessageDTO.toRemoveReaction({ emoji });
@@ -526,6 +552,7 @@ const MessageService = {
     if (!message) {
       throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.MESSAGE_001);
     }
+    await MessageService._assertMessageTargetAccess(message, currentUser._id);
 
     // 🔥 DTO WIRED IN
     const sanitizedStar = MessageDTO.toStarMessage({ starred });
@@ -556,39 +583,42 @@ const MessageService = {
     limit = APP_CONSTANTS.DEFAULT_LIMIT
   ) => {
     
-    // ==========================================
-    // 1. SECURITY VALIDATION (IDOR PROTECTION)
-    // ==========================================
-    if (targetModel === APP_CONSTANTS.TARGET_MODELS.CHAT) {
-      const chat = await ChatRepository.findChatById(targetId);
-      if (!chat) {
-        throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.CHAT_001);
-      }
-      
-      // Verify the user is actually in this 1-on-1 chat
-      if (!chat.participants.some(p => (p.userId?._id || p.userId || p).toString() === currentUser._id.toString())) {
-        throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.CHAT_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
-      }
+    let scopedTargetIds = targetId;
 
-    } else if (targetModel === APP_CONSTANTS.TARGET_MODELS.GROUP) {
-      const group = await GroupRepository.findById(targetId);
-      if (!group) {
-        throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
+    if (targetId) {
+      if (targetModel === APP_CONSTANTS.TARGET_MODELS.GROUP) {
+        const group = await GroupRepository.findById(targetId);
+        if (!group) {
+          throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
+        }
+        if (!AccessControl.getGroupRole(group, currentUser._id)) {
+          throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.GROUP_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
+        }
+      } else {
+        const chat = await ChatRepository.findChatById(targetId);
+        if (!chat) {
+          throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.CHAT_001);
+        }
+        if (!chat.participants.some((p) => (p.userId?._id || p.userId || p).toString() === currentUser._id.toString())) {
+          throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.CHAT_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
+        }
       }
-
-      // Verify the user is currently a member of the group
-      if (!AccessControl.getGroupRole(group, currentUser._id)) {
-        throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.GROUP_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
-      }
+    } else {
+      const [userChats, userGroups] = await Promise.all([
+        ChatRepository.getUserChats(currentUser._id, {}, 0, 500),
+        GroupRepository.getUserGroups(currentUser._id),
+      ]);
+      scopedTargetIds = {
+        $in: [
+          ...userChats.map((c) => c._id),
+          ...userGroups.map((g) => g._id),
+        ],
+      };
     }
 
-    // ==========================================
-    // 2. EXISTING LOGIC PRESERVED & PAGINATION ADDED
-    // ==========================================
-    // Note: Search results are strictly NOT cached because queries are highly variable
     const [messages, totalItems] = await Promise.all([
-      MessageRepository.searchMessages(query, targetId, page, limit),
-      MessageRepository.countSearchMessages(query, targetId)
+      MessageRepository.searchMessages(query, scopedTargetIds, page, limit),
+      MessageRepository.countSearchMessages(query, scopedTargetIds),
     ]);
     const formattedMessages = messages.map(msg => MessageMapper.toMessageResponse(msg));
 

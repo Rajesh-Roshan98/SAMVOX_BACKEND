@@ -121,6 +121,7 @@ router.delete(
 router.post(
   "/:id/report",
   validate(userValidation.userIdParamSchema, "params"),
+  validate(userValidation.reportUserSchema),
   userController.reportUser
 );
 

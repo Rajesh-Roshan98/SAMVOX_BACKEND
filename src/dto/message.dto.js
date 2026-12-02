@@ -35,7 +35,18 @@ const MessageDTO = {
     // Phase 3: Advanced Payloads
     location: body.location || null,
     contact: body.contact || null,
-    poll: body.poll || null,
+    poll: body.poll
+      ? {
+          question: body.poll.question,
+          options: Array.isArray(body.poll.options)
+            ? body.poll.options.map((opt) =>
+                typeof opt === "string"
+                  ? { option: opt, votes: [] }
+                  : { option: opt.option, votes: Array.isArray(opt.votes) ? opt.votes : [] }
+              )
+            : [],
+        }
+      : null,
     
     // Phase 3: Self-Destruct
     isDisappearing: body.isDisappearing || false,

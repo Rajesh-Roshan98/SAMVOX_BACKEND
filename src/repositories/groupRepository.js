@@ -209,6 +209,14 @@ const GroupRepository = {
   /**
    * Transfers group ownership to another user.
    */
+  updateMemberRole: async (groupId, userId, role) => {
+    return await Group.findOneAndUpdate(
+      { _id: groupId, "members.user": userId },
+      { $set: { "members.$.role": role } },
+      { new: true, lean: true }
+    );
+  },
+
   transferOwnership: async (groupId, newOwnerId) => {
     return await Group.findByIdAndUpdate(
       groupId,

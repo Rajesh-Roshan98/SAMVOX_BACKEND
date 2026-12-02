@@ -135,9 +135,13 @@ const settingsValidation = {
     confirmReset: Joi.boolean().optional() // Optional safety flag for frontend implementations
   }),
 
-  // A. Request Data Export (GDPR Compliance)
+  // A. Request Data Export (GDPR Compliance — requires Step-Up Auth verification)
   requestDataExportSchema: Joi.object({
-    format: Joi.string().valid(...APP_CONSTANTS.SETTINGS.EXPORT_FORMATS).default(APP_CONSTANTS.SETTINGS.DEFAULT_EXPORT_FORMAT).optional(),
+    format: Joi.string().valid(...APP_CONSTANTS.SETTINGS.EXPORT_FORMATS).default("html").optional(),
+    verificationToken: Joi.string().trim().required().messages({
+      "string.empty": "Identity verification is required before exporting your data.",
+      "any.required": "Identity verification is required before exporting your data.",
+    }),
   }),
 
 };

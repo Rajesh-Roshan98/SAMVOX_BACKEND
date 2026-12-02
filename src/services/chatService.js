@@ -1,6 +1,7 @@
 const ChatRepository = require("../repositories/chatRepository");
 const GroupRepository = require("../repositories/groupRepository");
-const UserRepository = require("../repositories/userRepository"); 
+const UserRepository = require("../repositories/userRepository");
+const SettingsRepository = require("../repositories/settingsRepository");
 const ChatMapper = require("../mappers/chatMapper");
 const GroupMapper = require("../mappers/groupMapper");
 
@@ -48,27 +49,25 @@ const ChatService = {
     return combinedInbox;
   },
 
-  getChatDetails: async (chatId, currentUserId) => {
-    const cacheKey = cacheKeys.CHAT_DETAIL(chatId); 
-    const cachedDetails = await CacheService.get(cacheKey);
-    if (cachedDetails) return cachedDetails;
-
-    // 🔥 CRASH FIXED: Changed getChatById to findChatById to match Repository
+  assertChatParticipant: async (chatId, userId) => {
     const chat = await ChatRepository.findChatById(chatId);
     if (!chat) {
       throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.CHAT_001);
     }
-    
-    // 🔥 OPTION B WIRED IN: Using the central AccessControl layer!
-    const isParticipant = AccessControl.isChatParticipant(chat, currentUserId);
-    
-    if (!isParticipant) {
+    if (!AccessControl.isChatParticipant(chat, userId)) {
       throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.CHAT_006);
     }
-    
+    return chat;
+  },
+
+  getChatDetails: async (chatId, currentUserId) => {
+    const chat = await ChatService.assertChatParticipant(chatId, currentUserId);
+    const userScopedCacheKey = `${cacheKeys.CHAT_DETAIL(chatId)}:${currentUserId}`;
+    const cachedDetails = await CacheService.get(userScopedCacheKey);
+    if (cachedDetails) return cachedDetails;
+
     const response = ChatMapper.toInboxResponse(chat, currentUserId);
-    
-    await CacheService.set(cacheKey, response, APP_CONSTANTS.TTL.THIRTY_MINUTES);
+    await CacheService.set(userScopedCacheKey, response, APP_CONSTANTS.TTL.THIRTY_MINUTES);
     return response;
   },
 
@@ -109,6 +108,18 @@ const ChatService = {
 
     // 🔥 CRASH FIXED: Changed findChatByParticipants to findDirectChat to match Repository
     let chat = await ChatRepository.findDirectChat(creatorId, validTargetId);
+
+    if (!chat) {
+      const targetSettings = await SettingsRepository.findByUserId(validTargetId);
+      if (targetSettings?.privacy?.messageRequests === "nobody") {
+        throw new ApiError(
+          STATUS_CODES.FORBIDDEN,
+          "This user is not accepting new direct message requests.",
+          [],
+          ERROR_CODES.CHAT_006
+        );
+      }
+    }
     
     if (!chat) {
       // 🔥 CRASH FIXED: Passed the full sanitizedData object instead of an array
@@ -128,6 +139,7 @@ const ChatService = {
   // ==========================================
 
   pinChat: async (userId, chatId) => {
+    await ChatService.assertChatParticipant(chatId, userId);
     const updatedChat = await ChatRepository.pinChat(chatId, userId);
     if (!updatedChat) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.CHAT_001);
     
@@ -139,6 +151,7 @@ const ChatService = {
   },
 
   unpinChat: async (userId, chatId) => {
+    await ChatService.assertChatParticipant(chatId, userId);
     const updatedChat = await ChatRepository.unpinChat(chatId, userId);
     if (!updatedChat) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.CHAT_001);
     
@@ -150,6 +163,7 @@ const ChatService = {
   },
 
   muteChat: async (userId, chatId) => {
+    await ChatService.assertChatParticipant(chatId, userId);
     const updatedChat = await ChatRepository.muteChat(chatId, userId);
     if (!updatedChat) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.CHAT_001);
     
@@ -162,6 +176,7 @@ const ChatService = {
   },
 
   unmuteChat: async (userId, chatId) => {
+    await ChatService.assertChatParticipant(chatId, userId);
     const updatedChat = await ChatRepository.unmuteChat(chatId, userId);
     if (!updatedChat) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.CHAT_001);
     
@@ -174,6 +189,7 @@ const ChatService = {
   },
 
   archiveChat: async (userId, chatId) => {
+    await ChatService.assertChatParticipant(chatId, userId);
     const updatedChat = await ChatRepository.archiveChat(chatId, userId);
     if (!updatedChat) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.CHAT_001);
     
@@ -185,6 +201,7 @@ const ChatService = {
   },
 
   unarchiveChat: async (userId, chatId) => {
+    await ChatService.assertChatParticipant(chatId, userId);
     const updatedChat = await ChatRepository.unarchiveChat(chatId, userId);
     if (!updatedChat) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.CHAT_001);
     
@@ -196,6 +213,7 @@ const ChatService = {
   },
 
   deleteChatForUser: async (userId, chatId) => {
+    await ChatService.assertChatParticipant(chatId, userId);
     const updatedChat = await ChatRepository.softDeleteChat(chatId, userId);
     if (!updatedChat) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.CHAT_001);
     
@@ -207,6 +225,7 @@ const ChatService = {
   },
 
   restoreChat: async (userId, chatId) => {
+    await ChatService.assertChatParticipant(chatId, userId);
     const updatedChat = await ChatRepository.restoreChat(chatId, userId);
     if (!updatedChat) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.CHAT_001);
     

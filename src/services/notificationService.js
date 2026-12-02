@@ -37,10 +37,15 @@ const NotificationService = {
       page = APP_CONSTANTS.DEFAULT_PAGE,
       limit = APP_CONSTANTS.NOTIFICATION.DEFAULT_PAGE_LIMIT,
       category = "all",
+      isRead,
+      status,
+      priority,
     } = queryOptions;
 
+    const filterKey = `${category}:${isRead ?? "any"}:${status || "any"}:${priority || "any"}`;
+
     // 1. Try Redis Cache first
-    const cachedData = await CacheService.getNotificationListCache(userId, page, limit, category);
+    const cachedData = await CacheService.getNotificationListCache(userId, page, limit, filterKey);
     if (cachedData) {
       return cachedData;
     }
@@ -53,7 +58,7 @@ const NotificationService = {
     );
 
     // 3. Cache response in Redis (5 min TTL)
-    await CacheService.setNotificationListCache(userId, page, limit, category, mappedResponse);
+    await CacheService.setNotificationListCache(userId, page, limit, filterKey, mappedResponse);
 
     return mappedResponse;
   },

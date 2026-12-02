@@ -114,7 +114,7 @@ const SettingsDTO = {
    * Sanitizes payload for Data Export Request
    */
   requestDataExportDto: (data = {}) => {
-    return pickDefined(data, ["format"]);
+    return pickDefined(data, ["format", "verificationToken"]);
   },
 
   // ==========================================

@@ -5,6 +5,7 @@
  */
 
 const SettingsRepository = require("../repositories/settingsRepository");
+const AuthService = require("./authService");
 const cacheService = require("./cacheService");
 const eventBus = require("../events/eventBus");
 const ApiError = require("../utils/ApiError");
@@ -137,6 +138,15 @@ const SettingsService = {
     // 🔥 DTO WIRED IN
     const sanitizedData = SettingsDTO.securitySettingsDto(securityData);
 
+    if (sanitizedData.twoFactorEnabled === true) {
+      throw new ApiError(
+        STATUS_CODES.NOT_IMPLEMENTED,
+        "Two-Factor Authentication (2FA) is coming soon.",
+        [],
+        ERROR_CODES.SYS_001
+      );
+    }
+
     return SettingsService._updateSectionHandler({
       userId,
       sectionName: "security",
@@ -175,9 +185,12 @@ const SettingsService = {
     // 2. Invalidate Redis Cache
     await cacheService.invalidateUserSettingsCache(userId);
 
-    // 3. Emit Reset Event
+    const mappedReset = SettingsMapper.toSettingsResponse(resetDoc);
+
+    // 3. Emit Reset Event with default settings payload
     eventBus.emit(EVENT_CONSTANTS.SETTINGS.RESET, {
       userId,
+      settings: mappedReset,
       timestamp: new Date().toISOString(),
     });
 
@@ -244,7 +257,18 @@ const SettingsService = {
 
     // 🔥 DTO WIRED IN
     const sanitizedData = SettingsDTO.requestDataExportDto(bodyData);
-    const format = sanitizedData.format || "json";
+    const format = sanitizedData.format || "html";
+
+    // 0. Verify single-use Step-Up Identity clearance from AuthService
+    const isVerified = await AuthService.consumeStepUpToken(userId, sanitizedData.verificationToken);
+    if (!isVerified) {
+      throw new ApiError(
+        STATUS_CODES.FORBIDDEN,
+        "Please verify your password or OTP before exporting your account data.",
+        [],
+        ERROR_CODES.AUTH_006
+      );
+    }
 
     // 1. Check 24-Hour Cooldown in Redis
     const isEligible = await cacheService.checkDataExportCooldown(userId);

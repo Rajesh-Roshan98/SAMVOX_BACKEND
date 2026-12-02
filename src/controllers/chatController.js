@@ -37,7 +37,7 @@ const searchChats = asyncHandler(async (req, res) => {
   // 🔥 Extract 'query' to match Joi schema (with fallback to 'q')
   const searchQuery = req.query.query || req.query.q || "";
   
-  const chats = await ChatService.searchChats(currentUserId, q);
+  const chats = await ChatService.searchChats(currentUserId, searchQuery);
   
   return res
     .status(STATUS_CODES.OK)
