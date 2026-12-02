@@ -1,7 +1,8 @@
 const logger = require("../../config/loggerConfig");
 const { SOCKET_EVENTS } = require("../../constants");
 const MessageService = require("../../services/messageService");
-const CacheService = require("../../services/cacheService"); // 🔥 IMPORT CACHE SERVICE
+const CacheService = require("../../services/cacheService");
+const SettingsRepository = require("../../repositories/settingsRepository");
 
 /**
  * Dedicated handler for Read Receipts (Blue Ticks).
@@ -15,14 +16,16 @@ const seenHandler = (io, socket) => {
       const { targetId, targetModel, messageId } = payload || {};
       
       // Extract userId securely from the socket session, or fallback to the payload
-      const userId = socket.user?.userId || payload?.currentUser?._id;
-      
-      // ==========================================
-      // 🔥 TEACHER FIX 2: STRICT EARLY VALIDATION
-      // Moved from the bottom to the top! Prevents DB writes if targetId is missing.
-      // ==========================================
+      const userId = socket.user?.userId || socket.user?._id;
       if (!userId || !targetId) {
         logger.warn("⚠️ Seen Handler: Missing userId or targetId. Dropping payload.");
+        return;
+      }
+      if (!socket.rooms.has(targetId.toString())) {
+        return;
+      }
+      const userSettings = await SettingsRepository.findByUserId(userId);
+      if (userSettings?.privacy?.readReceipts === false) {
         return;
       }
 

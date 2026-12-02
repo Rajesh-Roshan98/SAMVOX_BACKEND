@@ -38,18 +38,11 @@ const disconnectHandler = {
             lastSeen: disconnectTime 
           });
 
-          // Existing broadcast handler (untouched)
-          onlineStatusHandler.broadcastOffline(io, userId);
-
-          // ==========================================
-          // 🔥 TEACHER'S STRATEGY: EMIT USER_OFFLINE
-          // Broadcasts to the global room so clients instantly update UI
-          // ==========================================
-          io.to("global_presence").emit(SOCKET_EVENTS.USER_OFFLINE, {
-            userId: userId,
-            isOnline: false,
-            lastSeen: disconnectTime
-          });
+          const SettingsRepository = require("../../repositories/settingsRepository");
+          const userSettings = await SettingsRepository.findByUserId(userId);
+          if (userSettings?.privacy?.showLastSeen !== "nobody") {
+            onlineStatusHandler.broadcastOffline(io, userId);
+          }
 
           logger.info(`💤 User completely offline: ${userId} | Device: ${socket.deviceId || "N/A"} | Reason: ${reason}`);
         } else {

@@ -8,76 +8,77 @@ const userSockets = new Map();
 
 const SocketRegistry = {
   addSocket: (userId, socket) => {
+    const uid = userId?.toString();
+    if (!uid) return 0;
     const socketId = socket.id;
 
-    if (!userSockets.has(userId)) {
-      userSockets.set(userId, new Map());
+    if (!userSockets.has(uid)) {
+      userSockets.set(uid, new Map());
     }
 
-    // Store socket instance with device and session metadata
-    userSockets.get(userId).set(socketId, {
+    userSockets.get(uid).set(socketId, {
       socket,
       deviceId: socket.deviceId,
       sessionId: socket.sessionId,
     });
 
-    // Redis Presence Store (Background sync)
     if (redisClient && redisClient.isReady) {
-      redisClient.sAdd(`presence:${userId}`, socketId).catch(err => 
+      redisClient.sAdd(`presence:${uid}`, socketId).catch((err) =>
         logger.error(`Redis Presence Add Error: ${err.message}`)
       );
-      redisClient.expire(`presence:${userId}`, 86400).catch(() => {});
+      redisClient.expire(`presence:${uid}`, 86400).catch(() => {});
     }
 
-    return userSockets.get(userId).size;
+    return userSockets.get(uid).size;
   },
 
   removeSocket: (userId, socketId) => {
+    const uid = userId?.toString();
+    if (!uid) return false;
+
     if (redisClient && redisClient.isReady) {
-      redisClient.sRem(`presence:${userId}`, socketId).catch(err => 
+      redisClient.sRem(`presence:${uid}`, socketId).catch((err) =>
         logger.error(`Redis Presence Remove Error: ${err.message}`)
       );
     }
 
-    if (userSockets.has(userId)) {
-      const socketMap = userSockets.get(userId);
-      
+    if (userSockets.has(uid)) {
+      const socketMap = userSockets.get(uid);
+
       if (!socketMap.has(socketId)) {
         return false;
       }
 
       socketMap.delete(socketId);
-      
+
       if (socketMap.size === 0) {
-        userSockets.delete(userId);
-        return true; // User is completely offline (last socket closed)
+        userSockets.delete(uid);
+        return true;
       }
     }
-    return false; // User still has other active devices
+    return false;
   },
 
   getSockets: (userId) => {
-    const socketMap = userSockets.get(userId);
+    const uid = userId?.toString();
+    const socketMap = uid ? userSockets.get(uid) : null;
     return socketMap ? new Set(socketMap.keys()) : new Set();
   },
 
   isUserOnline: (userId) => {
-    // EXACT EXISTING LOGIC
-    return userSockets.has(userId);
+    const uid = userId?.toString();
+    return Boolean(uid && userSockets.has(uid));
   },
 
-  // 🔥 TEACHER FIX: New helper to explicitly get the connection count
   getSocketCount: (userId) => {
-    return userSockets.has(userId) ? userSockets.get(userId).size : 0;
+    const uid = userId?.toString();
+    return uid && userSockets.has(uid) ? userSockets.get(uid).size : 0;
   },
 
-  // ==========================================
-  // 🔥 TEACHER FIX #2: HEARTBEAT TTL REFRESH
-  // Call this periodically or on ping/pong to keep sessions alive beyond 24 hours.
-  // ==========================================
   refreshPresenceTTL: (userId) => {
-    if (redisClient && redisClient.isReady && userSockets.has(userId)) {
-      redisClient.expire(`presence:${userId}`, 86400).catch(() => {});
+    const uid = userId?.toString();
+    if (uid && redisClient && redisClient.isReady && userSockets.has(uid)) {
+      redisClient.expire(`presence:${uid}`, 86400).catch(() => {});
     }
   },
 
@@ -129,13 +130,13 @@ const SocketRegistry = {
         socketMap.delete(socketId);
 
         if (redisClient && redisClient.isReady) {
-          redisClient.sRem(`presence:${userId}`, socketId).catch(() => {});
+          redisClient.sRem(`presence:${uid}`, socketId).catch(() => {});
         }
       }
     }
 
     if (socketMap.size === 0) {
-      userSockets.delete(userId);
+      userSockets.delete(uid);
     }
   },
 
@@ -154,10 +155,10 @@ const SocketRegistry = {
       entry.socket.disconnect(true);
     }
 
-    userSockets.delete(userId);
+    userSockets.delete(uid);
 
     if (redisClient && redisClient.isReady) {
-      redisClient.del(`presence:${userId}`).catch(() => {});
+      redisClient.del(`presence:${uid}`).catch(() => {});
     }
   }
 };

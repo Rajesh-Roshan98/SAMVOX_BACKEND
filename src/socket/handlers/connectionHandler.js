@@ -60,18 +60,11 @@ const connectionHandler = {
             lastSeen: null            
         });
         
-        // Existing broadcast handler (untouched)
-        onlineStatusHandler.broadcastOnline(io, userId);
-
-        // ==========================================
-        // 🔥 TEACHER'S STRATEGY: EMIT USER_ONLINE
-        // Broadcasts to the global room so clients instantly update UI
-        // ==========================================
-        io.to("global_presence").emit(SOCKET_EVENTS.USER_ONLINE, {
-            userId: userId,
-            isOnline: true,
-            lastSeen: null
-        });
+        const SettingsRepository = require("../../repositories/settingsRepository");
+        const userSettings = await SettingsRepository.findByUserId(userId);
+        if (userSettings?.privacy?.showOnlineStatus !== "nobody") {
+          onlineStatusHandler.broadcastOnline(io, userId);
+        }
 
       } else {
         // 🔥 TWEAK: Replaced console.warn with logger.warn

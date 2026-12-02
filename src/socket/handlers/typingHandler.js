@@ -14,8 +14,8 @@ const typingHandler = (io, socket) => {
       const { targetId } = payload;
       
       // Safely extract userId from the socket session
-      const userId = socket.user?.userId;
-      if (!userId || !targetId) return;
+      const userId = socket.user?.userId || socket.user?._id;
+      if (!userId || !targetId || !socket.rooms.has(targetId.toString())) return;
 
       // ==========================================
       // 🔥 TEACHER FIX #2: RATE LIMIT CHECK
@@ -50,13 +50,11 @@ const typingHandler = (io, socket) => {
   // 🔥 UPDATED: Made the callback async to support potential future database/cache needs
   socket.on(SOCKET_EVENTS.TYPING_STOP, async (payload) => {
     try {
-      // 🔥 TEACHER FIX #1: Removed unused 'targetModel' variable
-      const { targetId } = payload;
+      const { targetId } = payload || {};
       
-      const userId = socket.user?.userId;
-      if (!userId || !targetId) return;
+      const userId = socket.user?.userId || socket.user?._id;
+      if (!userId || !targetId || !socket.rooms.has(targetId.toString())) return;
 
-      // 🔥 ARCHITECTURE FIX: Standardized global room naming using the raw ObjectId
       const room = targetId.toString();
       
       socket.to(room).emit(SOCKET_EVENTS.TYPING_STOP, { userId, targetId });

@@ -61,7 +61,7 @@ const messageHandler = (io, socket) => {
   // ==========================================
 
   socket.on(SOCKET_EVENTS.MESSAGE_DELIVERED, (payload) => {
-    if (!payload?.targetId) return; // 🔥 NEW: Protection against malformed packets
+    if (!payload?.targetId || !socket.rooms.has(payload.targetId.toString())) return;
     try {
       socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.MESSAGE_DELIVERED, payload);
     } catch (error) {
@@ -104,7 +104,7 @@ const messageHandler = (io, socket) => {
   // ==========================================
 
   socket.on(SOCKET_EVENTS.MESSAGE_RECEIVED, (payload) => {
-    if (!payload?.targetId) return; // 🔥 NEW: Protection against malformed packets
+    if (!payload?.targetId || !socket.rooms.has(payload.targetId.toString())) return;
     try {
       socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.MESSAGE_RECEIVED, payload);
     } catch (error) {
@@ -113,7 +113,7 @@ const messageHandler = (io, socket) => {
   });
 
   socket.on(SOCKET_EVENTS.MESSAGE_EDITED, (payload) => {
-    if (!payload?.targetId) return; // 🔥 NEW: Protection against malformed packets
+    if (!payload?.targetId || !socket.rooms.has(payload.targetId.toString())) return;
     try {
       socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.MESSAGE_EDITED, payload);
     } catch (error) {
@@ -122,7 +122,7 @@ const messageHandler = (io, socket) => {
   });
 
   socket.on(SOCKET_EVENTS.MESSAGE_DELETED, (payload) => {
-    if (!payload?.targetId) return; // 🔥 NEW: Protection against malformed packets
+    if (!payload?.targetId || !socket.rooms.has(payload.targetId.toString())) return;
     try {
       socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.MESSAGE_DELETED, payload);
     } catch (error) {
@@ -131,7 +131,7 @@ const messageHandler = (io, socket) => {
   });
 
   socket.on(SOCKET_EVENTS.MESSAGE_REACTION, (payload) => {
-    if (!payload?.targetId) return; // 🔥 NEW: Protection against malformed packets
+    if (!payload?.targetId || !socket.rooms.has(payload.targetId.toString())) return;
     try {
       socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.MESSAGE_REACTION, payload);
     } catch (error) {

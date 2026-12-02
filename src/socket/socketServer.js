@@ -14,9 +14,14 @@ const logger = require("../config/loggerConfig");
 let io;
 
 const initializeSocketServer = (httpServer) => {
+  const allowedOrigins = String(envConfig.clientUrl || "http://localhost:5173")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean);
+
   io = new Server(httpServer, {
     cors: {
-      origin: envConfig.isProduction ? envConfig.clientUrl : (envConfig.clientUrl || "http://localhost:3000"),
+      origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
       methods: ["GET", "POST"],
       credentials: true,
     },

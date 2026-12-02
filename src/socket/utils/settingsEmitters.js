@@ -16,8 +16,7 @@ const SettingsEmitters = {
   emitSettingsSync: (userId, payload) => {
     if (!userId) return;
     logger.info(`📡 Broadcasting SETTINGS SYNC to user: ${userId}`);
-    // 🔥 Uses teacher's centralized emitToUser (Targets room: user_${userId})
-    socketHelpers.emitToUser(userId, SOCKET_EVENTS?.SETTINGS?.SYNC || "settings:sync", payload);
+    socketHelpers.emitToUser(userId, SOCKET_EVENTS?.SETTINGS_UPDATED || "settings:updated", payload);
   },
 
   emitSettingsReset: (userId, defaultSettings = null) => {
@@ -28,7 +27,7 @@ const SettingsEmitters = {
       timestamp: new Date().toISOString(),
     };
     logger.info(`📡 Broadcasting SETTINGS RESET to user: ${userId}`);
-    socketHelpers.emitToUser(userId, SOCKET_EVENTS?.SETTINGS?.RESET || "settings:reset", payload);
+    socketHelpers.emitToUser(userId, SOCKET_EVENTS?.SETTINGS_RESET || "settings:reset", payload);
   },
 
   // ==========================================
@@ -38,7 +37,7 @@ const SettingsEmitters = {
   emitPrivacySync: (userId, payload) => {
     if (!userId) return;
     logger.info(`📡 Broadcasting PRIVACY SYNC to user: ${userId}`);
-    socketHelpers.emitToUser(userId, SOCKET_EVENTS?.SETTINGS?.PRIVACY_UPDATED || "settings:privacy_updated", payload);
+    socketHelpers.emitToUser(userId, SOCKET_EVENTS?.PRIVACY_UPDATED || "settings:privacy_updated", payload);
   },
   
 };
