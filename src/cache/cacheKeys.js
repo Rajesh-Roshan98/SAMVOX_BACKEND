@@ -49,6 +49,7 @@ const cacheKeys = {
   LOGIN_ATTEMPTS: (identifier) => `auth:login_attempts:${identifier}`, // Tracks failed attempts by IP or Email
   TOKEN_BLACKLIST: (tokenSignature) => `auth:blacklist:${tokenSignature}`, // For revoking access tokens
   MFA_SESSION: (userId) => `auth:mfa_session:${userId}`, // Future: Temp state before 2FA is verified
+  STEP_UP_VERIFICATION: (userId, token) => `auth:stepup_verified:${userId}:${token}`,
 
   // ==========================================
   // 🔥 SETTINGS MODULE KEYS

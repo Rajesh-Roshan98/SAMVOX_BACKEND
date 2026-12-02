@@ -6,9 +6,6 @@ const setupChatIndexes = async (mongoose) => {
   const db = mongoose.connection.db;
   const collection = db.collection("chats");
 
-  // 🔥 UPGRADED: 'participants' is now an array of objects, so we index the nested 'userId'
-  await collection.createIndex({ "participants.userId": 1 });
-  
   // 🔥 NEW: Teacher requested index for chat type (replaces the old isGroupChat boolean)
   await collection.createIndex({ chatType: 1 });
 
@@ -19,7 +16,7 @@ const setupChatIndexes = async (mongoose) => {
   await collection.createIndex({ updatedAt: -1 });
 
   // 🔥 UPGRADED: Compound Index for loading the inbox sorted by the most recent activity.
-  // This perfectly matches the sort({ lastMessageAt: -1 }) in chatRepository.js
+  // Also covers single-field lookups on { "participants.userId": 1 }.
   await collection.createIndex({ "participants.userId": 1, lastMessageAt: -1 });
   
   // 🔥 NEW: Teacher requested UNIQUE index for directChatKey to prevent duplicate 1-on-1 chats.

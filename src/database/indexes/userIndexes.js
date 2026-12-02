@@ -52,9 +52,6 @@ const setupUserIndexes = async (mongoose) => {
     { partialFilterExpression: { isDeleted: true, deletionScheduledAt: { $exists: true } } }
   );
 
-  // 2. General Soft-Delete Query Filter
-  await collection.createIndex({ isDeleted: 1 });
-
   // 3. Presence & Status Lookups (Updated for Teacher's Strategy)
   // Replaced legacy { status: 1 } with compound presenceStatus and isOnline index
   await collection.createIndex({ presenceStatus: 1, isOnline: 1, isDeleted: 1 });

@@ -14,9 +14,6 @@ const setupMessageIndexes = async (mongoose) => {
   // 🔥 Updated 'chat' to 'targetId' to match your dynamic Chat/Group routing!
   await collection.createIndex({ targetId: 1, createdAt: -1 });
   
-  // Lookup for messages sent by a specific user (useful for data deletion/GDPR)
-  await collection.createIndex({ sender: 1 });
-  
   // Text Search index for the "Search in Conversation" feature
   await collection.createIndex({ content: "text" });
 
@@ -28,8 +25,7 @@ const setupMessageIndexes = async (mongoose) => {
   // Optimizes queries that filter or sort globally by time rather than by chat
   await collection.createIndex({ createdAt: -1 });
 
-  // Sender + Time Compound Index
-  // Extremely useful for the frontend UI when a user clicks "View Media sent by this user"
+  // Sender + Time Compound Index (also covers single-field { sender: 1 } lookups)
   await collection.createIndex({ sender: 1, createdAt: -1 });
 
   // Note: { isDisappearing: 1, expiresAt: 1 } is defined in Message model schema (src/models/Message.js)

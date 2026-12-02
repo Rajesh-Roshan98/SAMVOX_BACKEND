@@ -361,25 +361,32 @@ const EmailService = {
     }
   },
 
-  sendDataExportEmail: async ({ email, to, downloadUrl }) => {
+  sendDataExportEmail: async ({
+    email,
+    to,
+    name,
+    format = "json",
+    fileName,
+    fileContent,
+    contentType,
+    downloadUrl,
+  }) => {
     const recipient = email || to;
 
-    // 1. Validation check (400 - Client/Caller mistake)
-    if (!recipient || !downloadUrl) {
+    if (!recipient || (!downloadUrl && !fileContent)) {
       throw new ApiError(
         STATUS_CODES.BAD_REQUEST,
-        "Recipient email and download URL are required to send the data export email.",
+        "Recipient email and either export file content or download URL are required.",
         [],
         ERROR_CODES.SYS_008
       );
     }
 
-    // 2. Render content from template (Generic try/catch guard)
     let subject;
     let html;
 
     try {
-      ({ subject, html } = dataExportTemplate({ downloadUrl }));
+      ({ subject, html } = dataExportTemplate({ name, format, fileName, downloadUrl }));
     } catch (err) {
       logger.error(`Template Render Error (Data Export): ${err.message}`);
       throw new ApiError(
@@ -390,7 +397,6 @@ const EmailService = {
       );
     }
 
-    // 3. Validate that template generated non-empty subject and html content
     if (!subject || !html) {
       throw new ApiError(
         STATUS_CODES.INTERNAL_SERVER_ERROR,
@@ -400,12 +406,23 @@ const EmailService = {
       );
     }
 
-    // 4. Delivery check (503 - External provider / SMTP failure)
+    const attachments = fileContent
+      ? [
+          {
+            filename: fileName || `samvox-data-export.${format}`,
+            content: Buffer.isBuffer(fileContent) ? fileContent : Buffer.from(fileContent, "utf-8"),
+            contentType:
+              contentType || (format === "html" ? "text/html; charset=utf-8" : "application/json"),
+          },
+        ]
+      : [];
+
     try {
       await sendEmail({
         to: recipient,
         subject,
         html,
+        attachments,
       });
     } catch (err) {
       logger.error(`EmailService Error (Data Export Delivery): ${err.message}`);

@@ -26,7 +26,7 @@ const transporter = nodemailer.createTransport({
  * @returns {Promise<Object>} Information about the sent email message.
  * @throws {Error} Throws a generic delivery error if the SMTP connection fails.
  */
-const sendEmail = async ({ to, subject, html }) => {
+const sendEmail = async ({ to, subject, html, attachments = [] }) => {
   try {
     // Uses the fromName and fromEmail from your config, falling back to smtpUser if needed
     const senderName = envConfig.email.fromName || "SAMVOX Support";
@@ -37,6 +37,7 @@ const sendEmail = async ({ to, subject, html }) => {
       to,
       subject,
       html,
+      ...(Array.isArray(attachments) && attachments.length > 0 ? { attachments } : {}),
     };
 
     const info = await transporter.sendMail(mailOptions);

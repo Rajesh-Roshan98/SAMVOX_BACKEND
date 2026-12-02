@@ -122,6 +122,28 @@ const CacheService = {
     }
   },
 
+  setStepUpVerificationToken: async (userId, token, ttlSeconds = APP_CONSTANTS.TTL.FIVE_MINUTES) => {
+    try {
+      if (!redisClient || !redisClient.isReady) return;
+      const key = cacheKeys.STEP_UP_VERIFICATION(userId, token);
+      await redisClient.set(key, "1", { EX: ttlSeconds });
+    } catch (error) {
+      logger.error(`❌ CacheService Step-Up Token Set Error: ${error.message}`);
+    }
+  },
+
+  consumeStepUpVerificationToken: async (userId, token) => {
+    try {
+      if (!userId || !token || !redisClient || !redisClient.isReady) return false;
+      const key = cacheKeys.STEP_UP_VERIFICATION(userId, token);
+      const deleted = await redisClient.del(key);
+      return deleted === 1;
+    } catch (error) {
+      logger.error(`❌ CacheService Step-Up Token Consume Error: ${error.message}`);
+      return false;
+    }
+  },
+
   refreshProfileCache: async (userId, formattedProfile, oldUsername = null) => {
     if (!userId || !formattedProfile) return;
 
