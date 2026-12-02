@@ -31,6 +31,7 @@ describe("SOCK-01: Typing Handler Authorization & Single Authority Verification"
       user: {
         userId: "user-456",
       },
+      rooms: new Set(["socket-123", "room-789"]),
       on: jest.fn((event, handler) => {
         // Collect registered handlers
         registeredTypingEvents[event] = handler;
@@ -150,6 +151,29 @@ describe("SOCK-01: Typing Handler Authorization & Single Authority Verification"
         userId: "user-456",
         targetId: "room-789",
       });
+    });
+
+    it("should block TYPING_START when socket has not joined the target room (BOLA guard)", async () => {
+      const targetRoomEmit = jest.fn();
+      mockSocket.to.mockReturnValue({ emit: targetRoomEmit });
+
+      const onTypingStart = registeredTypingEvents[SOCKET_EVENTS.TYPING_START];
+      await onTypingStart({ targetId: "unauthorized-room" });
+
+      expect(CacheService.checkSocketSeenLimit).not.toHaveBeenCalled();
+      expect(mockSocket.to).not.toHaveBeenCalled();
+      expect(targetRoomEmit).not.toHaveBeenCalled();
+    });
+
+    it("should block TYPING_STOP when socket has not joined the target room (BOLA guard)", async () => {
+      const targetRoomEmit = jest.fn();
+      mockSocket.to.mockReturnValue({ emit: targetRoomEmit });
+
+      const onTypingStop = registeredTypingEvents[SOCKET_EVENTS.TYPING_STOP];
+      await onTypingStop({ targetId: "unauthorized-room" });
+
+      expect(mockSocket.to).not.toHaveBeenCalled();
+      expect(targetRoomEmit).not.toHaveBeenCalled();
     });
   });
 });

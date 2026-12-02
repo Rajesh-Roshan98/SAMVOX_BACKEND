@@ -3,9 +3,18 @@ const UserService = require("../../src/services/userService");
 const userController = require("../../src/controllers/userController");
 const Group = require("../../src/models/Group");
 const User = require("../../src/models/User");
+const SettingsRepository = require("../../src/repositories/settingsRepository");
 
 jest.mock("../../src/models/Group");
 jest.mock("../../src/models/User");
+jest.mock("../../src/repositories/settingsRepository", () => ({
+  findByUserId: jest.fn().mockResolvedValue({
+    privacy: {
+      profilePhotoVisibility: "everyone",
+      bioVisibility: "everyone",
+    },
+  }),
+}));
 
 describe("DB-02: Mutual Groups Pagination & Counting Audit", () => {
   const userAId = "507f1f77bcf86cd799439011";

@@ -20,6 +20,11 @@ jest.mock("../../src/models/Message", () => ({
 jest.mock("../../src/repositories/messageRepository");
 jest.mock("../../src/repositories/chatRepository");
 jest.mock("../../src/repositories/groupRepository");
+jest.mock("../../src/repositories/settingsRepository", () => ({
+  findByUserId: jest.fn().mockResolvedValue({
+    privacy: { readReceipts: true },
+  }),
+}));
 jest.mock("../../src/services/cacheService", () => ({
   clearChatCacheO1: jest.fn().mockResolvedValue(true),
   getChatMessageCache: jest.fn().mockResolvedValue(null),
