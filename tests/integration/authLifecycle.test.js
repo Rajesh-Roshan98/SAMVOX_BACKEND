@@ -146,6 +146,9 @@ describe("INT-AUTH: Full End-to-End Authentication Journey Integration Tests", (
         ...mockUser,
         isEmailVerified: true,
       });
+      SessionRepository.findCurrentSession.mockResolvedValue(null);
+      SessionRepository.countActiveSessions.mockResolvedValue(0);
+      SessionRepository.createSession.mockResolvedValue(mockSession);
 
       const res = await request(app)
         .post("/api/v1/auth/verify-email")
