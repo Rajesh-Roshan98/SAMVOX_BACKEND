@@ -48,7 +48,7 @@ const cacheKeys = {
   OTP_COOLDOWN: (email) => `auth:otp_cooldown:${email}`, 
   LOGIN_ATTEMPTS: (identifier) => `auth:login_attempts:${identifier}`, // Tracks failed attempts by IP or Email
   TOKEN_BLACKLIST: (tokenSignature) => `auth:blacklist:${tokenSignature}`, // For revoking access tokens
-  MFA_SESSION: (userId) => `auth:mfa_session:${userId}`, // Future: Temp state before 2FA is verified
+  MFA_SESSION: (mfaToken) => `auth:mfa_session:${mfaToken}`, // Temp challenge state before 2FA login OTP is verified
   STEP_UP_VERIFICATION: (userId, token) => `auth:stepup_verified:${userId}:${token}`,
 
   // ==========================================

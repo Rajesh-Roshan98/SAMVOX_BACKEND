@@ -1,4 +1,6 @@
 const logger = require("../config/loggerConfig");
+const UserRepository = require("../repositories/userRepository");
+const SettingsRepository = require("../repositories/settingsRepository");
 
 // 🔥 Enterprise Upgrades: Using Queues and Constants
 const { emailQueue } = require("../queues/emailQueue");
@@ -49,7 +51,34 @@ const registerAuthEvents = (eventBus) => {
 
   eventBus.onUnique(EVENT_CONSTANTS.AUTH.LOGGED_IN, async (payload) => {
     try {
-      // payload expects: { userId, deviceName, ipAddress }
+      // payload expects: { userId, email, name, deviceName, ipAddress, location, isNewDevice, skipLoginAlert }
+      if (!payload?.skipLoginAlert && payload?.userId && JOBS.SECURITY_ALERT_EMAIL) {
+        const [user, settings] = await Promise.all([
+          payload.email
+            ? Promise.resolve({ email: payload.email, name: payload.name })
+            : UserRepository.findById(payload.userId),
+          SettingsRepository.findByUserId(payload.userId),
+        ]);
+
+        const loginAlertsEnabled = settings?.security?.loginAlerts !== false;
+        const deviceNotificationsEnabled = settings?.security?.deviceNotifications !== false;
+        const shouldSendAlert = Boolean(
+          user?.email && (loginAlertsEnabled || (payload.isNewDevice && deviceNotificationsEnabled))
+        );
+
+        if (shouldSendAlert) {
+          await emailQueue.add(JOBS.SECURITY_ALERT_EMAIL, {
+            email: user.email,
+            name: user.name || "User",
+            action: payload.isNewDevice ? "NEW_DEVICE_LOGIN" : "NEW_LOGIN",
+            deviceName: payload.deviceName || "Unknown Device",
+            ipAddress: payload.ipAddress || "Unknown IP",
+            location: payload.location || "Unknown Location",
+            isNewDevice: Boolean(payload.isNewDevice),
+            timestamp: new Date(),
+          });
+        }
+      }
 
       logger.info(`🟢 AUTH.LOGGED_IN event processed for user: ${payload.userId} from ${payload.ipAddress || "Unknown IP"}`);
     } catch (error) {

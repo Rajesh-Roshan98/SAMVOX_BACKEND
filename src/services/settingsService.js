@@ -138,15 +138,6 @@ const SettingsService = {
     // 🔥 DTO WIRED IN
     const sanitizedData = SettingsDTO.securitySettingsDto(securityData);
 
-    if (sanitizedData.twoFactorEnabled === true) {
-      throw new ApiError(
-        STATUS_CODES.NOT_IMPLEMENTED,
-        "Two-Factor Authentication (2FA) is coming soon.",
-        [],
-        ERROR_CODES.SYS_001
-      );
-    }
-
     return SettingsService._updateSectionHandler({
       userId,
       sectionName: "security",

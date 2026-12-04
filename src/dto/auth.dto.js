@@ -77,11 +77,15 @@ const AuthDTO = {
     const rawEmail = bodyData.email || "";
     const rawOtp = bodyData.otp || "";
     const rawPurpose = bodyData.purpose || "";
+    const rawDeviceId = bodyData.deviceId || "";
+    const rawDeviceName = bodyData.deviceName || "";
 
     const sanitizedObj = {
       email: rawEmail.trim().toLowerCase() || undefined,
       otp: rawOtp.trim() || undefined,
-      purpose: rawPurpose.trim() || undefined
+      purpose: rawPurpose.trim() || undefined,
+      deviceId: rawDeviceId.trim() || undefined,
+      deviceName: SanitizeData ? SanitizeData.escapeHtml(rawDeviceName.trim()) : rawDeviceName.trim(),
     };
 
     return SanitizeData ? SanitizeData.cleanObject(sanitizedObj) : sanitizedObj;
@@ -135,20 +139,45 @@ const AuthDTO = {
   // ==========================================
 
   /**
-   * Sanitizes 2FA verification token payload.
+   * Sanitizes 2FA login challenge verification payload.
    */
   verify2FaDto: (bodyData = {}) => {
-    const rawToken = bodyData.token || "";
+    const rawOtp = bodyData.otp || bodyData.token || "";
+    const rawMfaToken = bodyData.mfaToken || "";
+    const rawDeviceId = bodyData.deviceId || "";
+    const rawDeviceName = bodyData.deviceName || "";
 
     const sanitizedObj = {
-      token: rawToken.trim() || undefined
+      mfaToken: rawMfaToken.trim() || undefined,
+      otp: rawOtp.trim() || undefined,
+      deviceId: rawDeviceId.trim() || undefined,
+      deviceName: SanitizeData ? SanitizeData.escapeHtml(rawDeviceName.trim()) : rawDeviceName.trim(),
     };
 
     return SanitizeData ? SanitizeData.cleanObject(sanitizedObj) : sanitizedObj;
   },
 
   /**
-- Sanitizes Step-Up Identity Verification payload (Password or Email OTP).
+   * Sanitizes Google / GitHub OAuth payload.
+   */
+  oauthLoginDto: (bodyData = {}) => {
+    const rawCode = bodyData.code || "";
+    const rawIdToken = bodyData.idToken || "";
+    const rawDeviceId = bodyData.deviceId || "";
+    const rawDeviceName = bodyData.deviceName || "";
+
+    const sanitizedObj = {
+      code: rawCode.trim() || undefined,
+      idToken: rawIdToken.trim() || undefined,
+      deviceId: rawDeviceId.trim() || undefined,
+      deviceName: SanitizeData ? SanitizeData.escapeHtml(rawDeviceName.trim()) : rawDeviceName.trim(),
+    };
+
+    return SanitizeData ? SanitizeData.cleanObject(sanitizedObj) : sanitizedObj;
+  },
+
+  /**
+   * Sanitizes Step-Up Identity Verification payload (Password or Email OTP).
    */
   verifyIdentityDto: (bodyData = {}) => {
     const rawMethod = (bodyData.method || "password").trim().toLowerCase();

@@ -46,6 +46,15 @@ const envConfig = {
     fromName: process.env.FROM_NAME,
   },
 
+  // Social OAuth Providers (Phase 3)
+  oauth: {
+    googleClientId: process.env.GOOGLE_CLIENT_ID || "",
+    googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
+    githubClientId: process.env.GITHUB_CLIENT_ID || "",
+    githubClientSecret: process.env.GITHUB_CLIENT_SECRET || "",
+    redirectUri: process.env.OAUTH_REDIRECT_URI || `${process.env.CLIENT_URL || "http://localhost:5173"}/login`,
+  },
+
   // Application Feature Flags
   features: {
     enableCache: process.env.ENABLE_CACHE === "true",

@@ -35,10 +35,32 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
     },
 
+    authProvider: {
+      type: String,
+      enum: ["local", "google", "github"],
+      default: "local",
+    },
+
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      default: undefined,
+    },
+
+    githubId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      default: undefined,
+    },
+
     password: {
       type: String,
-      required: true,
-      select: false
+      required: function () {
+        return !this.authProvider || this.authProvider === "local";
+      },
+      select: false,
     }, // Excluded from queries by default
 
     // 🔥 Added bio (required by your profileValidation)
@@ -271,7 +293,7 @@ userSchema.virtual("status").get(function () {
 // Automatically hashes the password before saving if modified
 // ==========================================
 userSchema.pre("save", async function () {
-  if (!this.isModified("password")) return;
+  if (!this.password || !this.isModified("password")) return;
   this.password = await hashPassword(this.password);
 });
 
@@ -280,6 +302,7 @@ userSchema.pre("save", async function () {
 // Enables user.comparePassword(enteredPassword) directly on user documents
 // ==========================================
 userSchema.methods.isPasswordCorrect = async function (enteredPassword) {
+  if (!this.password || !enteredPassword) return false;
   return await comparePassword(enteredPassword, this.password);
 };
 

@@ -20,6 +20,7 @@ const { generateNumericOTP } = require("../utils/helpers");
 const logger = require("../config/loggerConfig"); 
 
 const crypto = require("crypto");
+const envConfig = require("../config/envConfig");
 const encrypt = require("../security/encrypt");
 const decrypt = require("../security/decrypt");
 
@@ -114,7 +115,7 @@ const AuthService = {
     return AuthMapper.toRegisterResponse(newUser);
   },
 
-  verifyEmail: async (bodyData) => {
+  verifyEmail: async (bodyData, requestMetadata = {}) => {
     const cleanData = AuthDTO.verifyOtpDto(bodyData);
     const purpose = APP_CONSTANTS.AUTH.OTP_PURPOSES.EMAIL_VERIFICATION;
 
@@ -153,7 +154,20 @@ const AuthService = {
     const user = await AuthRepository.updateEmailVerificationStatus(cleanData.email);
 
     eventBus.emit(EVENT_CONSTANTS.AUTH.EMAIL_VERIFIED, { userId: user._id, email: user.email, name: user.name });
-    return { success: true, message: API_MESSAGES.EMAIL_VERIFIED };
+
+    // 4. Auto-issue login session so user enters workspace immediately without re-typing password
+    const deviceId = cleanData.deviceId || `web-${user._id.toString()}`;
+    const sessionData = await AuthService._issueLoginSession(
+      user,
+      deviceId,
+      cleanData.deviceName,
+      { ...requestMetadata, skipLoginAlert: true }
+    );
+
+    return {
+      ...sessionData,
+      message: API_MESSAGES.EMAIL_VERIFIED,
+    };
   },
 
   resendVerificationOtp: async (bodyData, clientIp) => {
@@ -256,23 +270,63 @@ const AuthService = {
       }
     }
 
-    // 6. Reset brute-force trackers AND record Last Login IP/Time
+    // 6. Check if 2FA is enabled on User or Settings
+    const twoFactorResponse = await AuthService._createTwoFactorChallengeIfEnabled(user, requestMetadata);
+    if (twoFactorResponse) {
+      return twoFactorResponse;
+    }
+
+    return await AuthService._issueLoginSession(user, cleanData.deviceId, cleanData.deviceName, requestMetadata);
+  },
+
+  _createTwoFactorChallengeIfEnabled: async (user, requestMetadata = {}) => {
+    const userSettings = await SettingsRepository.findByUserId(user._id);
+    const is2FAEnabled = Boolean(user.twoFactorEnabled || userSettings?.security?.twoFactorEnabled);
+    if (!is2FAEnabled) return null;
+
+    const purpose = APP_CONSTANTS.AUTH.OTP_PURPOSES.TWO_FACTOR;
+    await AuthRepository.deleteOtpsByEmailAndPurpose(user.email, purpose);
+
+    const otpCode = generateNumericOTP();
+    await AuthRepository.createOtp({
+      userId: user._id,
+      email: user.email,
+      otp: otpCode,
+      purpose,
+      requestedIp: requestMetadata?.clientIp,
+    });
+
+    const mfaToken = crypto.randomBytes(24).toString("hex");
+    await CacheService.setMfaChallenge(
+      mfaToken,
+      { userId: user._id.toString(), email: user.email },
+      APP_CONSTANTS.TTL.FIVE_MINUTES
+    );
+
+    eventBus.emit(EVENT_CONSTANTS.AUTH.OTP_GENERATED, {
+      email: user.email,
+      otp: otpCode,
+      purpose,
+    });
+
+    return {
+      requiresTwoFactor: true,
+      mfaToken,
+      email: user.email,
+      message: "Two-factor verification code sent to your email.",
+    };
+  },
+
+  _issueLoginSession: async (user, deviceId, deviceName, requestMetadata = {}) => {
     await AuthRepository.recordSuccessfulLogin(user._id, requestMetadata.clientIp);
 
-    // ==========================================
-    // 🔥 7. ENFORCE MAX_ACTIVE_SESSIONS_PER_USER (FIFO Eviction)
-    // ==========================================
     const maxSessions = APP_CONSTANTS.SESSION?.MAX_ACTIVE_SESSIONS_PER_USER || APP_CONSTANTS.AUTH?.MAX_ACTIVE_SESSIONS_PER_USER || 5;
+    const existingDeviceSession = await SessionRepository.findCurrentSession(user._id, deviceId);
 
-    // Check if this device is already registered
-    const existingDeviceSession = await SessionRepository.findCurrentSession(user._id, cleanData.deviceId);
-
-    // If logging in from a NEW device and session cap is reached, evict the least recently active session
     if (!existingDeviceSession) {
       const activeCount = await SessionRepository.countActiveSessions(user._id);
-
       if (activeCount >= maxSessions) {
-        const oldestSession = await SessionRepository.findOldestSession(user._id, cleanData.deviceId);
+        const oldestSession = await SessionRepository.findOldestSession(user._id, deviceId);
         if (oldestSession) {
           await SessionService.revokeSession(user._id, oldestSession._id.toString());
           logger.info(`♻️ Evicted oldest session (${oldestSession._id}) for user ${user._id} to enforce MAX_ACTIVE_SESSIONS (${maxSessions})`);
@@ -280,23 +334,21 @@ const AuthService = {
       }
     }
 
-    // 8. Parse Device Metadata from User-Agent & Request Context
     const rawUserAgent = requestMetadata?.userAgent || "";
     const { browser, os } = parseUserAgent(rawUserAgent);
 
-    const tokens = TokenService.generateAuthTokens(user, cleanData.deviceId);
+    const tokens = TokenService.generateAuthTokens(user, deviceId);
     const decodedRefresh = TokenService.decodeToken(tokens.refreshToken);
     const hashedRefreshToken = TokenService.hashToken(tokens.refreshToken);
-
     const sessionExpiry = new Date(Date.now() + APP_CONSTANTS.AUTH.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
 
     const session = await SessionRepository.createSession({
       userId: user._id,
       refreshTokenHash: hashedRefreshToken,
-      deviceId: cleanData.deviceId,
-      deviceName: cleanData.deviceName || `${browser} on ${os}`,
-      browser: browser,
-      os: os,
+      deviceId,
+      deviceName: deviceName || `${browser} on ${os}`,
+      browser,
+      os,
       userAgent: rawUserAgent,
       ipAddress: requestMetadata?.clientIp || APP_CONSTANTS.SESSION?.DEFAULT_IP || "127.0.0.1",
       location: requestMetadata?.location || APP_CONSTANTS.SESSION?.DEFAULT_LOCATION || "Unknown Location",
@@ -305,10 +357,93 @@ const AuthService = {
       isRevoked: false,
     });
 
-    eventBus.emit(EVENT_CONSTANTS.AUTH.LOGGED_IN, { userId: user._id, ipAddress: requestMetadata.clientIp, deviceName: cleanData.deviceName });
-    eventBus.emit(EVENT_CONSTANTS.SESSION.CREATED, { userId: user._id, sessionId: session._id, deviceName: session.deviceName });
+    eventBus.emit(EVENT_CONSTANTS.AUTH.LOGGED_IN, {
+      userId: user._id,
+      email: user.email,
+      name: user.name,
+      ipAddress: session.ipAddress,
+      location: session.location,
+      deviceName: session.deviceName,
+      isNewDevice: !existingDeviceSession,
+      skipLoginAlert: Boolean(requestMetadata?.skipLoginAlert),
+    });
+    eventBus.emit(EVENT_CONSTANTS.SESSION.CREATED, {
+      userId: user._id,
+      sessionId: session._id,
+      deviceName: session.deviceName,
+    });
 
     return AuthMapper.toLoginResponse(user, tokens, session);
+  },
+
+  _findOrCreateOAuthUser: async ({ provider, providerId, email, name, avatar }) => {
+    const normalizedEmail = String(email || "").trim().toLowerCase();
+    if (!normalizedEmail) {
+      throw new ApiError(STATUS_CODES.FORBIDDEN, "Verified email address is required from OAuth provider.", [], ERROR_CODES.AUTH_008);
+    }
+
+    let user = await UserRepository.findByEmail(normalizedEmail);
+    const providerField = provider === "github" ? "githubId" : "googleId";
+
+    if (user) {
+      if (user.isActive === false) {
+        throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.ACCOUNT_SUSPENDED, [], ERROR_CODES.AUTH_003);
+      }
+      if (user[providerField] && providerId && user[providerField] !== String(providerId)) {
+        throw new ApiError(
+          STATUS_CODES.CONFLICT,
+          `This email is already linked to a different ${provider} account.`,
+          [],
+          ERROR_CODES.AUTH_007
+        );
+      }
+      if (user.isDeleted && user.deletionScheduledAt) {
+        if (new Date() < new Date(user.deletionScheduledAt)) {
+          await UserRepository.restoreAccount(user._id);
+          user.isDeleted = false;
+          user.deletionScheduledAt = null;
+          eventBus.emit(EVENT_CONSTANTS.AUTH.ACCOUNT_RESTORED, { userId: user._id, email: user.email });
+        } else {
+          throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Account deletion grace period has expired.", [], ERROR_CODES.AUTH_007);
+        }
+      }
+      if (!user.isEmailVerified) {
+        user.isEmailVerified = true;
+      }
+      if (!user[providerField] && providerId) {
+        user[providerField] = String(providerId);
+      }
+      if (!user.avatar && avatar) {
+        user.avatar = avatar;
+      }
+      await user.save();
+      return user;
+    }
+
+    const baseName = (name || normalizedEmail.split("@")[0] || "SAMVOX User").trim().slice(0, 50);
+    user = await UserRepository.createUser({
+      name: baseName,
+      email: normalizedEmail,
+      authProvider: provider,
+      [providerField]: String(providerId),
+      avatar: avatar || "",
+      isEmailVerified: true,
+    });
+
+    try {
+      await SettingsRepository.createDefaultSettings(user._id);
+    } catch (err) {
+      await user.deleteOne().catch(() => {});
+      throw err;
+    }
+
+    eventBus.emit(EVENT_CONSTANTS.AUTH.EMAIL_VERIFIED, {
+      userId: user._id,
+      email: user.email,
+      name: user.name,
+    });
+
+    return user;
   },
 
   refreshAccessToken: async (bodyData, csrfContextId = null, requestMetadata = {}) => {
@@ -700,6 +835,13 @@ const AuthService = {
       if (otpRecord.expiresAt && Date.now() > new Date(otpRecord.expiresAt).getTime()) {
         throw new ApiError(STATUS_CODES.BAD_REQUEST, "The verification code has expired.", [], ERROR_CODES.AUTH_010);
       }
+      const maxOtpAttempts = APP_CONSTANTS.AUTH?.OTP_MAX_ATTEMPTS || 3;
+      const isStepUpMaxExceeded = typeof otpRecord.isMaxAttemptsExceeded === "function"
+        ? otpRecord.isMaxAttemptsExceeded()
+        : (otpRecord.attempts !== undefined && otpRecord.attempts >= maxOtpAttempts);
+      if (isStepUpMaxExceeded) {
+        throw new ApiError(STATUS_CODES.TOO_MANY_REQUESTS, "Too many failed attempts. Please request a new code.", [], ERROR_CODES.AUTH_011);
+      }
       const isOtpValid = await otpRecord.isOtpCorrect(cleanData.otp);
       if (!isOtpValid) {
         await AuthRepository.incrementOtpAttempts(otpRecord._id);
@@ -732,27 +874,288 @@ const AuthService = {
   },
 
   // ==========================================
-  // 4. FUTURE PROOFING (PHASE 2 & 3)
+  // 4. TWO-FACTOR AUTHENTICATION (2FA) & SOCIAL OAUTH
   // ==========================================
-  
-  enableTwoFactor: async (userId) => {
-    throw new ApiError(STATUS_CODES.NOT_IMPLEMENTED, "2FA functionality arriving in Phase 2.", [], ERROR_CODES.SYS_001);
+
+  enableTwoFactor: async (userId, clientIp) => {
+    const user = await UserRepository.findById(userId);
+    if (!user) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.USER_NOT_FOUND, [], ERROR_CODES.USER_001);
+    }
+
+    const purpose = APP_CONSTANTS.AUTH.OTP_PURPOSES.TWO_FACTOR;
+    await AuthRepository.deleteOtpsByEmailAndPurpose(user.email, purpose);
+
+    const otpCode = generateNumericOTP();
+    await AuthRepository.createOtp({
+      userId: user._id,
+      email: user.email,
+      otp: otpCode,
+      purpose,
+      requestedIp: clientIp,
+    });
+
+    await CacheService.setOtpCooldown(user.email);
+    eventBus.emit(EVENT_CONSTANTS.AUTH.OTP_GENERATED, {
+      email: user.email,
+      otp: otpCode,
+      purpose,
+    });
+
+    return { success: true, message: API_MESSAGES.OTP_SENT };
   },
 
-  disableTwoFactor: async (userId, bodyData) => {
-    throw new ApiError(STATUS_CODES.NOT_IMPLEMENTED, "2FA functionality arriving in Phase 2.", [], ERROR_CODES.SYS_001);
+  confirmEnableTwoFactor: async (userId, bodyData) => {
+    const user = await UserRepository.findById(userId);
+    if (!user) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.USER_NOT_FOUND, [], ERROR_CODES.USER_001);
+    }
+
+    const purpose = APP_CONSTANTS.AUTH.OTP_PURPOSES.TWO_FACTOR;
+    const otpRecord = await AuthRepository.findLatestOtp(user.email, purpose);
+    if (!otpRecord || otpRecord.isUsed || (otpRecord.expiresAt && Date.now() > new Date(otpRecord.expiresAt).getTime())) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid or expired 2FA setup code.", [], ERROR_CODES.AUTH_009);
+    }
+
+    const maxOtpAttempts = APP_CONSTANTS.AUTH?.OTP_MAX_ATTEMPTS || 3;
+    const isSetupMaxExceeded = typeof otpRecord.isMaxAttemptsExceeded === "function"
+      ? otpRecord.isMaxAttemptsExceeded()
+      : (otpRecord.attempts !== undefined && otpRecord.attempts >= maxOtpAttempts);
+    if (isSetupMaxExceeded) {
+      throw new ApiError(STATUS_CODES.TOO_MANY_REQUESTS, "Too many failed attempts. Please request a new code.", [], ERROR_CODES.AUTH_011);
+    }
+
+    if (!(await otpRecord.isOtpCorrect(String(bodyData?.otp || "").trim()))) {
+      await AuthRepository.incrementOtpAttempts(otpRecord._id);
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid 2FA setup code.", [], ERROR_CODES.AUTH_018);
+    }
+
+    await AuthRepository.markOtpAsUsed(otpRecord._id);
+    user.twoFactorEnabled = true;
+    await user.save();
+    await SettingsRepository.updateSecurity(user._id, { twoFactorEnabled: true });
+    await CacheService.invalidateUserSettingsCache(user._id);
+
+    eventBus.emit(EVENT_CONSTANTS.SETTINGS.TWO_FACTOR_TOGGLED, {
+      userId: user._id,
+      isEnabled: true,
+      timestamp: new Date().toISOString(),
+    });
+
+    return { twoFactorEnabled: true, message: API_MESSAGES.TWO_FACTOR_ENABLED_SUCCESS };
   },
 
-  verifyTwoFactor: async (bodyData) => {
-    throw new ApiError(STATUS_CODES.NOT_IMPLEMENTED, "2FA functionality arriving in Phase 2.", [], ERROR_CODES.SYS_001);
+  disableTwoFactor: async (userId, bodyData = {}) => {
+    const dbUser = await AuthRepository.findUserWithPasswordById(userId);
+    if (!dbUser) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.USER_NOT_FOUND, [], ERROR_CODES.USER_001);
+    }
+
+    if (bodyData.password) {
+      if (!(await dbUser.isPasswordCorrect(bodyData.password))) {
+        throw new ApiError(STATUS_CODES.BAD_REQUEST, "Incorrect password.", [], ERROR_CODES.AUTH_006);
+      }
+    } else if (bodyData.otp) {
+      const purpose = APP_CONSTANTS.AUTH.OTP_PURPOSES.TWO_FACTOR;
+      const otpRecord = await AuthRepository.findLatestOtp(dbUser.email, purpose);
+      if (!otpRecord || otpRecord.isUsed || (otpRecord.expiresAt && Date.now() > new Date(otpRecord.expiresAt).getTime())) {
+        throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid or expired 2FA verification code.", [], ERROR_CODES.AUTH_018);
+      }
+      const maxOtpAttempts = APP_CONSTANTS.AUTH?.OTP_MAX_ATTEMPTS || 3;
+      const isDisableMaxExceeded = typeof otpRecord.isMaxAttemptsExceeded === "function"
+        ? otpRecord.isMaxAttemptsExceeded()
+        : (otpRecord.attempts !== undefined && otpRecord.attempts >= maxOtpAttempts);
+      if (isDisableMaxExceeded) {
+        throw new ApiError(STATUS_CODES.TOO_MANY_REQUESTS, "Too many failed attempts. Please request a new code.", [], ERROR_CODES.AUTH_011);
+      }
+      if (!(await otpRecord.isOtpCorrect(String(bodyData.otp).trim()))) {
+        await AuthRepository.incrementOtpAttempts(otpRecord._id);
+        throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid 2FA verification code.", [], ERROR_CODES.AUTH_018);
+      }
+      await AuthRepository.markOtpAsUsed(otpRecord._id);
+    } else {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Password or OTP is required to disable 2FA.", [], ERROR_CODES.AUTH_006);
+    }
+
+    dbUser.twoFactorEnabled = false;
+    await dbUser.save();
+    await SettingsRepository.updateSecurity(dbUser._id, { twoFactorEnabled: false });
+    await CacheService.invalidateUserSettingsCache(dbUser._id);
+
+    eventBus.emit(EVENT_CONSTANTS.SETTINGS.TWO_FACTOR_TOGGLED, {
+      userId: dbUser._id,
+      isEnabled: false,
+      timestamp: new Date().toISOString(),
+    });
+
+    return { twoFactorEnabled: false, message: API_MESSAGES.TWO_FACTOR_DISABLED_SUCCESS };
   },
 
-  loginWithGoogle: async (oauthData) => {
-    throw new ApiError(STATUS_CODES.NOT_IMPLEMENTED, "OAuth functionality arriving in Phase 3.", [], ERROR_CODES.SYS_001);
+  verifyTwoFactor: async (bodyData, requestMetadata = {}) => {
+    const cleanData = AuthDTO.verify2FaDto(bodyData);
+    const challenge = await CacheService.getMfaChallenge(cleanData.mfaToken);
+    if (!challenge?.userId) {
+      throw new ApiError(STATUS_CODES.UNAUTHORIZED, "2FA session expired. Please sign in again.", [], ERROR_CODES.AUTH_010);
+    }
+
+    const user = await UserRepository.findById(challenge.userId);
+    if (!user) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.USER_NOT_FOUND, [], ERROR_CODES.USER_001);
+    }
+
+    const purpose = APP_CONSTANTS.AUTH.OTP_PURPOSES.TWO_FACTOR;
+    const otpRecord = await AuthRepository.findLatestOtp(user.email, purpose);
+    if (!otpRecord || otpRecord.isUsed || (otpRecord.expiresAt && Date.now() > new Date(otpRecord.expiresAt).getTime())) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid or expired 2FA code.", [], ERROR_CODES.AUTH_018);
+    }
+
+    const maxOtpAttempts = APP_CONSTANTS.AUTH?.OTP_MAX_ATTEMPTS || 3;
+    const isVerifyMaxExceeded = typeof otpRecord.isMaxAttemptsExceeded === "function"
+      ? otpRecord.isMaxAttemptsExceeded()
+      : (otpRecord.attempts !== undefined && otpRecord.attempts >= maxOtpAttempts);
+    if (isVerifyMaxExceeded) {
+      throw new ApiError(STATUS_CODES.TOO_MANY_REQUESTS, "Too many failed attempts. Please sign in again.", [], ERROR_CODES.AUTH_011);
+    }
+
+    if (!(await otpRecord.isOtpCorrect(cleanData.otp))) {
+      await AuthRepository.incrementOtpAttempts(otpRecord._id);
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid 2FA verification code.", [], ERROR_CODES.AUTH_018);
+    }
+
+    await AuthRepository.markOtpAsUsed(otpRecord._id);
+    await CacheService.deleteMfaChallenge(cleanData.mfaToken);
+
+    return await AuthService._issueLoginSession(user, cleanData.deviceId, cleanData.deviceName, requestMetadata);
   },
 
-  loginWithGithub: async (oauthData) => {
-    throw new ApiError(STATUS_CODES.NOT_IMPLEMENTED, "OAuth functionality arriving in Phase 3.", [], ERROR_CODES.SYS_001);
+  loginWithGoogle: async (oauthData, requestMetadata = {}) => {
+    const cleanData = AuthDTO.oauthLoginDto(oauthData);
+    let profile;
+
+    if (cleanData.idToken) {
+      const tokenInfoRes = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(cleanData.idToken)}`
+      );
+      if (!tokenInfoRes.ok) {
+        throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Google token verification failed.", [], ERROR_CODES.AUTH_019);
+      }
+      profile = await tokenInfoRes.json();
+      if (envConfig.oauth?.googleClientId && profile.aud !== envConfig.oauth.googleClientId) {
+        throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Google token audience mismatch.", [], ERROR_CODES.AUTH_019);
+      }
+    } else if (cleanData.code) {
+      const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code: cleanData.code,
+          client_id: envConfig.oauth.googleClientId,
+          client_secret: envConfig.oauth.googleClientSecret,
+          redirect_uri: oauthData.redirectUri || envConfig.oauth.redirectUri,
+          grant_type: "authorization_code",
+        }),
+      });
+      if (!tokenRes.ok) {
+        throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Google authorization code exchange failed.", [], ERROR_CODES.AUTH_019);
+      }
+      const tokenJson = await tokenRes.json();
+      const userInfoRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+        headers: { Authorization: `Bearer ${tokenJson.access_token}` },
+      });
+      if (!userInfoRes.ok) {
+        throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Failed to fetch Google user profile.", [], ERROR_CODES.AUTH_019);
+      }
+      profile = await userInfoRes.json();
+    } else {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Google authorization code or ID token is required.", [], ERROR_CODES.AUTH_019);
+    }
+
+    if (profile.email_verified !== true && profile.email_verified !== "true") {
+      throw new ApiError(STATUS_CODES.FORBIDDEN, "Your Google email address is not verified.", [], ERROR_CODES.AUTH_008);
+    }
+
+    const user = await AuthService._findOrCreateOAuthUser({
+      provider: "google",
+      providerId: profile.sub,
+      email: profile.email,
+      name: profile.name,
+      avatar: profile.picture,
+    });
+
+    const twoFactorResponse = await AuthService._createTwoFactorChallengeIfEnabled(user, requestMetadata);
+    if (twoFactorResponse) {
+      return twoFactorResponse;
+    }
+
+    return await AuthService._issueLoginSession(user, cleanData.deviceId, cleanData.deviceName, requestMetadata);
+  },
+
+  loginWithGithub: async (oauthData, requestMetadata = {}) => {
+    const cleanData = AuthDTO.oauthLoginDto(oauthData);
+    if (!cleanData.code) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "GitHub authorization code is required.", [], ERROR_CODES.AUTH_019);
+    }
+
+    const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        client_id: envConfig.oauth.githubClientId,
+        client_secret: envConfig.oauth.githubClientSecret,
+        code: cleanData.code,
+      }),
+    });
+
+    if (!tokenRes.ok) {
+      throw new ApiError(STATUS_CODES.UNAUTHORIZED, "GitHub token exchange failed.", [], ERROR_CODES.AUTH_019);
+    }
+    const tokenJson = await tokenRes.json();
+    if (!tokenJson.access_token) {
+      throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Invalid GitHub authorization code.", [], ERROR_CODES.AUTH_019);
+    }
+
+    const ghHeaders = {
+      Authorization: `Bearer ${tokenJson.access_token}`,
+      Accept: "application/vnd.github+json",
+      "User-Agent": "SAMVOX-Auth",
+    };
+
+    const [profileRes, emailsRes] = await Promise.all([
+      fetch("https://api.github.com/user", { headers: ghHeaders }),
+      fetch("https://api.github.com/user/emails", { headers: ghHeaders }),
+    ]);
+
+    if (!profileRes.ok || !emailsRes.ok) {
+      throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Failed to retrieve GitHub profile or verified emails.", [], ERROR_CODES.AUTH_019);
+    }
+
+    const ghProfile = await profileRes.json();
+    const ghEmails = await emailsRes.json();
+    const verifiedEntry = Array.isArray(ghEmails)
+      ? ghEmails.find((e) => e.primary && e.verified) || ghEmails.find((e) => e.verified)
+      : null;
+
+    if (!verifiedEntry?.email) {
+      throw new ApiError(STATUS_CODES.FORBIDDEN, "No verified email found on your GitHub account.", [], ERROR_CODES.AUTH_008);
+    }
+
+    const user = await AuthService._findOrCreateOAuthUser({
+      provider: "github",
+      providerId: ghProfile.id,
+      email: verifiedEntry.email,
+      name: ghProfile.name || ghProfile.login,
+      avatar: ghProfile.avatar_url,
+    });
+
+    const twoFactorResponse = await AuthService._createTwoFactorChallengeIfEnabled(user, requestMetadata);
+    if (twoFactorResponse) {
+      return twoFactorResponse;
+    }
+
+    return await AuthService._issueLoginSession(user, cleanData.deviceId, cleanData.deviceName, requestMetadata);
   }
 };
 

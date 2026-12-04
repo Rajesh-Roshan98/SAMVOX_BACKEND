@@ -16,6 +16,7 @@ const Otp = require("../models/Otp");
 
 const logger = require("../config/loggerConfig");
 const eventBus = require("../events/eventBus");
+const CloudinaryService = require("../services/cloudinaryService");
 const { JOBS, EVENT_CONSTANTS, APP_CONSTANTS } = require("../constants");
 const { mediaQueue } = require("../queues/mediaQueue");
 const MessageRepository = require("../repositories/messageRepository");
@@ -354,6 +355,18 @@ const startCleanupJob = () => {
           }
         }
         if (deletedFiles > 0) logger.info(`✅ [CRON] Purged ${deletedFiles} orphaned temporary files.`);
+      }
+
+      // ==========================================
+      // 🔥 Purge Expired GDPR Data Exports (> 24h) on Cloudinary
+      // ==========================================
+      const exportCutoff = dateHelpers.subtractHours(24);
+      const { deletedCount: purgedExportsCount } = await CloudinaryService.purgeExpiredRawByPrefix({
+        prefix: "samvox/exports/",
+        cutoffDate: exportCutoff,
+      });
+      if (purgedExportsCount > 0) {
+        logger.info(`✅ [CRON] Purged ${purgedExportsCount} expired GDPR export archives from Cloudinary.`);
       }
 
     } catch (error) {

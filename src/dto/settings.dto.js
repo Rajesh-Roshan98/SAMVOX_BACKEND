@@ -93,7 +93,6 @@ const SettingsDTO = {
    */
   securitySettingsDto: (data = {}) => {
     return pickDefined(data, [
-      "twoFactorEnabled",
       "loginAlerts",
       "deviceNotifications",
       "sessionTimeout"

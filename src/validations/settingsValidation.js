@@ -108,7 +108,6 @@ const settingsValidation = {
   // 5. Security Validation Schema
   // ==========================================
   updateSecuritySchema: Joi.object({
-    twoFactorEnabled: Joi.boolean().optional(),
     loginAlerts: Joi.boolean().optional(),
     deviceNotifications: Joi.boolean().optional(),
     sessionTimeout: Joi.string().valid(...APP_CONSTANTS.SETTINGS.SESSION_TIMEOUTS).optional(),

@@ -1,4 +1,5 @@
 const cloudinary = require("../config/cloudinaryConfig");
+const envConfig = require("../config/envConfig");
 const logger = require("../config/loggerConfig");
 const ApiError = require("../utils/ApiError");
 const STATUS_CODES = require("../constants/statusCodes");
@@ -246,6 +247,95 @@ const CloudinaryService = {
       logger.error(`❌ Failed to delete file via legacy deleteFile: ${error.message}`);
       return false;
     }
+  },
+
+  /**
+   * Checks whether Cloudinary credentials are configured via envConfig.
+   * @returns {boolean}
+   */
+  isConfigured: () => {
+    const { cloudName, apiKey, apiSecret } = envConfig.cloudinary || {};
+    return Boolean(cloudName && apiKey && apiSecret);
+  },
+
+  /**
+   * Uploads a UTF-8 string or Buffer as a raw file (e.g., GDPR JSON/HTML archive) to Cloudinary.
+   *
+   * @param {Object} params
+   * @param {string|Buffer} params.content - File payload
+   * @param {string} params.publicId - Target public ID (including extension for raw files)
+   * @param {string} [params.folder="samvox/exports"] - Destination Cloudinary folder
+   * @returns {Promise<{secureUrl: string, publicId: string}>}
+   */
+  uploadRawBuffer: ({ content, publicId, folder = "samvox/exports" }) => {
+    if (!CloudinaryService.isConfigured()) {
+      throw new ApiError(
+        STATUS_CODES.SERVICE_UNAVAILABLE,
+        "Cloudinary credentials are not configured."
+      );
+    }
+
+    return new Promise((resolve, reject) => {
+      const buffer = Buffer.isBuffer(content) ? content : Buffer.from(String(content), "utf8");
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          folder,
+          public_id: publicId,
+          resource_type: "raw",
+          overwrite: true,
+        },
+        (error, result) => {
+          if (error) {
+            logger.error(`❌ Failed to upload raw asset [${folder}/${publicId}]: ${error.message}`);
+            return reject(error);
+          }
+          logger.info(`☁️ Uploaded raw asset to Cloudinary: ${result?.public_id}`);
+          return resolve({
+            secureUrl: result?.secure_url || null,
+            publicId: result?.public_id || `${folder}/${publicId}`,
+          });
+        }
+      );
+      stream.end(buffer);
+    });
+  },
+
+  /**
+   * Lists raw assets under a given folder prefix older than `cutoffDate` and bulk-deletes them.
+   *
+   * @param {Object} params
+   * @param {string} [params.prefix="samvox/exports/"] - Cloudinary folder prefix
+   * @param {Date} params.cutoffDate - Assets created before this timestamp will be deleted
+   * @param {number} [params.maxResults=100] - Max assets inspected per sweep
+   * @returns {Promise<{deletedCount: number}>}
+   */
+  purgeExpiredRawByPrefix: async ({ prefix = "samvox/exports/", cutoffDate, maxResults = 100 }) => {
+    if (!CloudinaryService.isConfigured()) {
+      return { deletedCount: 0 };
+    }
+
+    const listing = await cloudinary.api.resources({
+      type: "upload",
+      resource_type: "raw",
+      prefix,
+      max_results: maxResults,
+    });
+
+    const expiredPublicIds = (listing?.resources || [])
+      .filter((item) => item?.created_at && new Date(item.created_at) < cutoffDate)
+      .map((item) => item.public_id);
+
+    if (expiredPublicIds.length === 0) {
+      return { deletedCount: 0 };
+    }
+
+    const files = expiredPublicIds.map((publicId) => ({
+      publicId,
+      resourceType: "raw",
+    }));
+
+    const result = await CloudinaryService.deleteBulkMedia(files);
+    return { deletedCount: result.deletedCount };
   },
 };
 

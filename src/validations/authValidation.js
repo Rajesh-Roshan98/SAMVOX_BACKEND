@@ -144,7 +144,13 @@ const authValidation = {
         "string.empty": "OTP purpose is required",
         "any.only": "Invalid OTP purpose specified",
         "any.required": "OTP purpose is required"
-      })
+      }),
+    deviceId: Joi.string().trim().optional().allow("", null),
+    deviceName: Joi.string()
+      .trim()
+      .max(APP_CONSTANTS.VALIDATION.DEVICE_NAME_MAX_LENGTH || 100)
+      .optional()
+      .allow("", null),
   }),
 
   // ==========================================
@@ -174,21 +180,48 @@ const authValidation = {
   }),
 
   // ==========================================
-  // 4. TWO-FACTOR AUTHENTICATION (2FA)
+  // 4. TWO-FACTOR AUTHENTICATION (2FA) & OAUTH
   // ==========================================
 
+  confirm2FA: Joi.object({
+    otp: otpSchema,
+  }),
+
+  disable2FA: Joi.object({
+    password: Joi.string().optional().allow("", null),
+    otp: Joi.string().trim().length(APP_CONSTANTS.AUTH.OTP_DEFAULT_LENGTH).pattern(/^\d+$/).optional(),
+  }).or("password", "otp"),
+
   verify2FA: Joi.object({
-    token: Joi.string()
-      .trim()
-      .length(APP_CONSTANTS.AUTH.OTP_DEFAULT_LENGTH)
-      .pattern(/^\d+$/)
-      .required()
-      .messages({
-        "string.empty": "2FA verification code is required",
-        "string.length": `2FA code must be exactly ${APP_CONSTANTS.AUTH.OTP_DEFAULT_LENGTH} digits`,
-        "string.pattern.base": "2FA code must contain numbers only",
-        "any.required": "2FA verification code is required"
-      })
+    mfaToken: Joi.string().trim().required().messages({
+      "string.empty": "2FA challenge token is required",
+      "any.required": "2FA challenge token is required",
+    }),
+    otp: otpSchema,
+    deviceId: Joi.string().trim().required(),
+    deviceName: Joi.string().trim().max(APP_CONSTANTS.VALIDATION.DEVICE_NAME_MAX_LENGTH || 100).optional().allow("", null),
+  }),
+
+  oauthLogin: Joi.object({
+    code: Joi.string().trim().optional(),
+    idToken: Joi.string().trim().optional(),
+    deviceId: Joi.string().trim().required().messages({
+      "string.empty": "Device ID is required for multi-device session management",
+      "any.required": "Device ID is required",
+    }),
+    deviceName: Joi.string().trim().max(APP_CONSTANTS.VALIDATION.DEVICE_NAME_MAX_LENGTH || 100).optional().allow("", null),
+  }).or("code", "idToken"),
+
+  githubOAuth: Joi.object({
+    code: Joi.string().trim().required().messages({
+      "string.empty": "GitHub authorization code is required",
+      "any.required": "GitHub authorization code is required",
+    }),
+    deviceId: Joi.string().trim().required().messages({
+      "string.empty": "Device ID is required for multi-device session management",
+      "any.required": "Device ID is required",
+    }),
+    deviceName: Joi.string().trim().max(APP_CONSTANTS.VALIDATION.DEVICE_NAME_MAX_LENGTH || 100).optional().allow("", null),
   }),
 
   verifyIdentity: Joi.object({

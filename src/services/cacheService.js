@@ -144,6 +144,23 @@ const CacheService = {
     }
   },
 
+  setMfaChallenge: async (mfaToken, payload, ttlSeconds = APP_CONSTANTS.TTL.FIVE_MINUTES) => {
+    const key = cacheKeys.MFA_SESSION(mfaToken);
+    await setCache(key, payload, ttlSeconds);
+  },
+
+  getMfaChallenge: async (mfaToken) => {
+    if (!mfaToken) return null;
+    const key = cacheKeys.MFA_SESSION(mfaToken);
+    return await getCache(key);
+  },
+
+  deleteMfaChallenge: async (mfaToken) => {
+    if (!mfaToken) return;
+    const key = cacheKeys.MFA_SESSION(mfaToken);
+    await deleteCache(key);
+  },
+
   refreshProfileCache: async (userId, formattedProfile, oldUsername = null) => {
     if (!userId || !formattedProfile) return;
 

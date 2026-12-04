@@ -5,9 +5,9 @@ const { EVENT_CONSTANTS, JOBS } = require("../constants");
 const { emailQueue } = require("../queues/emailQueue");
 const { notificationQueue } = require("../queues/notificationQueue");
 
-// Dedicated Socket Emitter for real-time synchronization
 const SettingsEmitters = require("../socket/utils/settingsEmitters");
 const EmailService = require("../services/emailService");
+const CloudinaryService = require("../services/cloudinaryService");
 const User = require("../models/User");
 const Settings = require("../models/Settings");
 const Session = require("../models/Session");
@@ -146,10 +146,16 @@ const registerSettingsEvents = (eventBus) => {
   eventBus.onUnique(EVENT_CONSTANTS.SETTINGS.SECURITY_UPDATED, async (payload) => {
     try {
       // payload expects: { userId, twoFactorEnabled, loginAlerts, timestamp }
-      
-      // Hand off to email queue to warn user
-      await emailQueue.add(JOBS.SECURITY_ALERT_EMAIL, payload);
-      
+      const user = await User.findById(payload.userId).select("email name").lean();
+      if (user?.email && JOBS.SECURITY_ALERT_EMAIL) {
+        await emailQueue.add(JOBS.SECURITY_ALERT_EMAIL, {
+          email: user.email,
+          name: user.name || "User",
+          action: "SECURITY_SETTINGS_UPDATED",
+          message: "Your SAMVOX security preferences were recently updated.",
+          timestamp: payload.timestamp || new Date(),
+        });
+      }
       logger.info(`🛡️ Security settings updated for user ${payload.userId} (Audit logged, Alert queued)`);
     } catch (error) {
       logger.error(`❌ Error in SETTINGS.SECURITY_UPDATED event: ${error?.message || String(error)}`);
@@ -159,6 +165,18 @@ const registerSettingsEvents = (eventBus) => {
   eventBus.onUnique(EVENT_CONSTANTS.SETTINGS.TWO_FACTOR_TOGGLED, async (payload) => {
     try {
       // payload expects: { userId, isEnabled, timestamp }
+      const user = await User.findById(payload.userId).select("email name").lean();
+      if (user?.email && JOBS.SECURITY_ALERT_EMAIL) {
+        await emailQueue.add(JOBS.SECURITY_ALERT_EMAIL, {
+          email: user.email,
+          name: user.name || "User",
+          action: payload.isEnabled ? "TWO_FACTOR_ENABLED" : "TWO_FACTOR_DISABLED",
+          message: payload.isEnabled
+            ? "Two-Factor Authentication (2FA) was enabled on your SAMVOX account."
+            : "Two-Factor Authentication (2FA) was disabled on your SAMVOX account.",
+          timestamp: payload.timestamp || new Date(),
+        });
+      }
       logger.info(`🔑 2FA Toggled to [${payload.isEnabled}] for user ${payload.userId}`);
     } catch (error) {
       logger.error(`❌ Error in SETTINGS.TWO_FACTOR_TOGGLED event: ${error?.message || String(error)}`);
@@ -195,7 +213,7 @@ const registerSettingsEvents = (eventBus) => {
         Message.find({ sender: userId, deletedForEveryone: { $ne: true } })
           .select("targetModel type content mediaUrl poll.question location createdAt")
           .sort({ createdAt: -1 })
-          .limit(2000)
+          .limit(5000)
           .lean(),
         Notification.find({ recipientId: userId, isDeleted: { $ne: true } })
           .select("type category title body isRead createdAt -_id")
@@ -233,22 +251,37 @@ const registerSettingsEvents = (eventBus) => {
           ? buildHtmlExportReport(archive)
           : JSON.stringify(archive, null, 2);
 
+      let downloadUrl = null;
+      if (CloudinaryService.isConfigured()) {
+        try {
+          const uploaded = await CloudinaryService.uploadRawBuffer({
+            content: fileContent,
+            publicId: `export-${user._id.toString()}-${Date.now()}.${normalizedFormat}`,
+            folder: "samvox/exports",
+          });
+          downloadUrl = uploaded.secureUrl;
+        } catch (uploadErr) {
+          logger.warn(`⚠️ Cloudinary export upload failed, falling back to email attachment: ${uploadErr.message}`);
+        }
+      }
+
       await EmailService.sendDataExportEmail({
         email: user.email,
         name: user.name,
         format: normalizedFormat,
         fileName,
-        fileContent,
+        ...(downloadUrl ? { downloadUrl } : { fileContent }),
       });
 
       eventBus.emit(EVENT_CONSTANTS.SETTINGS.DATA_EXPORT_COMPLETED, {
         userId,
         format: normalizedFormat,
         fileName,
+        ...(downloadUrl && { downloadUrl }),
         timestamp: new Date().toISOString(),
       });
 
-      logger.info(`📦 GDPR data export (${normalizedFormat}) generated and emailed to ${user.email}`);
+      logger.info(`📦 GDPR data export (${normalizedFormat}) generated and delivered to ${user.email}`);
     } catch (error) {
       logger.error(`❌ Error processing data export for user ${userId}: ${error?.message || String(error)}`);
       eventBus.emit(EVENT_CONSTANTS.SETTINGS.DATA_EXPORT_FAILED, {
@@ -261,10 +294,8 @@ const registerSettingsEvents = (eventBus) => {
 
   eventBus.onUnique(EVENT_CONSTANTS.SETTINGS.DATA_EXPORT_COMPLETED, async (payload) => {
     try {
-      if (payload?.downloadUrl) {
-        await emailQueue.add(JOBS.DATA_EXPORT_EMAIL, payload);
-      }
-      logger.info(`✅ Data export completed for user ${payload.userId}.`);
+      // Email (with downloadUrl or attachment fallback) is already dispatched in DATA_EXPORT_REQUESTED
+      logger.info(`✅ Data export completed for user ${payload.userId} (${payload.fileName}).`);
     } catch (error) {
       logger.error(`❌ Error in DATA_EXPORT_COMPLETED: ${error?.message || String(error)}`);
     }

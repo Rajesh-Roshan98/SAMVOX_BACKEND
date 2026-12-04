@@ -188,7 +188,7 @@ const EmailService = {
   // SECURITY & SETTINGS
   // ==========================================
 
-  sendSecurityAlertEmail: async ({ email, to, action, deviceName, ipAddress, location, timestamp }) => {
+  sendSecurityAlertEmail: async ({ email, to, name, message, action, deviceName, ipAddress, location, timestamp }) => {
     const recipient = email || to;
 
     // 1. Validation check (400 - Client/Caller mistake)
@@ -207,7 +207,9 @@ const EmailService = {
 
     try {
       ({ subject, html } = securityAlertTemplate({
+        name,
         action: action || "SECURITY_ALERT",
+        message,
         deviceName,
         ipAddress,
         location,

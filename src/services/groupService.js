@@ -271,9 +271,21 @@ const GroupService = {
     const canTransfer = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.TRANSFER_OWNERSHIP);
     if (!canTransfer) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
 
-    // Promote new owner, update member roles for both old and new owners, and transfer creator
+    if (requesterId.toString() === newOwnerId.toString()) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "You are already the owner of this group.", [], ERROR_CODES.GROUP_014);
+    }
+
+    const isTargetMember = group.members.some(
+      (m) => (m.user?._id ? m.user._id.toString() : m.user.toString()) === newOwnerId.toString()
+    );
+    if (!isTargetMember) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "New owner must be an existing member of the group.", [], ERROR_CODES.GROUP_004);
+    }
+
+    // Keep previous owner in admins, promote new owner, update member roles, and transfer creator
+    await GroupRepository.promoteAdmin(groupId, requesterId);
     await GroupRepository.promoteAdmin(groupId, newOwnerId);
-    await GroupRepository.updateMemberRole(groupId, newOwnerId, ROLES.GROUP.OWNER || "owner");
+    await GroupRepository.updateMemberRole(groupId, newOwnerId, ROLES.GROUP.CREATOR);
     await GroupRepository.updateMemberRole(groupId, requesterId, ROLES.GROUP.ADMIN);
     const updatedGroup = await GroupRepository.transferOwnership(groupId, newOwnerId);
 

@@ -79,9 +79,14 @@ router.post(
   authController.resetPassword
 );
 
-// --- OAUTH / SOCIAL LOGINS (PHASE 3 - Public Routes) ---
-router.post("/google", rateLimitMiddleware("auth"), authController.loginWithGoogle);
-router.post("/github", rateLimitMiddleware("auth"), authController.loginWithGithub);
+// --- TWO-FACTOR LOGIN CHALLENGE & OAUTH (Public Routes) ---
+router.post("/2fa/verify", rateLimitMiddleware("otp"), validate(authValidation.verify2FA, "body"), authController.verifyTwoFactor);
+router.get("/google/start", rateLimitMiddleware("auth"), authController.startGoogleOAuth);
+router.get("/google/callback", rateLimitMiddleware("auth"), authController.googleOAuthCallback);
+router.get("/github/start", rateLimitMiddleware("auth"), authController.startGithubOAuth);
+router.get("/github/callback", rateLimitMiddleware("auth"), authController.githubOAuthCallback);
+router.post("/google", rateLimitMiddleware("auth"), validate(authValidation.oauthLogin, "body"), authController.loginWithGoogle);
+router.post("/github", rateLimitMiddleware("auth"), validate(authValidation.oauthLogin, "body"), authController.loginWithGithub);
 
 
 // ==========================================
@@ -139,11 +144,10 @@ router.delete(
 
 
 // ==========================================
-// 🚀 FUTURE PROOFING: PHASE 2 & 3
+// 🚀 TWO-FACTOR AUTHENTICATION MANAGEMENT (Protected Routes)
 // ==========================================
-// --- TWO-FACTOR AUTHENTICATION (PHASE 2 - Protected Routes) ---
-router.post("/2fa/enable", authController.enableTwoFactor);
-router.post("/2fa/verify", rateLimitMiddleware("otp"), validate(authValidation.verify2FA, "body"), authController.verifyTwoFactor);
-router.post("/2fa/disable", validate(authValidation.verify2FA, "body"), authController.disableTwoFactor);
+router.post("/2fa/enable", rateLimitMiddleware("otp"), authController.enableTwoFactor);
+router.post("/2fa/confirm-enable", rateLimitMiddleware("otp"), validate(authValidation.confirm2FA, "body"), authController.confirmEnableTwoFactor);
+router.post("/2fa/disable", validate(authValidation.disable2FA, "body"), authController.disableTwoFactor);
 
 module.exports = router;
