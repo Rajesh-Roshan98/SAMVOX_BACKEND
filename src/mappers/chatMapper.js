@@ -34,6 +34,7 @@ const ChatMapper = {
       id: chat._id.toString(),
       // 🔥 UPGRADED: No longer hardcoded to false
       isGroupChat: isGroup, 
+      groupId: chat.groupId ? chat.groupId.toString() : null,
       
       // Frontend uses this to render the sidebar item
       // 🔥 UPGRADED: If it's a group, use chatName metadata. If direct, keep your exact existing logic.

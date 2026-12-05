@@ -7,6 +7,7 @@ const groupRooms = require("../rooms/groupRooms");
 const GroupRepository = require("../../repositories/groupRepository");
 const CacheService = require("../../services/cacheService");
 const SessionService = require("../../services/sessionService");
+const MessageService = require("../../services/messageService");
 const { SOCKET_EVENTS, APP_CONSTANTS } = require("../../constants");
 
 const connectionHandler = {
@@ -95,6 +96,25 @@ const connectionHandler = {
     } catch (error) {
       // 🔥 TWEAK: Replaced console.error with logger.error
       logger.error(`[Socket] Failed to join group rooms for user ${userId}: ${error.message}`);
+    }
+
+    // ==========================================
+    // 🔥 Mark offline pending messages as delivered & notify senders
+    // ==========================================
+    if (activeConnectionCount === 1) {
+      try {
+        const deliveredPairs = await MessageService.markPendingAsDelivered(userId);
+        const notifiedTargets = new Set();
+        for (const { targetId, senderId } of deliveredPairs) {
+          if (!notifiedTargets.has(targetId)) {
+            notifiedTargets.add(targetId);
+            io.to(targetId).emit(SOCKET_EVENTS.MESSAGE_DELIVERED, { targetId, userId });
+          }
+          io.to(`user_${senderId}`).emit(SOCKET_EVENTS.MESSAGE_DELIVERED, { targetId, userId });
+        }
+      } catch (error) {
+        logger.warn(`[Socket] Failed to sync pending deliveries for user ${userId}: ${error.message}`);
+      }
     }
   }
 };

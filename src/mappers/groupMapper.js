@@ -8,6 +8,7 @@ const GroupMapper = {
 
     return {
       id: group._id.toString(),
+      groupId: group._id.toString(),
       isGroupChat: true,
       name: group.name,
       avatar: group.avatar || null,

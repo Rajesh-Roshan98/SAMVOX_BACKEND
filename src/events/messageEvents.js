@@ -7,9 +7,10 @@ const { notificationQueue } = require("../queues/notificationQueue");
 
 // 🔥 NEW: Import the dedicated MessageEmitters we created in step 7!
 const MessageEmitters = require("../socket/utils/messageEmitters"); 
+const socketHelpers = require("../socket/utils/socketHelpers");
 
 // Note: We removed SOCKET_EVENTS from here because messageEmitters.js handles it internally now!
-const { EVENT_CONSTANTS, JOBS, APP_CONSTANTS } = require("../constants");
+const { EVENT_CONSTANTS, JOBS, APP_CONSTANTS, SOCKET_EVENTS } = require("../constants");
 
 /**
  * Registers all message-related event listeners to the global bus.
@@ -39,6 +40,20 @@ const registerMessageEvents = (eventBus) => {
 
       // 2. Real-time Socket.IO emission via our new Emitters file!
       MessageEmitters.emitNewMessage(message.targetId, message);
+
+      // 2b. Also emit to direct-chat recipient's personal room so inbox/unread badges update
+      // even when they are viewing a different chat or sitting on the /chat list.
+      if (message.targetModel === APP_CONSTANTS.TARGET_MODELS.CHAT) {
+        const chat = await ChatRepository.findChatById(message.targetId);
+        if (chat?.participants) {
+          chat.participants.forEach((p) => {
+            const pId = (p.userId?._id || p.userId || p)?.toString();
+            if (pId && pId !== senderId?.toString()) {
+              socketHelpers.emitToUser(pId, SOCKET_EVENTS.MESSAGE_RECEIVED, message);
+            }
+          });
+        }
+      }
 
       // 3. Background Push Notifications
       // Hand this off to BullMQ so the node thread doesn't freeze

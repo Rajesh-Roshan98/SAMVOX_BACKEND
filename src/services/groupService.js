@@ -47,7 +47,13 @@ const GroupService = {
   },
 
   getGroupById: async (groupId, userId) => {
-    const group = await GroupRepository.findById(groupId);
+    let group = await GroupRepository.findById(groupId);
+    if (!group) {
+      const chat = await ChatRepository.findChatById(groupId);
+      if (chat?.groupId) {
+        group = await GroupRepository.findById(chat.groupId);
+      }
+    }
     if (!group || group.isDeleted) {
       throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
     }

@@ -60,10 +60,24 @@ const messageHandler = (io, socket) => {
   // 🔥 ALL PHASES: REAL-TIME STATUS ACKNOWLEDGMENTS
   // ==========================================
 
-  socket.on(SOCKET_EVENTS.MESSAGE_DELIVERED, (payload) => {
-    if (!payload?.targetId || !socket.rooms.has(payload.targetId.toString())) return;
+  socket.on(SOCKET_EVENTS.MESSAGE_DELIVERED, async (payload) => {
+    const userId = socket.user?.userId || socket.user?._id;
+    if (!payload?.targetId || !userId) return;
     try {
-      socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.MESSAGE_DELIVERED, payload);
+      const targetId = payload.targetId.toString();
+      if (payload.messageId) {
+        const updated = await MessageService.markDelivered(payload.messageId, userId);
+        if (updated?.sender) {
+          io.to(`user_${updated.sender.toString()}`).emit(SOCKET_EVENTS.MESSAGE_DELIVERED, {
+            ...payload,
+            targetId,
+          });
+        }
+      }
+      socket.to(targetId).emit(SOCKET_EVENTS.MESSAGE_DELIVERED, {
+        ...payload,
+        targetId,
+      });
     } catch (error) {
       logger.error(`❌ Socket Delivery Ack Error: ${error.message}`);
     }

@@ -454,6 +454,89 @@ const MessageService = {
     }
   },
 
+  markDelivered: async (messageId, userId) => {
+    if (!messageId || !userId) return null;
+    try {
+      const updated = await Message.findOneAndUpdate(
+        {
+          _id: messageId,
+          sender: { $ne: userId },
+          "status.delivered": false,
+        },
+        {
+          $set: { "status.delivered": true },
+          $addToSet: { deliveredTo: userId },
+        },
+        { new: true }
+      ).lean();
+
+      if (updated?.targetId) {
+        await CacheService.clearChatCacheO1(updated.targetId);
+      }
+      return updated;
+    } catch (error) {
+      logger.warn(`[MessageService] markDelivered failed: ${error.message}`);
+      return null;
+    }
+  },
+
+  markPendingAsDelivered: async (userId) => {
+    if (!userId) return [];
+    try {
+      const Chat = require("../models/Chat");
+      const [userChats, userGroups] = await Promise.all([
+        Chat.find({ "participants.userId": userId }).select("_id").lean(),
+        GroupRepository.getUserGroups(userId),
+      ]);
+
+      const targetIds = [
+        ...(userChats || []).map((c) => c._id),
+        ...(userGroups || []).map((g) => g._id || g.id),
+      ].filter(Boolean);
+
+      if (targetIds.length === 0) return [];
+
+      const pendingMessages = await Message.find({
+        targetId: { $in: targetIds },
+        sender: { $ne: userId },
+        "status.delivered": false,
+      })
+        .select("targetId sender")
+        .lean();
+
+      if (pendingMessages.length === 0) return [];
+
+      await Message.updateMany(
+        {
+          targetId: { $in: targetIds },
+          sender: { $ne: userId },
+          "status.delivered": false,
+        },
+        {
+          $set: { "status.delivered": true },
+          $addToSet: { deliveredTo: userId },
+        }
+      );
+
+      const pairMap = new Map();
+      for (const msg of pendingMessages) {
+        const tId = msg.targetId?.toString();
+        const sId = msg.sender?.toString();
+        if (tId && sId) {
+          pairMap.set(`${tId}:${sId}`, { targetId: tId, senderId: sId });
+        }
+      }
+
+      const uniqueTargets = [...new Set(pendingMessages.map((m) => m.targetId?.toString()).filter(Boolean))];
+      await Promise.all(uniqueTargets.map((tId) => CacheService.clearChatCacheO1(tId)));
+
+      return Array.from(pairMap.values());
+    } catch (error) {
+      logger.warn(`[MessageService] markPendingAsDelivered failed: ${error.message}`);
+      return [];
+    }
+  },
+
   // --- Phase 2: Reactions & Pinning ---
   reactToMessage: async (messageId, emoji, currentUser) => {
     const message = await MessageRepository.getMessageById(messageId);

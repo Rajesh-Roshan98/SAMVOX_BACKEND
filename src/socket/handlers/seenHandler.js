@@ -3,6 +3,8 @@ const { SOCKET_EVENTS } = require("../../constants");
 const MessageService = require("../../services/messageService");
 const CacheService = require("../../services/cacheService");
 const SettingsRepository = require("../../repositories/settingsRepository");
+const ChatRepository = require("../../repositories/chatRepository");
+const chatRooms = require("../rooms/chatRooms");
 
 /**
  * Dedicated handler for Read Receipts (Blue Ticks).
@@ -22,7 +24,10 @@ const seenHandler = (io, socket) => {
         return;
       }
       if (!socket.rooms.has(targetId.toString())) {
-        return;
+        const joined = await chatRooms.joinChat(socket, targetId);
+        if (!joined && !socket.rooms.has(targetId.toString())) {
+          return;
+        }
       }
       const userSettings = await SettingsRepository.findByUserId(userId);
       if (userSettings?.privacy?.readReceipts === false) {
@@ -71,6 +76,25 @@ const seenHandler = (io, socket) => {
         targetId, 
         messageId 
       });
+
+      // Also notify direct chat participants' personal rooms so sidebar ChatItem ticks update live
+      try {
+        const chat = await ChatRepository.findChatById(room);
+        if (chat?.participants) {
+          chat.participants.forEach((p) => {
+            const pId = (p.userId?._id || p.userId || p)?.toString();
+            if (pId && pId !== userId.toString()) {
+              io.to(`user_${pId}`).emit(SOCKET_EVENTS.MESSAGE_SEEN, {
+                userId,
+                targetId: room,
+                messageId,
+              });
+            }
+          });
+        }
+      } catch {
+        // Non-blocking fallback: room broadcast already succeeded
+      }
 
       // Keep logs clean by only logging the actual DB hits
       if (shouldUpdateDb) {
