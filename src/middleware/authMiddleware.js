@@ -79,12 +79,16 @@ const authMiddleware = async (req, res, next) => {
       });
     }
 
-    // 🔥 Track session activity asynchronously (non-blocking)
-    SessionService.updateSessionActivity(
-      activeSession._id,
-      req.clientIp || req.ip,
-      req.userAgent || req.headers["user-agent"]
-    ).catch((err) => logger.warn(`Failed to update session activity: ${err.message}`));
+    // 🔥 Track session activity asynchronously, throttled to once every 5 minutes to save DB writes
+    const FIVE_MINUTES_MS = 5 * 60 * 1000;
+    const lastActiveMs = activeSession.lastActiveAt ? new Date(activeSession.lastActiveAt).getTime() : 0;
+    if (Date.now() - lastActiveMs > FIVE_MINUTES_MS) {
+      SessionService.updateSessionActivity(
+        activeSession._id,
+        req.clientIp || req.ip,
+        req.userAgent || req.headers["user-agent"]
+      ).catch((err) => logger.warn(`Failed to update session activity: ${err.message}`));
+    }
 
     // ==========================================
     // 🔥 UPDATED: Fetch User via Repository

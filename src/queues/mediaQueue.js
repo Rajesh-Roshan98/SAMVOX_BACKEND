@@ -12,8 +12,12 @@ let mediaQueue;
 let mediaWorker;
 
 if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !== "") {
-  // Shared Redis connection object for BullMQ
-  const connection = { url: envConfig.redisUrl };
+  // Shared Redis connection object for BullMQ (TLS + infinite retries for Upstash)
+  const connection = {
+    url: envConfig.redisUrl,
+    maxRetriesPerRequest: null,
+    ...(envConfig.redisUrl.startsWith("rediss://") ? { tls: {} } : {}),
+  };
 
   mediaQueue = new Queue(NAMES.MEDIA, {
     connection,
@@ -77,8 +81,7 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           break;
       }
     },
-    // Concurrency is set to 3. If heavy video uploads crash the server later, drop this to 1 or 2.
-    { connection, concurrency: 3 },
+    { connection, concurrency: 5, drainDelay: 30000, stalledInterval: 300000 } // Process up to 5 emails simultaneously; poll every 30s when idle
   );
 
   mediaWorker.on("completed", (job) =>

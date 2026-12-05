@@ -7,6 +7,18 @@ const logger = require("../config/loggerConfig"); // 🔥 NEW: Imported for erro
 const cacheKeys = require("../cache/cacheKeys");
 const { APP_CONSTANTS } = require("../constants");
 
+// In-memory fallback for short-lived single-use step-up tokens when Redis is disabled/unavailable
+const stepUpTokenFallbackStore = new Map();
+
+const purgeExpiredFallbackTokens = () => {
+  const now = Date.now();
+  for (const [entryKey, entry] of stepUpTokenFallbackStore.entries()) {
+    if (!entry || now > entry.expiresAt) {
+      stepUpTokenFallbackStore.delete(entryKey);
+    }
+  }
+};
+
 // ==========================================
 // 🔥 MASTER RATE LIMITER (Fixes Teacher's Issue 2 & 3)
 // DRY Principle: Extracted the duplicated try/catch, redis check, and atomic increment
@@ -124,8 +136,17 @@ const CacheService = {
 
   setStepUpVerificationToken: async (userId, token, ttlSeconds = APP_CONSTANTS.TTL.FIVE_MINUTES) => {
     try {
-      if (!redisClient || !redisClient.isReady) return;
+      if (!userId || !token) return;
       const key = cacheKeys.STEP_UP_VERIFICATION(userId, token);
+
+      if (!redisClient || !redisClient.isReady) {
+        purgeExpiredFallbackTokens();
+        stepUpTokenFallbackStore.set(key, {
+          expiresAt: Date.now() + ttlSeconds * 1000,
+        });
+        return;
+      }
+
       await redisClient.set(key, "1", { EX: ttlSeconds });
     } catch (error) {
       logger.error(`❌ CacheService Step-Up Token Set Error: ${error.message}`);
@@ -134,8 +155,17 @@ const CacheService = {
 
   consumeStepUpVerificationToken: async (userId, token) => {
     try {
-      if (!userId || !token || !redisClient || !redisClient.isReady) return false;
+      if (!userId || !token) return false;
       const key = cacheKeys.STEP_UP_VERIFICATION(userId, token);
+
+      if (!redisClient || !redisClient.isReady) {
+        purgeExpiredFallbackTokens();
+        const entry = stepUpTokenFallbackStore.get(key);
+        if (!entry) return false;
+        stepUpTokenFallbackStore.delete(key); // Single-use enforcement
+        return Date.now() <= entry.expiresAt;
+      }
+
       const deleted = await redisClient.del(key);
       return deleted === 1;
     } catch (error) {

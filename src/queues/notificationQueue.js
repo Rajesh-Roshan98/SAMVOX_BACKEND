@@ -13,8 +13,12 @@ let notificationQueue;
 let notificationWorker;
 
 if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !== "") {
-  // Shared Redis connection object for BullMQ
-  const connection = { url: envConfig.redisUrl };
+  // Shared Redis connection object for BullMQ (TLS + infinite retries for Upstash)
+  const connection = {
+    url: envConfig.redisUrl,
+    maxRetriesPerRequest: null,
+    ...(envConfig.redisUrl.startsWith("rediss://") ? { tls: {} } : {}),
+  };
 
   notificationQueue = new Queue(NAMES.NOTIFICATION, {
     connection,
@@ -213,7 +217,7 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           break;
       }
     },
-    { connection, concurrency: 10 } // Fan out up to 10 notifications at a time
+    { connection, concurrency: 5, drainDelay: 30000, stalledInterval: 300000 } // Process up to 5 emails simultaneously; poll every 30s when idle
   );
 
   // Added the missing completed event listener for consistency

@@ -10,8 +10,12 @@ let emailWorker;
 
 // 🔥 UPDATED: Added a strict check to ensure Redis is enabled AND a valid URL exists
 if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !== "") {
-  // Shared Redis connection object for BullMQ
-  const connection = { url: envConfig.redisUrl };
+  // Shared Redis connection object for BullMQ (TLS + infinite retries for Upstash)
+  const connection = {
+    url: envConfig.redisUrl,
+    maxRetriesPerRequest: null,
+    ...(envConfig.redisUrl.startsWith("rediss://") ? { tls: {} } : {}),
+  };
 
   /**
    * 1. Create the Email Queue
@@ -83,7 +87,7 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
         }
       }
     },
-    { connection, concurrency: 5 } // Process up to 5 emails simultaneously
+    { connection, concurrency: 5, drainDelay: 30000, stalledInterval: 300000 } // Process up to 5 emails simultaneously; poll every 30s when idle
   );
 
   /**
