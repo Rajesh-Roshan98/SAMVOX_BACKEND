@@ -7,6 +7,7 @@ const validateEnv = () => {
     { key: "PORT", value: envConfig.port },
     { key: "NODE_ENV", value: envConfig.nodeEnv },
     { key: "CLIENT_URL", value: envConfig.clientUrl },
+    { key: "SERVER_URL", value: envConfig.serverUrl },
     { key: "DB_URL", value: envConfig.dbUrl },
     { key: "JWT_ACCESS_SECRET", value: envConfig.jwt.accessSecret },
     { key: "JWT_REFRESH_SECRET", value: envConfig.jwt.refreshSecret },

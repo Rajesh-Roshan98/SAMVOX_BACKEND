@@ -35,7 +35,8 @@ In your production environment (e.g., Render Dashboard, Heroku Config Vars, or A
 | :--- | :--- | :--- |
 | `NODE_ENV` | Sets the application environment. | `production` |
 | `PORT` | The port the server will bind to (Validated as integer). | `5000` (Often auto-assigned by host) |
-| `CLIENT_URL` | The exact URL of the production frontend for CORS. **Strictly required in production**; missing `CLIENT_URL` in production triggers immediate fail-fast termination. | `https://your-frontend-domain.com` |
+| `CLIENT_URL` | The exact URL(s) of the production frontend for CORS. **Strictly required in production**; missing `CLIENT_URL` in production triggers immediate fail-fast termination. | `https://your-frontend-domain.com` |
+| `SERVER_URL` | Public backend base URL used to construct OAuth redirect URIs and prevent Host-header poisoning. **Required** by `validateEnv.js`. | `https://your-backend-domain.com` |
 | `STORAGE_PROVIDER` | Strategy for media storage (`cloudinary` or `local`). | `cloudinary` |
 
 ### Application Feature Flags & Maintenance
@@ -46,6 +47,8 @@ In your production environment (e.g., Render Dashboard, Heroku Config Vars, or A
 | `MAINTENANCE_DISABLED_ENDPOINTS` | Tier 3: Granular `METHOD:/path` list to block (e.g., `GET:/api/...`). | `METHOD:/api/endpoint` |
 | `ENABLE_CACHE` | Master flag to toggle Redis cache utilization. | `true` |
 | `ENABLE_EMAILS` | Master flag to enable transactional SMTP email queues. | `true` |
+| `ENABLE_EMAIL_VERIFICATION` | Toggle email verification enforcement. | `true` |
+| `ENABLE_PUSH_NOTIFICATIONS` | Toggle push notification queue dispatch. | `false` |
 | `ENABLE_2FA` | Feature flag to toggle Two-Factor Authentication endpoints. | `false` |
 | `ENABLE_OAUTH` | Feature flag to toggle Google and GitHub social logins. | `false` |
 
@@ -57,10 +60,10 @@ In your production environment (e.g., Render Dashboard, Heroku Config Vars, or A
 | `USE_REDIS` | Toggles Redis connection logic (`true`/`false`). | `true` |
 
 > [!WARNING]
-> **Environment Variable Naming Discrepancy:**  
-> The active application runtime (`src/config/envConfig.js`, `src/config/validateEnv.js`, and `src/config/dbConnect.js`) strictly requires and consumes **`DB_URL`**.  
-> However, template and infrastructure orchestration manifests (`.env.example`, `docker-compose.yml`, and `render.yaml`) currently reference **`MONGO_URI`**.  
-> When configuring production hosting (such as Render, Docker Compose, or cloud environments), operators MUST ensure that **`DB_URL`** is explicitly defined and populated with the valid MongoDB connection string; otherwise runtime validation fails immediately on startup (`DB_URL is missing`).
+> **Environment Variable Naming Discrepancy (`docker-compose.yml`):**  
+> The active application runtime (`src/config/envConfig.js`, `src/config/validateEnv.js`, and `src/config/dbConnect.js`) and `.env.example` strictly require and consume **`DB_URL`**.  
+> However, `docker-compose.yml` currently sets **`MONGO_URI`** for the API container.  
+> When configuring production hosting or Docker Compose overrides, operators MUST ensure that **`DB_URL`** is explicitly defined and populated with the valid MongoDB connection string; otherwise runtime validation fails immediately on startup (`Missing required environment variables: [DB_URL]`).
 
 ### Security & Cryptography
 | Variable | Description | Example / Production Value |
@@ -72,11 +75,14 @@ In your production environment (e.g., Render Dashboard, Heroku Config Vars, or A
 | `ENCRYPTION_KEY` | AES-256-GCM Key (Must be **exactly** 64 hex characters / 32 bytes). | *(Generate via `crypto.randomBytes(32).toString('hex')`)* |
 | `CSRF_HMAC_SECRET` | Dedicated secret for HMAC-SHA256 signing of double-submit CSRF tokens (Min 32 chars in production). | *(64+ char random string)* |
 
-### External Services (Cloudinary & SMTP)
+### External Services (Cloudinary, SMTP & Social OAuth)
 | Variable | Description |
 | :--- | :--- |
 | `CLOUDINARY_*` | Your Cloudinary `CLOUD_NAME`, `API_KEY`, and `API_SECRET`. |
 | `SMTP_*` | Your SMTP `HOST`, `PORT`, `USER`, and `PASS` (App Password). |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth 2.0 credentials (required when `ENABLE_OAUTH=true`). |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub OAuth credentials (required when `ENABLE_OAUTH=true`). |
+| `OAUTH_REDIRECT_URI` | Optional explicit OAuth callback override (defaults to `${SERVER_URL}/api/v1/auth/google/callback`). |
 
 ---
 
@@ -110,7 +116,7 @@ Upon starting, the server executes the following sequence:
 * **Trust Proxy (`app.set("trust proxy", 1)`):** Enabled in `app.js` to securely parse the real client IP address from `x-forwarded-for` headers when deployed behind reverse proxies or load balancers (Cloudflare, AWS ALB, Render). This ensures IP-based rate limiting, geo-location (`geoip-lite`), and security logging remain accurate.
 * **CSRF Double-Submit Protection (`csrf.js`):**
   * State-changing requests (`POST`, `PATCH`, `PUT`, `DELETE`) require an `x-csrf-token` header that matches the signed cookie.
-  * In production, cookies use the `__Host-` prefix (`__Host-XSRF-TOKEN`) with `SameSite=Strict`, `Secure=true`, and `Path=/`.
+  * In production, cookies use the `__Host-` prefix (`__Host-XSRF-TOKEN`) with `SameSite=None`, `Secure=true`, `HttpOnly=false`, and `Path=/` to support cross-origin SPA clients (in development, `XSRF-TOKEN` with `SameSite=Lax`).
   * Protects against cross-origin forgery via Origin/Referer header verification, W3C `Sec-Fetch-Site` validation, and cryptographic session binding (`enforceSessionBinding`).
 * **Payload Limits:** The server is configured via Express to accept JSON and Form Data payloads up to `10mb`. File uploads exceeding Multer/application limits are rejected with `413 Payload Too Large`.
 * **Secure HTTP Headers:** Managed automatically via `helmet` across all responses.
@@ -119,7 +125,7 @@ Upon starting, the server executes the following sequence:
 
 ## 5. Operations & Live Maintenance
 
-This architecture includes a 3-tier maintenance control system along with automated background workers for database garbage collection and notification dispatching. All maintenance responses return HTTP `503 Service Unavailable` with `errorCode: "SYS_001"` and an RFC 7231 compliant `Retry-After: 300` header.
+This architecture includes a 3-tier maintenance control system along with automated background workers for database garbage collection and notification dispatching. All maintenance responses return HTTP `503 Service Unavailable` with `errorCode: "SYS_001"` and an RFC 7231 compliant `Retry-After` header (`900` seconds for Tier 1 global maintenance; `300` seconds for Tiers 2–3).
 
 * **Tier 1 — Global Lockdown (The Sledgehammer):** Set `MAINTENANCE_MODE=true` in your hosting environment. All incoming HTTP traffic is immediately intercepted at `app.js`.
 * **Tier 2 — Module Scalpel:** Set `MAINTENANCE_DISABLED_MODULES="uploads,chat,notifications"`. Intercepts requests at module route boundaries in `router/index.js` while keeping unaffected features 100% operational.

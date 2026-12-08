@@ -10,6 +10,10 @@ module.exports = {
       url: "http://localhost:5000",
       description: "Local Development Server",
     },
+    {
+      url: "https://your-backend-domain.com",
+      description: "Production Server (Placeholder)",
+    },
   ],
   components: {
     securitySchemes: {
@@ -27,7 +31,25 @@ module.exports = {
         schema: {
           type: "string",
         },
-        description: "CSRF protection token sent via custom header",
+        description: "HMAC-signed CSRF double-submit token matching XSRF-TOKEN / __Host-XSRF-TOKEN cookie",
+      },
+      deviceId: {
+        name: "x-device-id",
+        in: "header",
+        required: false,
+        schema: {
+          type: "string",
+        },
+        description: "Persistent client device UUID bound to the active hardware session",
+      },
+      deviceName: {
+        name: "x-device-name",
+        in: "header",
+        required: false,
+        schema: {
+          type: "string",
+        },
+        description: "Human-readable client hardware/browser label",
       },
     },
     schemas: {
@@ -376,6 +398,19 @@ module.exports = {
               }
             }
           }
+        }
+      }
+    },
+
+    "/api/v1/config/client": {
+      get: {
+        summary: "Fetch Public Client Configuration",
+        description: "Returns backend operational constants, pagination defaults, upload limits, validation constraints, supported locales/themes, and the canonical SOCKET_EVENTS dictionary.",
+        tags: ["System"],
+        security: [],
+        responses: {
+          200: { description: "Application configuration retrieved successfully" },
+          429: { description: "Rate limit exceeded (SYS_002)" }
         }
       }
     },
@@ -733,50 +768,177 @@ module.exports = {
       }
     },
 
-    "/api/v1/auth/2fa/enable": {
-      post: {
-        summary: "Enable Two-Factor Authentication (Phase 2)",
+    "/api/v1/auth/google/start": {
+      get: {
+        summary: "Initiate Google OAuth Redirect Flow",
+        description: "Redirects the client to Google's OAuth 2.0 consent screen when ENABLE_OAUTH=true.",
         tags: ["Auth"],
-        security: [{ bearerAuth: [] }],
+        security: [],
         responses: {
-          200: { description: "2FA setup initiated" },
-          501: { description: "Feature scheduled for Phase 2" }
+          302: { description: "Redirect to Google OAuth consent screen" },
+          503: { description: "OAuth disabled via ENABLE_OAUTH=false (SYS_010)" }
         }
       }
     },
 
-    "/api/v1/auth/2fa/verify": {
-      post: {
-        summary: "Verify 2FA token (Phase 2)",
+    "/api/v1/auth/google/callback": {
+      get: {
+        summary: "Google OAuth Callback",
+        description: "Handles Google OAuth 2.0 callback, establishes session/cookies, and redirects to CLIENT_URL.",
         tags: ["Auth"],
         security: [],
+        responses: {
+          302: { description: "Redirect to frontend with session or 2FA challenge" },
+          503: { description: "OAuth disabled via ENABLE_OAUTH=false (SYS_010)" }
+        }
+      }
+    },
+
+    "/api/v1/auth/github/start": {
+      get: {
+        summary: "Initiate GitHub OAuth Redirect Flow",
+        description: "Redirects the client to GitHub's OAuth consent screen when ENABLE_OAUTH=true.",
+        tags: ["Auth"],
+        security: [],
+        responses: {
+          302: { description: "Redirect to GitHub OAuth consent screen" },
+          503: { description: "OAuth disabled via ENABLE_OAUTH=false (SYS_010)" }
+        }
+      }
+    },
+
+    "/api/v1/auth/github/callback": {
+      get: {
+        summary: "GitHub OAuth Callback",
+        description: "Handles GitHub OAuth callback, establishes session/cookies, and redirects to CLIENT_URL.",
+        tags: ["Auth"],
+        security: [],
+        responses: {
+          302: { description: "Redirect to frontend with session or 2FA challenge" },
+          503: { description: "OAuth disabled via ENABLE_OAUTH=false (SYS_010)" }
+        }
+      }
+    },
+
+    "/api/v1/auth/send-stepup-otp": {
+      post: {
+        summary: "Send Step-Up Identity Verification OTP",
+        description: "Dispatches a 6-digit verification OTP for sensitive actions such as GDPR data export.",
+        tags: ["Auth"],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/csrfToken" }],
+        responses: {
+          200: { description: "Step-up OTP sent" },
+          429: { description: "OTP cooldown active" }
+        }
+      }
+    },
+
+    "/api/v1/auth/verify-identity": {
+      post: {
+        summary: "Verify Step-Up Identity",
+        description: "Verifies user identity via password or email OTP and returns a short-lived verificationToken.",
+        tags: ["Auth"],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/csrfToken" }],
         requestBody: {
           required: true,
           content: {
             "application/json": {
               schema: {
                 type: "object",
-                required: ["token"],
-                properties: { token: { type: "string", minLength: 6, maxLength: 6 } }
+                required: ["method"],
+                properties: {
+                  method: { type: "string", enum: ["password", "otp"] },
+                  password: { type: "string" },
+                  otp: { type: "string", minLength: 6, maxLength: 6 }
+                }
               }
             }
           }
         },
         responses: {
-          200: { description: "2FA verified" },
-          501: { description: "Feature scheduled for Phase 2" }
+          200: { description: "Identity verified; verificationToken returned" },
+          401: { description: "Invalid credentials or OTP" }
+        }
+      }
+    },
+
+    "/api/v1/auth/2fa/enable": {
+      post: {
+        summary: "Initiate Two-Factor Authentication Setup",
+        tags: ["Auth"],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/csrfToken" }],
+        responses: {
+          200: { description: "2FA setup OTP dispatched" },
+          503: { description: "2FA disabled via ENABLE_2FA=false (SYS_010)" }
+        }
+      }
+    },
+
+    "/api/v1/auth/2fa/confirm-enable": {
+      post: {
+        summary: "Confirm Two-Factor Authentication Setup",
+        tags: ["Auth"],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/csrfToken" }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["otp"],
+                properties: { otp: { type: "string", minLength: 6, maxLength: 6 } }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { description: "2FA enabled successfully" },
+          503: { description: "2FA disabled via ENABLE_2FA=false (SYS_010)" }
+        }
+      }
+    },
+
+    "/api/v1/auth/2fa/verify": {
+      post: {
+        summary: "Verify 2FA Login Challenge",
+        tags: ["Auth"],
+        security: [],
+        parameters: [{ $ref: "#/components/parameters/csrfToken" }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["mfaToken", "otp"],
+                properties: {
+                  mfaToken: { type: "string" },
+                  otp: { type: "string", minLength: 6, maxLength: 6 }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { description: "2FA verified and session issued" },
+          503: { description: "2FA disabled via ENABLE_2FA=false (SYS_010)" }
         }
       }
     },
 
     "/api/v1/auth/2fa/disable": {
       post: {
-        summary: "Disable Two-Factor Authentication (Phase 2)",
+        summary: "Disable Two-Factor Authentication",
         tags: ["Auth"],
         security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/csrfToken" }],
         responses: {
           200: { description: "2FA disabled" },
-          501: { description: "Feature scheduled for Phase 2" }
+          503: { description: "2FA disabled via ENABLE_2FA=false (SYS_010)" }
         }
       }
     },

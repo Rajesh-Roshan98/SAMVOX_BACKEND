@@ -107,7 +107,7 @@ To eliminate Cross-Site Request Forgery (CSRF) across Single Page Applications (
 
 ### 5. Universal Rate Limiting Dispatcher Architecture (`rateLimitMiddleware`)
 To protect against Denial of Service (DoS), brute-force credential stuffing, and scraping, SAMVOX standardizes route rate limiting through a centralized factory dispatcher pattern:
-* **Universal Dispatcher:** Routes consume `rateLimitMiddleware("type")` where `"type"` corresponds to one of 16 configured limit categories defined in `src/config/rateLimitConfig.js` (e.g., `auth`, `otp`, `password_reset`, `session`, `user`, `chat`, `message`, `group`, `profile`, `settings`, `upload`, `notifications`, `read_notifications`, `delete_notifications`, `dataExport`, `health`).
+* **Universal Dispatcher:** Routes consume `rateLimitMiddleware("type")` mapping to configured limit categories in `src/config/rateLimitConfig.js` (`global`, `health`, `auth`, `otp`, `passwordReset`, `session`, `message`, `chat`, `upload`, `profile`, `group`, `user`, `settings`, `dataExport`, `notification`, `readNotification`, `deleteNotification`).
 * **Redis-Backed with Graceful Fallback:** Uses `rate-limit-redis` to maintain distributed state across server instances. If Redis is unavailable or unconfigured, the limiter store gracefully falls back to local in-memory tracking without halting request execution.
 * **Hybrid Key Identification:** Generates keys based on `req.user?.userId || req.ip` for authenticated routes, and `req.ip` for public auth endpoints.
 * **Standardized Error Output:** On rate limit breach, the handler returns HTTP `429 Too Many Requests` matching the standard `ApiResponse` envelope with `errorCode: "SYS_002"` (`RATE_LIMIT_EXCEEDED`) and dynamic `retryAfter` calculation.
@@ -140,8 +140,8 @@ Instead of dumping all real-time logic into a massive, unreadable `socket.js` fi
   * Supports granular remote device terminations (`disconnectDevice`, `disconnectOtherDevices`, `disconnectAll`) that emit `session:revoked` events before closing connections.
   * Sockets join personal rooms (`user:<userId>`), global presence rooms (`global_presence`), and device-specific rooms (`user:<userId>:device:<deviceId>`).
 * **Asynchronous Room-Membership Authorization (BOLA Mitigation):** To prevent Broken Object Level Authorization (BOLA) attacks where an authenticated socket attempts to join private conversations by guessing or obtaining conversation IDs, `chatRooms.js` and `groupRooms.js` enforce asynchronous database authorization prior to invoking `socket.join()`:
-  * **Direct Chat Rooms (`join_chat` / `room:join`):** Queries `ChatRepository.isParticipant(chatId, userId)`. If the user is not a participant, `socket.join()` is blocked, and the server emits `chat_error` with `errorCode: "CHAT_006"`.
-  * **Group Chat Rooms (`join_group` / `room:join`):** Queries `GroupRepository.isMember(groupId, userId)`. If the group does not exist, the server emits `group_error` with `errorCode: "GROUP_001"`. If the user is not an active member, `socket.join()` is blocked, and the server emits `group_error` with `errorCode: "GROUP_002"`.
+  * **Direct Chat Rooms (`chatRooms.joinChat` via `join_active_chats`):** Queries `ChatRepository.findChatById(chatId)` and `AccessControl.isChatParticipant(chat, userId)`. If the user is not a participant, `socket.join()` is blocked, and the server emits `chat_error` with `code: "CHAT_006"`.
+  * **Group Chat Rooms (`groupRooms.joinGroup` via `room:join` / `join_active_chats`):** Queries `GroupRepository.findById(groupId)` and `AccessControl.getGroupRole(group, userId)`. If the group does not exist, the server emits `group_error` with `code: "GROUP_001"`. If the user is not an active member, `socket.join()` is blocked, and the server emits `group_error` with `code: "GROUP_002"`.
 * **Event Handlers:** Incoming socket events are routed to dedicated handler files (`messageHandler.js`, `connectionHandler.js`, `disconnectHandler.js`) to keep the codebase modular.
 
 ---
@@ -153,12 +153,13 @@ The SAMVOX media engine is designed to handle heavy file uploads without crashin
 * **Multer Gatekeepers:** Uploads are intercepted by `uploadMiddleware.js`. This layer strictly validates the `mimetype` (preventing malicious executables) and enforces specific file size limits depending on the route (e.g., 8MB for covers, 50MB for videos).
 * **Cloudinary Streaming:** Instead of downloading a massive video into server memory and then uploading it to the cloud, the system uses stream buffers to pipe the data directly to Cloudinary on the fly, keeping server RAM usage flat.
 * **Temporary File Cleanup:** In the event of a failed upload or network drop, orphaned buffer files are caught in a local `uploads/temp` directory. A daily background cron job safely purges these files to protect disk space.
+* **Storage Factory Notice:** `src/storage/storageFactory.js` is deprecated and unused at runtime; uploads stream directly via `multer-storage-cloudinary` in `src/middleware/uploadMiddleware.js`, while deletions are handled asynchronously by `src/services/cloudinaryService.js` via `src/queues/mediaQueue.js`.
 
 ---
 
 ## 8. Three-Tier Maintenance Architecture
 
-The system supports live DevOps intervention without code rollbacks or application redeployments via runtime configuration in `config/features.js` and `envConfig.js`. All maintenance tiers return a standardized `503 Service Unavailable` response along with an RFC 7231 compliant `Retry-After: 300` header.
+The system supports live DevOps intervention without code rollbacks or application redeployments via runtime configuration in `config/features.js` and `envConfig.js`. Maintenance responses return HTTP `503 Service Unavailable` with an RFC 7231 compliant `Retry-After` header (`900` seconds for Tier 1 global maintenance; `300` seconds for Tiers 2–3 and feature-flag blocks).
 
 * **Tier 1 — The Global Sledgehammer (`MAINTENANCE_MODE=true`):** Intercepts *every* incoming request at the `app.js` entry point before hitting router endpoints. Used for critical database migrations or disaster recovery.
 * **Tier 2 — The Module Scalpel (`MAINTENANCE_DISABLED_MODULES="uploads,chat"`):** Intercepts traffic at the route module boundary (e.g., blocking `/api/v1/uploads` or `/api/v1/chats` in `router/index.js`). Keeps non-affected features (e.g., text messaging or profile updates) 100% operational.
@@ -186,8 +187,8 @@ To prevent credential stuffing and dictionary attacks:
 * **Brute-Force Guard:** The system enforces maximum verification attempt limits per OTP code before the record is permanently invalidated (`AUTH_011`).
 
 ### 4. JWT Token Pair & Token Family Theft Detection
-* **Short-Lived Access Tokens:** Signed with `JWT_SECRET` and a 15-minute expiration window to limit exposure if intercepted.
-* **Rotational Refresh Tokens:** Signed with `REFRESH_TOKEN_SECRET` (7-day TTL). Each refresh rotates the refresh token and updates the `tokenFamily` hash.
+* **Short-Lived Access Tokens:** Signed with `JWT_ACCESS_SECRET` and a 15-minute expiration window (`JWT_ACCESS_EXPIRES_IN`) to limit exposure if intercepted.
+* **Rotational Refresh Tokens:** Signed with `JWT_REFRESH_SECRET` (7-day TTL via `JWT_REFRESH_EXPIRES_IN`). Each refresh rotates the refresh token and updates the `tokenFamily` hash.
 * **Theft Detection & Family Revocation:** If an invalidated or reused refresh token is presented, the system detects a potential token replay attack, immediately revoking the entire `tokenFamily` and invalidating all associated hardware sessions (`AUTH_014`).
 * **Token Revocation Cache:** Upon user logout or password changes, active JWT token identifiers are stored in a high-speed revocation cache for their remaining lifetime.
 
@@ -363,7 +364,7 @@ Runs automatically on a scheduled off-peak interval to maintain database health 
 ### 2. Disappearing Messages Cleanup Schedule (`cleanupJob.js`)
 Runs automatically every 10 minutes (`*/10 * * * *`) via `node-cron`:
 * **Expiration Sweeping:** Queries messages where `isDisappearing: true`, `expiresAt <= new Date()`, and `deletedForEveryone: false`, updating them atomically to soft-deleted status.
-* **Bounded Bulk Media Queuing:** Uses `extractMediaPublicIds` (`src/utils/mediaExtractor.js`) to extract Cloudinary `publicId`s from expiring messages in bounded batches. Enqueues `JOBS.DELETE_BULK_MEDIA` to `MediaQueue` so Cloudinary asset destruction runs asynchronously off the main thread without bottlenecking database operations.
+* **Bounded Bulk Media Queuing:** Uses `extractBulkMessagesMedia` (`src/utils/mediaExtractor.js`) to extract Cloudinary `publicId`s from expiring messages in bounded batches. Enqueues `JOBS.DELETE_BULK_MEDIA` to `MediaQueue` so Cloudinary asset destruction runs asynchronously off the main thread without bottlenecking database operations.
 
 ### 3. Weekly System Cleanup (`cleanupJob.js`)
 Runs on a periodic weekly maintenance schedule:
@@ -381,7 +382,7 @@ Runs scheduled background processing to re-engage dormant users:
 ### 5. Asynchronous BullMQ Queues (`/queues`)
 Heavy tasks are offloaded to dedicated BullMQ Redis queues with exponential backoff and retry handling:
 * **`EmailQueue`:** Offloads transactional emails, security alerts, data export download links, and unread notification digest emails (`notificationJob.js`).
-* **`MediaQueue`:** Offloads Cloudinary file deletions (`JOBS.DELETE_AVATAR`, `JOBS.DELETE_GROUP_AVATAR`, `JOBS.DELETE_BULK_MEDIA`). Includes guard clauses (`if (!publicId) return;`) to safely ignore empty avatar strings without throwing Cloudinary 400 errors.
+* **`MediaQueue`:** Offloads Cloudinary file deletions (`JOBS.DELETE_MEDIA`, `JOBS.DELETE_AVATAR`, `JOBS.DELETE_GROUP_AVATAR`, `JOBS.DELETE_BULK_MEDIA`). Includes guard clauses (`if (!publicId) return;`) to safely ignore empty avatar strings without throwing Cloudinary 400 errors.
 * **`NotificationQueue`:** Dispatches background push notifications (@mentions, group invites, role updates) and writes in-app notification records directly to MongoDB.
 * **Local Development Mock Queue:** When Redis is disabled (`redisEnabled = false`), all queue modules fall back to in-memory execution, running database writes directly so developers can test features locally without needing a live Redis server.
 
@@ -461,7 +462,7 @@ The SAMVOX logging subsystem combines structured application-level event logging
 
 The backend implements automated testing using **Jest** and **Supertest** to ensure code reliability, security enforcement, and regression protection:
 
-* **Verification Snapshot:** The test suite currently encompasses **26 test suites** and **303 automated tests** (all passing in the verified baseline).
+* **Suite Organization:** The `tests/` directory contains **32 test files** (**26 unit** suites in `tests/unit/`, **3 integration** suites in `tests/integration/`, and **3 socket** suites in `tests/socket/`).
 * **Test Categorization:**
   * **Unit Tests (`tests/unit/`):** Target isolated business logic across Repositories, Services, DTOs, Mappers, Permissions, Queue Workers, and Socket Handlers without external network dependencies.
   * **Integration Tests (`tests/integration/`):** Exercise the full Express HTTP pipeline across authentication, session management, CSRF enforcement, user relationships, chat containers, group operations, messaging, file uploads, settings, notifications, and health endpoints.

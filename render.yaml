@@ -1,24 +1,17 @@
 services:
-  # The Redis Cache & Queue
-  - type: redis
-    name: chat-redis
-    ipAllowList: []
-    plan: starter
-
-  # The Main API Web Service
+  # The Main API Web Service (Redis is hosted externally on Upstash Singapore)
   - type: web
-    name: chat-api
-    env: node
-    buildCommand: npm install
+    name: samvox-backend
+    runtime: node
+    region: singapore
+    plan: free
+    buildCommand: npm ci --omit=dev
     startCommand: node src/server.js
+    healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
         value: 5000
-      - key: REDIS_URL
-        fromService:
-          type: redis
-          name: chat-redis
-          property: connectionString
-      # Add other keys (MONGO_URI, JWT_SECRET) securely in the Render Dashboard
+      - key: USE_REDIS
+        value: "true"

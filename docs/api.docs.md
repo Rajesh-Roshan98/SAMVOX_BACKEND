@@ -156,6 +156,14 @@ Base URL: `/health` & `/api/v1`
 
 ---
 
+### Get Client Application Configuration
+**Endpoint:** `GET /api/v1/config/client`  
+**Auth Required:** No (Public)  
+**Rate Limit:** Protected via `rateLimitMiddleware("health")`  
+**Description:** Returns public backend operational constants, pagination defaults, upload size/MIME limits, auth/group/chat validation constraints, supported themes/languages, and the canonical `SOCKET_EVENTS` dictionary so clients can synchronize without duplicating constants.
+
+---
+
 ## 1. Authentication & Account Security Engine
 Base URL: `/api/v1/auth`
 
@@ -522,13 +530,22 @@ Base URL: `/api/v1/auth`
 
 ---
 
-### Future Phase 2 & 3 Authentication Features (Feature Flag Protected)
-The following endpoints are wired with global maintenance middleware intercepts and return `503 Service Unavailable` (`errorCode: "SYS_010"`) with `Retry-After: 300` when their respective `.env` flags are `false`:
+### Step-Up Identity Verification & Feature-Flagged Auth Endpoints
 
-* **Google OAuth Login:** `POST /api/v1/auth/google` (Enabled when `ENABLE_OAUTH=true`)
-* **GitHub OAuth Login:** `POST /api/v1/auth/github` (Enabled when `ENABLE_OAUTH=true`)
-* **Enable 2FA:** `POST /api/v1/auth/2fa/enable` (Auth required, enabled when `ENABLE_2FA=true`)
-* **Verify 2FA Code:** `POST /api/v1/auth/2fa/verify` (Enabled when `ENABLE_2FA=true`)
+#### Step-Up Identity Verification (For Sensitive Actions / GDPR Data Export)
+* **Send Step-Up OTP:** `POST /api/v1/auth/send-stepup-otp` — Auth required, `rateLimitMiddleware("otp")`. Sends a verification OTP to the authenticated user's email.
+* **Verify Identity:** `POST /api/v1/auth/verify-identity` — Auth required, `rateLimitMiddleware("auth")`. Validates `{ method, password?, otp? }` and returns a short-lived `verificationToken`.
+
+#### OAuth & Two-Factor Authentication (Feature Flag Protected)
+The following endpoints are guarded by `maintenanceMiddleware.js` and return `503 Service Unavailable` (`errorCode: "SYS_010"`, `Retry-After: 300`) when their respective environment flags (`ENABLE_OAUTH` / `ENABLE_2FA`) are `false`:
+
+* **Google OAuth Redirect Flow:** `GET /api/v1/auth/google/start` and `GET /api/v1/auth/google/callback` (Enabled when `ENABLE_OAUTH=true`)
+* **GitHub OAuth Redirect Flow:** `GET /api/v1/auth/github/start` and `GET /api/v1/auth/github/callback` (Enabled when `ENABLE_OAUTH=true`)
+* **Google OAuth Token/Code Exchange:** `POST /api/v1/auth/google` (Enabled when `ENABLE_OAUTH=true`)
+* **GitHub OAuth Code Exchange:** `POST /api/v1/auth/github` (Enabled when `ENABLE_OAUTH=true`)
+* **Initiate 2FA Setup:** `POST /api/v1/auth/2fa/enable` (Auth required, enabled when `ENABLE_2FA=true`)
+* **Confirm 2FA Setup:** `POST /api/v1/auth/2fa/confirm-enable` (Auth required, enabled when `ENABLE_2FA=true`)
+* **Verify 2FA Login Challenge:** `POST /api/v1/auth/2fa/verify` (Public with `mfaToken` + `otp`, enabled when `ENABLE_2FA=true`)
 * **Disable 2FA:** `POST /api/v1/auth/2fa/disable` (Auth required, enabled when `ENABLE_2FA=true`)
 
 ---

@@ -108,7 +108,7 @@ The technology stack and verified dependency versions from the project:
 | **Validation** | Joi | `^18.2.3` | Request payload schema validation |
 | **Rate Limiting**| express-rate-limit | `^8.5.2` | Route-level request rate limiting |
 | **Logging** | Winston / Morgan | `^3.19.0` / `^1.11.0` | Structured file and console logging |
-| **Email** | Nodemailer | `^9.0.3` | SMTP transactional email transport |
+| **Email** | Nodemailer | `^10.6.4` | SMTP transactional email transport |
 | **Testing** | Jest / Supertest | `^29.7.0` / `^6.3.3` | Test runner, assertions, and HTTP mocking |
 
 ---
@@ -282,15 +282,16 @@ Key configuration categories defined in `.env.example`:
 | :--- | :--- | :--- |
 | **Core Server** | `PORT` | Listening port (Default: `5000`) |
 | | `NODE_ENV` | Environment mode (`development` / `production` / `test`) |
-| | `CLIENT_URL` | Frontend origin for CORS policy (Required in production) |
-| **Databases** | `DB_URL` / `MONGO_URI` | MongoDB connection URI (`DB_URL` consumed at runtime) |
+| | `CLIENT_URL` | Frontend origin(s) for CORS policy (Required in production) |
+| | `SERVER_URL` | Public backend base URL used for OAuth redirect URIs (Required) |
+| **Databases** | `DB_URL` | MongoDB connection URI consumed at runtime |
 | | `REDIS_URL` | Redis connection URL |
 | | `USE_REDIS` | Toggle Redis connection (`true` / `false`) |
 | **Security** | `JWT_ACCESS_SECRET` | Secret key for signing short-lived access tokens |
 | | `JWT_REFRESH_SECRET`| Secret key for signing rotatable refresh tokens |
 | | `JWT_ACCESS_EXPIRES_IN` | Access token lifespan (e.g. `15m`) |
 | | `JWT_REFRESH_EXPIRES_IN`| Refresh token lifespan (e.g. `7d`) |
-| | `ENCRYPTION_KEY` | 64-character secret key for data encryption |
+| | `ENCRYPTION_KEY` | 64-character hex key (32 bytes) for AES-256-GCM encryption |
 | | `CSRF_HMAC_SECRET` | Secret key for HMAC-signed CSRF tokens |
 | **Storage** | `STORAGE_PROVIDER` | Media storage engine (`cloudinary` or `local`) |
 | | `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud account name |
@@ -301,7 +302,16 @@ Key configuration categories defined in `.env.example`:
 | | `FROM_EMAIL` / `FROM_NAME`| Sender identity for outgoing emails |
 | **Feature Flags** | `ENABLE_CACHE` | Master toggle for Redis query caching |
 | | `ENABLE_EMAILS` | Master toggle for email dispatch queues |
-| | `MAINTENANCE_MODE` | Master switch for maintenance mode (503 status) |
+| | `ENABLE_EMAIL_VERIFICATION` | Toggle email verification enforcement |
+| | `ENABLE_PUSH_NOTIFICATIONS` | Toggle push notification queue dispatch |
+| | `ENABLE_2FA` | Toggle Two-Factor Authentication endpoints |
+| | `ENABLE_OAUTH` | Toggle Google and GitHub OAuth endpoints |
+| | `MAINTENANCE_MODE` | Tier 1 global maintenance switch (`503` status) |
+| | `MAINTENANCE_DISABLED_MODULES` | Tier 2 comma-separated module blocklist |
+| | `MAINTENANCE_DISABLED_ENDPOINTS` | Tier 3 `METHOD:/path` endpoint blocklist |
+| **Social OAuth** | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth 2.0 credentials (when `ENABLE_OAUTH=true`) |
+| | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub OAuth credentials (when `ENABLE_OAUTH=true`) |
+| | `OAUTH_REDIRECT_URI` | Optional explicit OAuth callback URL override |
 
 > [!CAUTION]
 > Never commit actual `.env` files or credentials to version control. Always store production secrets in secure key vaults or hosting provider environment variable managers.
@@ -328,8 +338,9 @@ SAMVOX Backend exposes a versioned REST API mounted under `/api/v1`.
 ### Core Endpoints Overview
 
 - **Health Check:** `GET /health` — Public status check endpoint for load balancers.
+- **Client Config:** `GET /api/v1/config/client` — Public operational constants, upload limits, and socket event dictionary.
 - **CSRF Token:** `GET /api/v1/csrf-token` — Public bootstrap endpoint to retrieve an initial CSRF token.
-- **Authentication:** `/api/v1/auth` — Registration, OTP verification, login, refresh token, password reset, and logout.
+- **Authentication:** `/api/v1/auth` — Registration, OTP verification, login, refresh token, password reset, logout, step-up identity verification, OAuth (Google/GitHub), and 2FA management.
 - **Users:** `/api/v1/users` — User search, directory lookup, and profile inspection.
 - **Profiles:** `/api/v1/profile` — Authenticated user profile updates and status management.
 - **Direct Chats:** `/api/v1/chats` — Conversation initialization, message retrieval, and chat listing.
@@ -350,15 +361,15 @@ SAMVOX Backend exposes a versioned REST API mounted under `/api/v1`.
 
 The real-time engine handles bidirectional communication over WebSockets with built-in connection authentication and anti-abuse safeguards:
 
-- **Connection Pipeline:** Clients connect via `/socket.io/` supplying a valid JWT access token in the connection handshake.
-- **Session Verification:** Verifies the user's active database session and checks token revocation in memory before granting connection.
-- **BOLA Room Authorization:** Restricts room subscription (`join_chat`, `join_group`) to verified conversation participants.
+- **Connection Pipeline:** Clients connect via `/socket.io/` supplying a valid JWT access token in the connection handshake (`auth.token`).
+- **Session Verification:** Verifies the user's active database session and checks token revocation before granting connection.
+- **BOLA Room Authorization:** Restricts room subscription (`room:join`, `join_active_chats`) to verified conversation participants.
 - **Key Real-Time Events:**
-  - `send_message` / `receive_message`: Instant message transmission and receipt.
-  - `typing_start` / `typing_stop`: Real-time typing awareness indicators.
-  - `message_read`: Real-time read receipt updates.
-  - `user_online` / `user_offline`: Global presence updates.
-  - `chat_error` / `group_error`: Structured error events for client alerting.
+  - `message:send` / `message:receive`: Instant message transmission and receipt.
+  - `typing:start` / `typing:stop`: Real-time typing awareness indicators.
+  - `message:seen` / `message:delivered`: Real-time read and delivery receipt updates.
+  - `user:online` / `user:offline`: Global presence updates.
+  - `chat_error` / `group_error` / `socket:rate_limited`: Structured error events for client alerting.
 
 > For complete event dictionaries, payloads, and architectural flows, see [docs/socket.docs.md](docs/socket.docs.md).
 

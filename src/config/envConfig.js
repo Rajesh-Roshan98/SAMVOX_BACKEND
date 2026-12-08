@@ -11,6 +11,7 @@ const envConfig = {
   isDevelopment: nodeEnv === "development",
   isTest: nodeEnv === "test",
   clientUrl: process.env.CLIENT_URL,
+  serverUrl: process.env.SERVER_URL,
   appVersion: process.env.npm_package_version,
   
   // Databases & Cache
@@ -52,7 +53,9 @@ const envConfig = {
     googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
     githubClientId: process.env.GITHUB_CLIENT_ID || "",
     githubClientSecret: process.env.GITHUB_CLIENT_SECRET || "",
-    redirectUri: process.env.OAUTH_REDIRECT_URI || `${process.env.CLIENT_URL || "http://localhost:5173"}/login`,
+    redirectUri:
+      process.env.OAUTH_REDIRECT_URI ||
+      (process.env.SERVER_URL ? `${process.env.SERVER_URL.replace(/\/+$/, "")}/api/v1/auth/google/callback` : ""),
   },
 
   // Application Feature Flags
