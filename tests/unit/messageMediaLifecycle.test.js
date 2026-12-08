@@ -2,6 +2,8 @@ const mongoose = require("mongoose");
 const Message = require("../../src/models/Message");
 const MessageService = require("../../src/services/messageService");
 const MessageRepository = require("../../src/repositories/messageRepository");
+const ChatRepository = require("../../src/repositories/chatRepository");
+const GroupRepository = require("../../src/repositories/groupRepository");
 const CacheService = require("../../src/services/cacheService");
 const { mediaQueue } = require("../../src/queues/mediaQueue");
 const { JOBS, STATUS_CODES, EVENT_CONSTANTS } = require("../../src/constants");
@@ -147,6 +149,10 @@ describe("Phase 4: Message Media Lifecycle & Disappearing Message Cleanup", () =
         };
 
         MessageRepository.getMessageById.mockResolvedValueOnce(mockMessage);
+        ChatRepository.findChatById.mockResolvedValueOnce({
+          _id: mockTargetId,
+          participants: [{ userId: mockSenderId }],
+        });
         MessageRepository.softDeleteMessage.mockResolvedValueOnce({
           ...mockMessage,
           deletedForUsers: [mockSenderId],
@@ -172,6 +178,10 @@ describe("Phase 4: Message Media Lifecycle & Disappearing Message Cleanup", () =
         };
 
         MessageRepository.getMessageById.mockResolvedValueOnce(mockMessage);
+        ChatRepository.findChatById.mockResolvedValueOnce({
+          _id: mockTargetId,
+          participants: [{ userId: mockSenderId }],
+        });
         MessageRepository.softDeleteMessage.mockResolvedValueOnce({
           ...mockMessage,
           deletedForEveryone: true,
@@ -207,6 +217,12 @@ describe("Phase 4: Message Media Lifecycle & Disappearing Message Cleanup", () =
         };
 
         MessageRepository.getMessageById.mockResolvedValueOnce(mockMessage);
+        GroupRepository.findById.mockResolvedValueOnce({
+          _id: mockTargetId,
+          creator: mockSenderId,
+          admins: [mockSenderId],
+          members: [{ user: mockSenderId, role: "creator" }],
+        });
         MessageRepository.softDeleteMessage.mockResolvedValueOnce({
           ...mockMessage,
           deletedForEveryone: true,
@@ -235,6 +251,10 @@ describe("Phase 4: Message Media Lifecycle & Disappearing Message Cleanup", () =
         };
 
         MessageRepository.getMessageById.mockResolvedValueOnce(mockMessage);
+        ChatRepository.findChatById.mockResolvedValueOnce({
+          _id: mockTargetId,
+          participants: [{ userId: mockSenderId }],
+        });
         MessageRepository.softDeleteMessage.mockResolvedValueOnce({
           ...mockMessage,
           deletedForEveryone: true,

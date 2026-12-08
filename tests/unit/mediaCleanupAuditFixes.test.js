@@ -55,7 +55,7 @@ describe("Media Cleanup Audit Fixes Suite", () => {
         expect(mediaQueue.add).not.toHaveBeenCalled();
       });
 
-      it("should extract public ID from Cloudinary URL when URL string is passed", async () => {
+      it("should NOT trust untrusted publicId from a raw URL string (only Multer uploads)", async () => {
         const url = "https://res.cloudinary.com/demo/image/upload/v1612345/chat_avatars/user-abc-456.jpg";
 
         UserRepository.findById.mockResolvedValueOnce({
@@ -67,14 +67,13 @@ describe("Media Cleanup Audit Fixes Suite", () => {
         UserRepository.updateUser.mockResolvedValueOnce({
           _id: mockUserId,
           avatar: url,
-          avatarPublicId: "chat_avatars/user-abc-456",
+          avatarPublicId: "",
         });
 
         await UploadService.uploadAvatar(mockUserId, url);
 
         expect(UserRepository.updateUser).toHaveBeenCalledWith(mockUserId, {
           avatar: url,
-          avatarPublicId: "chat_avatars/user-abc-456",
         });
       });
 

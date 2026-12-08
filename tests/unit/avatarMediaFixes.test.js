@@ -217,7 +217,7 @@ describe("Phase 3: Avatar & Group Media Bug Fixes", () => {
 
       expect(GroupRepository.updateGroup).toHaveBeenCalledWith(mockGroupId, {
         avatar: "https://res.cloudinary.com/custom/group-icon.png",
-        avatarPublicId: "group_avatars/custom-icon",
+        avatarPublicId: "",
       });
       expect(response.url).toBe("https://res.cloudinary.com/custom/group-icon.png");
     });

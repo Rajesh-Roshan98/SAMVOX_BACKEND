@@ -1,3 +1,8 @@
+jest.mock("../../src/config/envConfig", () => ({
+  ...jest.requireActual("../../src/config/envConfig"),
+  redisEnabled: false,
+}));
+
 const cloudinary = require("../../src/config/cloudinaryConfig");
 const CloudinaryService = require("../../src/services/cloudinaryService");
 const { mediaQueue } = require("../../src/queues/mediaQueue");

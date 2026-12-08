@@ -20,6 +20,14 @@ jest.mock("../../src/models/Message", () => ({
 jest.mock("../../src/repositories/messageRepository");
 jest.mock("../../src/repositories/chatRepository");
 jest.mock("../../src/repositories/groupRepository");
+jest.mock("../../src/repositories/userRepository", () => ({
+  findById: jest.fn().mockResolvedValue({
+    _id: "507f1f77bcf86cd799439011",
+    isActive: true,
+    isDeleted: false,
+    blockedUsers: [],
+  }),
+}));
 jest.mock("../../src/repositories/settingsRepository", () => ({
   findByUserId: jest.fn().mockResolvedValue({
     privacy: { readReceipts: true },
@@ -27,6 +35,7 @@ jest.mock("../../src/repositories/settingsRepository", () => ({
 }));
 jest.mock("../../src/services/cacheService", () => ({
   clearChatCacheO1: jest.fn().mockResolvedValue(true),
+  getChatCacheVersion: jest.fn().mockResolvedValue(1),
   getChatMessageCache: jest.fn().mockResolvedValue(null),
   setChatMessageCache: jest.fn().mockResolvedValue(true),
   checkSocketSeenLimit: jest.fn().mockResolvedValue(true),

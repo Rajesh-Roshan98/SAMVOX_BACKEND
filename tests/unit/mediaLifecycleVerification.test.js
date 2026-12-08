@@ -1,3 +1,8 @@
+jest.mock("../../src/config/envConfig", () => ({
+  ...jest.requireActual("../../src/config/envConfig"),
+  redisEnabled: false,
+}));
+
 const mongoose = require("mongoose");
 const cloudinary = require("../../src/config/cloudinaryConfig");
 const CloudinaryService = require("../../src/services/cloudinaryService");
@@ -32,7 +37,13 @@ jest.mock("../../src/repositories/chatRepository", () => ({
   findById: jest.fn(),
 }));
 jest.mock("../../src/repositories/groupRepository");
-jest.mock("../../src/services/cacheService");
+jest.mock("../../src/services/cacheService", () => ({
+  verifyUploadOwner: jest.fn().mockResolvedValue(true),
+  clearChatCacheO1: jest.fn().mockResolvedValue(true),
+  getChatCacheVersion: jest.fn().mockResolvedValue(1),
+  getChatMessageCache: jest.fn().mockResolvedValue(null),
+  setChatMessageCache: jest.fn().mockResolvedValue(true),
+}));
 jest.mock("../../src/events/eventBus", () => ({
   emit: jest.fn(),
 }));
@@ -58,8 +69,8 @@ describe("Phase 5: Media Lifecycle & Production Verification Suite", () => {
 
       // Step 1: Upload simulation (Multer output)
       const multerFile = {
-        path: "https://res.cloudinary.com/test-cloud/image/upload/v1/chat_attachments/media-usr1-1001.jpg",
-        filename: "chat_attachments/media-usr1-1001",
+        path: "https://res.cloudinary.com/test-cloud/image/upload/v1/samvox/attachments/media-usr1-1001.jpg",
+        filename: "samvox/attachments/media-usr1-1001",
         mimetype: "image/jpeg",
         size: 1048576,
         originalname: "photo.jpg",
@@ -69,7 +80,7 @@ describe("Phase 5: Media Lifecycle & Production Verification Suite", () => {
       const uploadResponse = UploadMapper.toUploadResponse(mediaAttachmentDto);
 
       expect(uploadResponse.url).toBe(multerFile.path);
-      expect(uploadResponse.publicId).toBe("chat_attachments/media-usr1-1001");
+      expect(uploadResponse.publicId).toBe("samvox/attachments/media-usr1-1001");
       expect(uploadResponse.resourceType).toBe("image");
       expect(uploadResponse.fileName).toBe("photo.jpg");
       expect(uploadResponse.mimeType).toBe("image/jpeg");
@@ -109,7 +120,7 @@ describe("Phase 5: Media Lifecycle & Production Verification Suite", () => {
 
       expect(createdMessage.mediaUrl).toBe(uploadResponse.url);
       expect(createdMessage.mediaDetails).toBeDefined();
-      expect(createdMessage.mediaDetails.publicId).toBe("chat_attachments/media-usr1-1001");
+      expect(createdMessage.mediaDetails.publicId).toBe("samvox/attachments/media-usr1-1001");
       expect(createdMessage.mediaDetails.resourceType).toBe("image");
       expect(createdMessage.mediaDetails.fileName).toBe("photo.jpg");
       expect(createdMessage.mediaDetails.size).toBe(1048576);
@@ -123,22 +134,22 @@ describe("Phase 5: Media Lifecycle & Production Verification Suite", () => {
       // Step 1: Multiple Multer files
       const multerFiles = [
         {
-          path: "https://res.cloudinary.com/test-cloud/image/upload/v1/chat_attachments/bulk-usr-1.jpg",
-          filename: "chat_attachments/bulk-usr-1",
+          path: "https://res.cloudinary.com/test-cloud/image/upload/v1/samvox/attachments/bulk-usr-1.jpg",
+          filename: "samvox/attachments/bulk-usr-1",
           mimetype: "image/png",
           size: 200000,
           originalname: "image1.png",
         },
         {
-          path: "https://res.cloudinary.com/test-cloud/video/upload/v1/chat_attachments/bulk-usr-2.mp4",
-          filename: "chat_attachments/bulk-usr-2",
+          path: "https://res.cloudinary.com/test-cloud/video/upload/v1/samvox/attachments/bulk-usr-2.mp4",
+          filename: "samvox/attachments/bulk-usr-2",
           mimetype: "video/mp4",
           size: 5000000,
           originalname: "clip.mp4",
         },
         {
-          path: "https://res.cloudinary.com/test-cloud/raw/upload/v1/chat_documents/bulk-usr-3.pdf",
-          filename: "chat_documents/bulk-usr-3",
+          path: "https://res.cloudinary.com/test-cloud/raw/upload/v1/samvox/documents/bulk-usr-3.pdf",
+          filename: "samvox/documents/bulk-usr-3",
           mimetype: "application/pdf",
           size: 800000,
           originalname: "doc.pdf",
@@ -151,11 +162,11 @@ describe("Phase 5: Media Lifecycle & Production Verification Suite", () => {
       });
 
       expect(attachments).toHaveLength(3);
-      expect(attachments[0].publicId).toBe("chat_attachments/bulk-usr-1");
+      expect(attachments[0].publicId).toBe("samvox/attachments/bulk-usr-1");
       expect(attachments[0].resourceType).toBe("image");
-      expect(attachments[1].publicId).toBe("chat_attachments/bulk-usr-2");
+      expect(attachments[1].publicId).toBe("samvox/attachments/bulk-usr-2");
       expect(attachments[1].resourceType).toBe("video");
-      expect(attachments[2].publicId).toBe("chat_documents/bulk-usr-3");
+      expect(attachments[2].publicId).toBe("samvox/documents/bulk-usr-3");
       expect(attachments[2].resourceType).toBe("raw");
 
       // Step 2: Message creation with multiple attachments
@@ -179,11 +190,11 @@ describe("Phase 5: Media Lifecycle & Production Verification Suite", () => {
       });
 
       expect(createdMessage.attachments).toHaveLength(3);
-      expect(createdMessage.attachments[0].publicId).toBe("chat_attachments/bulk-usr-1");
+      expect(createdMessage.attachments[0].publicId).toBe("samvox/attachments/bulk-usr-1");
       expect(createdMessage.attachments[0].resourceType).toBe("image");
-      expect(createdMessage.attachments[1].publicId).toBe("chat_attachments/bulk-usr-2");
+      expect(createdMessage.attachments[1].publicId).toBe("samvox/attachments/bulk-usr-2");
       expect(createdMessage.attachments[1].resourceType).toBe("video");
-      expect(createdMessage.attachments[2].publicId).toBe("chat_documents/bulk-usr-3");
+      expect(createdMessage.attachments[2].publicId).toBe("samvox/documents/bulk-usr-3");
       expect(createdMessage.attachments[2].resourceType).toBe("raw");
     });
   });
@@ -212,6 +223,10 @@ describe("Phase 5: Media Lifecycle & Production Verification Suite", () => {
       };
 
       MessageRepository.getMessageById.mockResolvedValueOnce(existingMessage);
+      ChatRepository.findChatById.mockResolvedValueOnce({
+        _id: existingMessage.targetId,
+        participants: [{ userId: senderId }, { userId: otherUserId }],
+      });
       MessageRepository.softDeleteMessage.mockResolvedValueOnce({
         ...existingMessage,
         deletedForUsers: [otherUserId],
@@ -245,6 +260,10 @@ describe("Phase 5: Media Lifecycle & Production Verification Suite", () => {
       };
 
       MessageRepository.getMessageById.mockResolvedValueOnce(existingMessage);
+      ChatRepository.findChatById.mockResolvedValueOnce({
+        _id: existingMessage.targetId,
+        participants: [{ userId: senderId }, { userId: otherUserId }],
+      });
       MessageRepository.softDeleteMessage.mockResolvedValueOnce({
         ...existingMessage,
         deletedForEveryone: true,
@@ -555,7 +574,7 @@ describe("Phase 5: Media Lifecycle & Production Verification Suite", () => {
         publicId: "chat_attachments/test",
       });
 
-      // Directly invoke mock queue handler
+      // Directly invoke in-process mock queue handler
       const { mediaQueue: realOrMockQueue } = jest.requireActual("../../src/queues/mediaQueue");
       
       const res = await realOrMockQueue.add(JOBS.DELETE_MEDIA, {
