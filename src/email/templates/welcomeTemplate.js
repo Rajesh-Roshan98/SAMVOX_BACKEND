@@ -1,3 +1,5 @@
+const { FONT_SANS, getClientBaseUrl, escapeHtml, renderButton, renderEmailLayout } = require("./emailLayout");
+
 /**
  * Generates an HTML welcome email template for newly registered users.
  *
@@ -7,31 +9,46 @@
  */
 const welcomeTemplate = ({ name }) => {
   const subject = `Welcome to SAMVOX, ${name}!`;
+  const clientBaseUrl = getClientBaseUrl();
+  const safeName = escapeHtml(name || "there");
 
-  const html = `
-<!DOCTYPE html>
-<html>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f9fafb; margin: 0; padding: 40px 0;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
-    <div style="padding: 40px;">
-      <h1 style="color: #111827; font-size: 24px; font-weight: 600; margin-top: 0;">Welcome, ${name}!</h1>
-      <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-        We are thrilled to have you on board. Your account has been successfully created, and you are ready to start connecting with your team on SAMVOX.
-      </p>
-      <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-        If you have any questions or need assistance setting up your profile, our support team is always here to help.
-      </p>
-      <div style="margin-top: 32px;">
-        <a href="${process.env.CLIENT_URL}/login" style="background-color: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 500; display: inline-block;">Log In to Your Account</a>
-      </div>
-    </div>
-    <div style="background-color: #f3f4f6; padding: 20px 40px; text-align: center;">
-      <p style="color: #6b7280; font-size: 14px; margin: 0;">&copy; ${new Date().getFullYear()} SAMVOX &mdash; Where Conversations Connect. All rights reserved.</p>
-    </div>
-  </div>
-</body>
-</html>
-`;
+  const bodyHtml = `
+    <p style="margin: 0 0 16px 0; font-family: ${FONT_SANS}; font-size: 15px; line-height: 1.6; color: #475569;">
+      Hi <strong style="color: #0f172a;">${safeName}</strong>,
+    </p>
+    <p style="margin: 0 0 20px 0; font-family: ${FONT_SANS}; font-size: 15px; line-height: 1.6; color: #475569;">
+      Your SAMVOX account is ready. You can now start direct conversations, collaborate in group channels, share media, and manage your active devices from one place.
+    </p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; margin: 20px 0;">
+      <tr>
+        <td style="padding: 18px 20px;">
+          <div style="font-family: ${FONT_SANS}; font-size: 13px; font-weight: 700; color: #0f172a; margin-bottom: 10px;">
+            Getting started on SAMVOX
+          </div>
+          <p style="margin: 0 0 8px 0; font-family: ${FONT_SANS}; font-size: 13px; line-height: 1.5; color: #475569;">
+            <strong style="color: #0d9488;">1. Complete your profile:</strong> Add a display name and avatar so contacts recognize you.
+          </p>
+          <p style="margin: 0 0 8px 0; font-family: ${FONT_SANS}; font-size: 13px; line-height: 1.5; color: #475569;">
+            <strong style="color: #0d9488;">2. Start a conversation:</strong> Search for teammates or create a group workspace.
+          </p>
+          <p style="margin: 0; font-family: ${FONT_SANS}; font-size: 13px; line-height: 1.5; color: #475569;">
+            <strong style="color: #0d9488;">3. Review your security:</strong> Enable Two-Factor Authentication anytime in Settings.
+          </p>
+        </td>
+      </tr>
+    </table>
+
+    ${renderButton({ href: `${clientBaseUrl}/login`, label: "Open SAMVOX", variant: "teal" })}`;
+
+  const html = renderEmailLayout({
+    title: subject,
+    preheader: `Welcome to SAMVOX, ${name}! Your account is active and ready.`,
+    categoryBadge: "Welcome",
+    badgeTone: "teal",
+    heading: `Welcome to SAMVOX, ${name || "there"}!`,
+    bodyHtml,
+  });
 
   return { subject, html };
 };

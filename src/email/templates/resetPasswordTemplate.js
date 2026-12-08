@@ -1,3 +1,5 @@
+const { FONT_SANS, FONT_MONO, escapeHtml, renderButton, renderEmailLayout } = require("./emailLayout");
+
 /**
  * Generates an HTML email template for password reset requests.
  *
@@ -8,38 +10,54 @@
  */
 const resetPasswordTemplate = ({ otp, resetLink }) => {
   const subject = "Reset Your SAMVOX Password";
+  const safeOtp = escapeHtml(otp);
+  const safeResetLink = escapeHtml(resetLink);
 
-  const html = `
-<!DOCTYPE html>
-<html>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f9fafb; margin: 0; padding: 40px 0;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
-    <div style="padding: 40px;">
-      <h2 style="color: #111827; font-size: 20px; font-weight: 600; margin-top: 0;">Password Reset Request</h2>
-      <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-        We received a request to reset the password associated with your SAMVOX account. You can use the OTP code below or click the direct reset button to proceed.
-      </p>
-      
-      <div style="background-color: #f3f4f6; padding: 20px; text-align: center; border-radius: 6px; margin: 24px 0;">
-        <p style="color: #4b5563; font-size: 14px; margin: 0 0 8px 0;">Your Verification OTP</p>
-        <span style="font-size: 28px; font-weight: 700; color: #111827; letter-spacing: 4px;">${otp}</span>
-      </div>
+  const bodyHtml = `
+    <p style="margin: 0 0 16px 0; font-family: ${FONT_SANS}; font-size: 15px; line-height: 1.6; color: #475569;">
+      We received a request to reset the password for your SAMVOX account. Click the button below or enter the verification code on the password reset page to continue.
+    </p>
 
-      <div style="margin: 32px 0; text-align: center;">
-        <a href="${resetLink}" style="background-color: #111827; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 500; display: inline-block;">Reset Password</a>
-      </div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 24px 0;">
+      <tr>
+        <td align="center" style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; padding: 22px 16px;">
+          <div style="font-family: ${FONT_SANS}; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; margin-bottom: 8px;">
+            Verification OTP
+          </div>
+          <div class="otp-code" style="font-family: ${FONT_MONO}; font-size: 30px; font-weight: 700; letter-spacing: 6px; color: #0d9488; line-height: 1.2; word-break: break-all;">
+            ${safeOtp}
+          </div>
+        </td>
+      </tr>
+    </table>
 
-      <p style="color: #6b7280; font-size: 14px; margin: 0;">
-        If you did not request a password reset, you can safely ignore this email. Your password will remain unchanged.
-      </p>
-    </div>
-    <div style="background-color: #f3f4f6; padding: 20px 40px; text-align: center;">
-      <p style="color: #6b7280; font-size: 14px; margin: 0;">&copy; ${new Date().getFullYear()} SAMVOX &mdash; Where Conversations Connect. All rights reserved.</p>
-    </div>
-  </div>
-</body>
-</html>
-`;
+    ${renderButton({ href: resetLink, label: "Reset Password", variant: "teal" })}
+
+    <p style="margin: 22px 0 8px 0; font-family: ${FONT_SANS}; font-size: 12px; line-height: 1.5; color: #64748b; text-align: center;">
+      If the button doesn&apos;t work, copy and paste this link into your browser:
+    </p>
+    <p style="margin: 0 0 22px 0; font-family: ${FONT_MONO}; font-size: 12px; line-height: 1.5; color: #0d9488; word-break: break-all; text-align: center;">
+      ${safeResetLink}
+    </p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td style="background-color: #fef3c7; border: 1px solid #fde68a; border-radius: 8px; padding: 14px 16px;">
+          <p style="margin: 0; font-family: ${FONT_SANS}; font-size: 13px; line-height: 1.5; color: #92400e;">
+            <strong>Didn&apos;t request a password reset?</strong> You can safely ignore this email. Your current password will remain unchanged.
+          </p>
+        </td>
+      </tr>
+    </table>`;
+
+  const html = renderEmailLayout({
+    title: subject,
+    preheader: "Use your verification code or secure link to reset your SAMVOX password.",
+    categoryBadge: "Password Recovery",
+    badgeTone: "indigo",
+    heading: "Reset Your Password",
+    bodyHtml,
+  });
 
   return { subject, html };
 };

@@ -1,4 +1,4 @@
-const SanitizeData = require("../../utils/sanitizeData");
+const { FONT_SANS, FONT_MONO, escapeHtml, renderButton, renderEmailLayout } = require("./emailLayout");
 
 /**
  * Generates an HTML email template notifying a user that their account data archive is ready to download.
@@ -20,53 +20,69 @@ const dataExportTemplate = ({
 }) => {
   const subject = "SAMVOX: Your Data Export is Ready";
   const upperFormat = String(format || "json").toUpperCase();
-  const safeName = SanitizeData.escapeHtml(name || "SAMVOX User");
-  const safeFileName = SanitizeData.escapeHtml(fileName || `samvox-data-export.${format}`);
+  const safeName = escapeHtml(name || "SAMVOX User");
+  const safeFileName = escapeHtml(fileName || `samvox-data-export.${format}`);
   const validityHours = Number(expiresInHours) > 0 ? Number(expiresInHours) : 24;
 
   const actionBlock = downloadUrl
-    ? `<div style="margin: 32px 0; text-align: center;">
-        <a href="${downloadUrl}" style="background-color: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 500; display: inline-block;">Download Data Archive (${upperFormat})</a>
-        <p style="margin: 12px 0 0 0; color: #b45309; font-size: 13px; line-height: 1.5;">
-          <strong>Link Validity:</strong> For your privacy, this download link will remain active for <strong>${validityHours} hours</strong>, after which the archive is automatically and permanently deleted from our servers.
-        </p>
-      </div>`
-    : `<div style="background-color: #eff6ff; border: 1px solid #bfdbfe; padding: 16px; border-radius: 6px; margin: 24px 0;">
-        <p style="margin: 0; color: #1e40af; font-size: 14px; line-height: 1.5;">
-          <strong>Attached File:</strong> <code>${safeFileName}</code> (${upperFormat} format) is attached directly to this email.
-        </p>
-      </div>`;
+    ? `${renderButton({ href: downloadUrl, label: `Download Data Archive (${upperFormat})`, variant: "teal" })}
+       <p style="margin: 18px 0 8px 0; font-family: ${FONT_SANS}; font-size: 12px; line-height: 1.5; color: #64748b; text-align: center;">
+         If the button doesn&apos;t work, copy and paste this download link:
+       </p>
+       <p style="margin: 0 0 18px 0; font-family: ${FONT_MONO}; font-size: 12px; line-height: 1.5; color: #0d9488; word-break: break-all; text-align: center;">
+         ${escapeHtml(downloadUrl)}
+       </p>
+       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px 0;">
+         <tr>
+           <td style="background-color: #fef3c7; border: 1px solid #fde68a; border-radius: 8px; padding: 14px 16px;">
+             <p style="margin: 0; font-family: ${FONT_SANS}; font-size: 13px; line-height: 1.5; color: #92400e;">
+               <strong>Link Validity:</strong> For your privacy, this download link stays active for <strong>${validityHours} hours</strong>, after which the archive is automatically deleted from our servers.
+             </p>
+           </td>
+         </tr>
+       </table>`
+    : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 20px 0;">
+         <tr>
+           <td style="background-color: #e0f2fe; border: 1px solid #bae6fd; border-radius: 8px; padding: 14px 16px;">
+             <p style="margin: 0; font-family: ${FONT_SANS}; font-size: 14px; line-height: 1.5; color: #075985;">
+               <strong>Attached File:</strong> <span style="font-family: ${FONT_MONO};">${safeFileName}</span> (${escapeHtml(upperFormat)} format) is attached directly to this email.
+             </p>
+           </td>
+         </tr>
+       </table>`;
 
-  const html = `
-<!DOCTYPE html>
-<html>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f9fafb; margin: 0; padding: 40px 0;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
-    <div style="padding: 40px;">
-      <h2 style="color: #111827; font-size: 20px; font-weight: 600; margin-top: 0;">Hi ${safeName}, Your Account Data Export Is Ready</h2>
-      <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-        You recently requested a GDPR export of your personal profile, workspace settings, active sessions, groups, and messages from SAMVOX.
-      </p>
-      
-      <div style="background-color: #f3f4f6; border: 1px solid #e5e7eb; padding: 20px; border-radius: 6px; margin: 24px 0;">
-        <p style="margin: 0; color: #374151; font-size: 14px; line-height: 1.5;">
-          <strong>Security Notice:</strong> This archive contains sensitive personal records (excluding passwords and secret tokens). Please store it in a secure location.
-        </p>
-      </div>
+  const bodyHtml = `
+    <p style="margin: 0 0 16px 0; font-family: ${FONT_SANS}; font-size: 15px; line-height: 1.6; color: #475569;">
+      Hi <strong style="color: #0f172a;">${safeName}</strong>,
+    </p>
+    <p style="margin: 0 0 20px 0; font-family: ${FONT_SANS}; font-size: 15px; line-height: 1.6; color: #475569;">
+      Your requested GDPR data export (<strong style="color: #0f172a;">${escapeHtml(upperFormat)}</strong>) containing your profile, settings, active sessions, groups, and message history is ready.
+    </p>
 
-      ${actionBlock}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; margin: 20px 0;">
+      <tr>
+        <td style="padding: 16px 20px;">
+          <p style="margin: 0; font-family: ${FONT_SANS}; font-size: 13px; line-height: 1.5; color: #475569;">
+            <strong style="color: #0f172a;">Security Notice:</strong> This archive contains personal account records (excluding passwords and secret tokens). Please store it in a secure location.
+          </p>
+        </td>
+      </tr>
+    </table>
 
-      <p style="color: #6b7280; font-size: 14px; margin: 0;">
-        If you did not initiate this export request, please contact our security support team immediately to safeguard your account.
-      </p>
-    </div>
-    <div style="background-color: #f3f4f6; padding: 20px 40px; text-align: center;">
-      <p style="color: #6b7280; font-size: 14px; margin: 0;">&copy; ${new Date().getFullYear()} SAMVOX &mdash; Where Conversations Connect. All rights reserved.</p>
-    </div>
-  </div>
-</body>
-</html>
-`;
+    ${actionBlock}
+
+    <p style="margin: 0; font-family: ${FONT_SANS}; font-size: 13px; line-height: 1.5; color: #64748b;">
+      If you did not request this export, please change your password immediately and review your active sessions.
+    </p>`;
+
+  const html = renderEmailLayout({
+    title: subject,
+    preheader: `Your SAMVOX data export (${upperFormat}) is ready.`,
+    categoryBadge: "Data Export",
+    badgeTone: "teal",
+    heading: "Your Account Data Export Is Ready",
+    bodyHtml,
+  });
 
   return { subject, html };
 };

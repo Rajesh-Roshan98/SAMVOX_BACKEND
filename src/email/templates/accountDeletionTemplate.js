@@ -1,3 +1,5 @@
+const { FONT_SANS, getClientBaseUrl, escapeHtml, renderButton, renderEmailLayout } = require("./emailLayout");
+
 /**
  * Generates an HTML email template for scheduled account deletion with a grace period.
  *
@@ -8,6 +10,7 @@
  */
 const accountDeletionTemplate = ({ deletionExpiresAt, reason }) => {
   const subject = "SAMVOX Account Deletion Scheduled";
+  const clientBaseUrl = getClientBaseUrl();
 
   const formattedExpiration = deletionExpiresAt
     ? new Date(deletionExpiresAt).toLocaleDateString("en-US", {
@@ -17,45 +20,48 @@ const accountDeletionTemplate = ({ deletionExpiresAt, reason }) => {
       })
     : "30 days from now";
 
-  const html = `
-<!DOCTYPE html>
-<html>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f9fafb; margin: 0; padding: 40px 0;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
-    <div style="padding: 40px;">
-      <h2 style="color: #111827; font-size: 20px; font-weight: 600; margin-top: 0;">Account Deletion Scheduled</h2>
-      <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-        Your SAMVOX account has been scheduled for permanent deletion. You have entered a 30-day grace period.
-      </p>
-      
-      <div style="background-color: #fef2f2; border: 1px solid #fee2e2; padding: 20px; border-radius: 6px; margin: 24px 0;">
-        <p style="margin: 0 0 8px 0; color: #991b1b; font-size: 15px;"><strong>Permanent Deletion Date:</strong> ${formattedExpiration}</p>
-        ${
-          reason
-            ? `<p style="margin: 0; color: #7f1d1d; font-size: 14px;"><strong>Reason Provided:</strong> ${reason}</p>`
-            : ""
-        }
-      </div>
+  const safeExpiration = escapeHtml(formattedExpiration);
+  const safeReason = reason ? escapeHtml(reason) : "";
 
-      <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">
-        If you changed your mind, you can cancel this request at any time before the expiration date by simply logging back into your SAMVOX account.
-      </p>
+  const bodyHtml = `
+    <p style="margin: 0 0 16px 0; font-family: ${FONT_SANS}; font-size: 15px; line-height: 1.6; color: #475569;">
+      Your SAMVOX account has been scheduled for permanent deletion and is now in a <strong style="color: #0f172a;">30-day grace period</strong>.
+    </p>
 
-      <p style="color: #6b7280; font-size: 14px; line-height: 1.6;">
-        After <strong>${formattedExpiration}</strong>, your account, messages, media, and profile data will be permanently wiped from our systems and cannot be recovered.
-      </p>
-      
-      <div style="margin-top: 32px;">
-        <a href="${process.env.CLIENT_URL || "#"}/login" style="background-color: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 500; display: inline-block;">Log In to Cancel Deletion</a>
-      </div>
-    </div>
-    <div style="background-color: #f3f4f6; padding: 20px 40px; text-align: center;">
-      <p style="color: #6b7280; font-size: 14px; margin: 0;">&copy; ${new Date().getFullYear()} SAMVOX &mdash; Where Conversations Connect. All rights reserved.</p>
-    </div>
-  </div>
-</body>
-</html>
-`;
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #fee2e2; border: 1px solid #fecaca; border-radius: 10px; margin: 20px 0;">
+      <tr>
+        <td style="padding: 16px 20px;">
+          <p style="margin: 0 0 ${safeReason ? "8px" : "0"} 0; font-family: ${FONT_SANS}; font-size: 14px; color: #991b1b;">
+            <strong>Permanent Deletion Date:</strong> ${safeExpiration}
+          </p>
+          ${
+            safeReason
+              ? `<p style="margin: 0; font-family: ${FONT_SANS}; font-size: 13px; color: #7f1d1d;">
+                  <strong>Reason Provided:</strong> ${safeReason}
+                </p>`
+              : ""
+          }
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin: 0 0 14px 0; font-family: ${FONT_SANS}; font-size: 15px; line-height: 1.6; color: #475569;">
+      If you change your mind, you can cancel this request anytime before <strong style="color: #0f172a;">${safeExpiration}</strong> by signing back into your SAMVOX account.
+    </p>
+    <p style="margin: 0; font-family: ${FONT_SANS}; font-size: 13px; line-height: 1.6; color: #64748b;">
+      After ${safeExpiration}, your profile, messages, and media will be permanently deleted and cannot be recovered.
+    </p>
+
+    ${renderButton({ href: `${clientBaseUrl}/login`, label: "Log In to Cancel Deletion", variant: "teal" })}`;
+
+  const html = renderEmailLayout({
+    title: subject,
+    preheader: `Your SAMVOX account is scheduled for deletion on ${formattedExpiration}. Log in before then to cancel.`,
+    categoryBadge: "Account Status",
+    badgeTone: "danger",
+    heading: "Account Deletion Scheduled",
+    bodyHtml,
+  });
 
   return { subject, html };
 };

@@ -1,5 +1,4 @@
-const SanitizeData = require("../../utils/sanitizeData");
-const envConfig = require("../../config/envConfig");
+const { FONT_SANS, FONT_MONO, getClientBaseUrl, escapeHtml, renderButton, renderEmailLayout } = require("./emailLayout");
 
 const ALERT_COPY = {
   NEW_DEVICE_LOGIN: {
@@ -57,51 +56,72 @@ const securityAlertTemplate = ({
     intro: "We noticed important security activity on your SAMVOX account.",
   };
 
-  const safeName = SanitizeData.escapeHtml(name || "there");
-  const safeDevice = SanitizeData.escapeHtml(deviceName || "Unknown Device");
-  const safeIp = SanitizeData.escapeHtml(ipAddress || "Unknown IP");
-  const safeLocation = SanitizeData.escapeHtml(location || "Unknown Location");
-  const safeIntro = SanitizeData.escapeHtml(message || copy.intro);
-  const clientBaseUrl = (envConfig.clientUrl || "http://localhost:5173").replace(/\/+$/, "");
+  const safeName = escapeHtml(name || "there");
+  const safeDevice = escapeHtml(deviceName || "Unknown Device");
+  const safeIp = escapeHtml(ipAddress || "Unknown IP");
+  const safeLocation = escapeHtml(location || "Unknown Location");
+  const safeIntro = escapeHtml(message || copy.intro);
+  const clientBaseUrl = getClientBaseUrl();
 
   const formattedTime = timestamp
     ? new Date(timestamp).toUTCString()
     : new Date().toUTCString();
 
-  const html = `
-<!DOCTYPE html>
-<html>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f9fafb; margin: 0; padding: 40px 0;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
-    <div style="padding: 40px;">
-      <h2 style="color: #111827; font-size: 20px; font-weight: 600; margin-top: 0;">${copy.heading}</h2>
-      <p style="color: #4b5563; font-size: 15px; line-height: 1.6;">
-        Hi ${safeName},<br/><br/>
-        ${safeIntro}
-      </p>
-      
-      <div style="background-color: #f3f4f6; padding: 20px; border-radius: 6px; margin: 24px 0;">
-        <p style="margin: 0 0 8px 0; color: #374151; font-size: 14px;"><strong>Device:</strong> ${safeDevice}</p>
-        <p style="margin: 0 0 8px 0; color: #374151; font-size: 14px;"><strong>IP Address:</strong> ${safeIp}</p>
-        <p style="margin: 0 0 8px 0; color: #374151; font-size: 14px;"><strong>Location:</strong> ${safeLocation}</p>
-        <p style="margin: 0; color: #374151; font-size: 14px;"><strong>Time (UTC):</strong> ${formattedTime}</p>
-      </div>
+  const isCritical = action === "ACCOUNT_LOCKED" || action === "TWO_FACTOR_DISABLED";
 
-      <p style="color: #4b5563; font-size: 15px; line-height: 1.6;">
-        If this was you, no further action is needed. If you did <strong>not</strong> authorize this activity, reset your password immediately to revoke all active sessions.
-      </p>
-      
-      <div style="margin-top: 28px;">
-        <a href="${clientBaseUrl}/forgot-password" style="background-color: #dc2626; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 500; display: inline-block;">Secure My Account</a>
-      </div>
-    </div>
-    <div style="background-color: #f3f4f6; padding: 20px 40px; text-align: center;">
-      <p style="color: #6b7280; font-size: 13px; margin: 0;">&copy; ${new Date().getFullYear()} SAMVOX &mdash; Where Conversations Connect. All rights reserved.</p>
-    </div>
-  </div>
-</body>
-</html>
-`;
+  const bodyHtml = `
+    <p style="margin: 0 0 16px 0; font-family: ${FONT_SANS}; font-size: 15px; line-height: 1.6; color: #475569;">
+      Hi <strong style="color: #0f172a;">${safeName}</strong>,
+    </p>
+    <p style="margin: 0 0 20px 0; font-family: ${FONT_SANS}; font-size: 15px; line-height: 1.6; color: #475569;">
+      ${safeIntro}
+    </p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; margin: 20px 0;">
+      <tr>
+        <td style="padding: 16px 20px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+            <tr>
+              <td width="110" valign="top" style="padding: 5px 0; font-family: ${FONT_SANS}; font-size: 13px; font-weight: 600; color: #64748b;">Device</td>
+              <td valign="top" style="padding: 5px 0; font-family: ${FONT_SANS}; font-size: 13px; color: #0f172a;">${safeDevice}</td>
+            </tr>
+            <tr>
+              <td width="110" valign="top" style="padding: 5px 0; font-family: ${FONT_SANS}; font-size: 13px; font-weight: 600; color: #64748b;">IP Address</td>
+              <td valign="top" style="padding: 5px 0; font-family: ${FONT_MONO}; font-size: 13px; color: #0f172a;">${safeIp}</td>
+            </tr>
+            <tr>
+              <td width="110" valign="top" style="padding: 5px 0; font-family: ${FONT_SANS}; font-size: 13px; font-weight: 600; color: #64748b;">Location</td>
+              <td valign="top" style="padding: 5px 0; font-family: ${FONT_SANS}; font-size: 13px; color: #0f172a;">${safeLocation}</td>
+            </tr>
+            <tr>
+              <td width="110" valign="top" style="padding: 5px 0; font-family: ${FONT_SANS}; font-size: 13px; font-weight: 600; color: #64748b;">Time (UTC)</td>
+              <td valign="top" style="padding: 5px 0; font-family: ${FONT_SANS}; font-size: 13px; color: #0f172a;">${escapeHtml(formattedTime)}</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 20px 0 0 0;">
+      <tr>
+        <td style="background-color: #fee2e2; border: 1px solid #fecaca; border-radius: 8px; padding: 14px 16px;">
+          <p style="margin: 0; font-family: ${FONT_SANS}; font-size: 13px; line-height: 1.5; color: #991b1b;">
+            <strong>Was this you?</strong> No further action is needed. If you did <strong>not</strong> authorize this activity, reset your password immediately to revoke all active sessions.
+          </p>
+        </td>
+      </tr>
+    </table>
+
+    ${renderButton({ href: `${clientBaseUrl}/forgot-password`, label: "Secure My Account", variant: "danger" })}`;
+
+  const html = renderEmailLayout({
+    title: copy.subject,
+    preheader: `${copy.intro} (${deviceName || "Unknown Device"})`,
+    categoryBadge: "Security Alert",
+    badgeTone: isCritical ? "danger" : "warning",
+    heading: copy.heading,
+    bodyHtml,
+  });
 
   return { subject: copy.subject, html };
 };

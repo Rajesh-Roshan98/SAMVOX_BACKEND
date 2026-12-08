@@ -1,3 +1,5 @@
+const { FONT_SANS, FONT_MONO, escapeHtml, renderEmailLayout } = require("./emailLayout");
+
 /**
  * Generates an HTML email template for sending One-Time Passwords (OTPs).
  *
@@ -7,7 +9,6 @@
  * @returns {Object} An object containing the compiled `subject` and `html` strings.
  */
 const otpTemplate = ({ otp, purpose = "verify your account" }) => {
-  // Normalize purpose string and determine context-specific subject/text
   const isPasswordReset =
     typeof purpose === "string" &&
     (purpose.toUpperCase() === "PASSWORD_RESET" || purpose.toLowerCase().includes("password"));
@@ -16,34 +17,46 @@ const otpTemplate = ({ otp, purpose = "verify your account" }) => {
     ? "Your Password Reset OTP - SAMVOX"
     : "Your Verification Code - SAMVOX";
 
-  const actionText = isPasswordReset
-    ? "reset your password"
-    : purpose;
+  const actionText = isPasswordReset ? "reset your password" : purpose;
+  const safeOtp = escapeHtml(otp);
+  const safeActionText = escapeHtml(actionText);
 
-  const html = `
-<!DOCTYPE html>
-<html>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f9fafb; margin: 0; padding: 40px 0;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
-    <div style="padding: 40px;">
-      <h2 style="color: #111827; font-size: 20px; font-weight: 600; margin-top: 0; text-align: center;">Authentication Code</h2>
-      <p style="color: #4b5563; font-size: 16px; line-height: 1.6; text-align: center;">
-        Please use the verification code below to ${actionText}. This code is valid for 10 minutes.
-      </p>
-      <div style="background-color: #f3f4f6; padding: 24px; text-align: center; border-radius: 6px; margin: 32px 0;">
-        <span style="font-size: 32px; font-weight: 700; color: #111827; letter-spacing: 4px;">${otp}</span>
-      </div>
-      <p style="color: #6b7280; font-size: 14px; text-align: center; margin: 0;">
-        If you did not request this code, please ignore this email or contact support.
-      </p>
-    </div>
-    <div style="background-color: #f3f4f6; padding: 20px 40px; text-align: center;">
-      <p style="color: #6b7280; font-size: 14px; margin: 0;">&copy; ${new Date().getFullYear()} SAMVOX &mdash; Where Conversations Connect. All rights reserved.</p>
-    </div>
-  </div>
-</body>
-</html>
-`;
+  const bodyHtml = `
+    <p style="margin: 0 0 16px 0; font-family: ${FONT_SANS}; font-size: 15px; line-height: 1.6; color: #475569;">
+      Use the one-time verification code below to ${safeActionText}. For your security, this code will expire in <strong style="color: #0f172a;">10 minutes</strong>.
+    </p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 24px 0;">
+      <tr>
+        <td align="center" style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; padding: 24px 16px;">
+          <div style="font-family: ${FONT_SANS}; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; margin-bottom: 10px;">
+            Verification Code
+          </div>
+          <div class="otp-code" style="font-family: ${FONT_MONO}; font-size: 34px; font-weight: 700; letter-spacing: 6px; color: #0d9488; line-height: 1.2; word-break: break-all;">
+            ${safeOtp}
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 20px 0 0 0;">
+      <tr>
+        <td style="background-color: #f1f5f9; border-left: 3px solid #0d9488; border-radius: 6px; padding: 14px 16px;">
+          <p style="margin: 0; font-family: ${FONT_SANS}; font-size: 13px; line-height: 1.5; color: #475569;">
+            <strong style="color: #0f172a;">Didn&apos;t request this code?</strong> You can safely ignore this email. Never share this code with anyone, including SAMVOX support.
+          </p>
+        </td>
+      </tr>
+    </table>`;
+
+  const html = renderEmailLayout({
+    title: subject,
+    preheader: `Your SAMVOX verification code is ${otp}. Valid for 10 minutes.`,
+    categoryBadge: isPasswordReset ? "Password Recovery" : "Verification",
+    badgeTone: "teal",
+    heading: isPasswordReset ? "Password Reset Verification Code" : "Verify Your Identity",
+    bodyHtml,
+  });
 
   return { subject, html };
 };
