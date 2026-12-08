@@ -187,7 +187,8 @@ const groupIconStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
     folder: 'samvox/group_avatars',
-    resource_type: APP_CONSTANTS.RESOURCE_TYPES.IMAGE, 
+    resource_type: APP_CONSTANTS.RESOURCE_TYPES.IMAGE,
+    allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
     transformation: [
       {
         width: APP_CONSTANTS.MEDIA_DIMENSIONS.AVATAR_MAX_DIMENSION,

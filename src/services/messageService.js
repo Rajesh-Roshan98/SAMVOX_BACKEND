@@ -3,12 +3,12 @@ const MessageRepository = require("../repositories/messageRepository");
 const ChatRepository = require("../repositories/chatRepository");
 const GroupRepository = require("../repositories/groupRepository");
 const SettingsRepository = require("../repositories/settingsRepository");
+const UserRepository = require("../repositories/userRepository");
 const AccessControl = require("../permissions/accessControl");
 const eventBus = require("../events/eventBus");
 
 // 🔥 NEW IMPORTS: Bringing in the enterprise layers you just perfected!
 const CacheService = require("./cacheService");
-const cacheKeys = require("../cache/cacheKeys");
 const MessageMapper = require("../mappers/messageMapper");
 const MessageDTO = require("../dto/message.dto");
 const ChatDTO = require("../dto/chat.dto");
@@ -19,6 +19,15 @@ const ApiError = require("../utils/ApiError");
 const { EVENT_CONSTANTS, APP_CONSTANTS, STATUS_CODES, ERROR_CODES, MESSAGE_PERMISSIONS, MESSAGE_STATUS, API_MESSAGES, JOBS } = require("../constants");
 const { mediaQueue } = require("../queues/mediaQueue");
 const { extractMessageMedia } = require("../utils/mediaExtractor");
+
+// Only allow server-generated Cloudinary publicIds inside SAMVOX folders
+const sanitizeOwnedPublicId = (publicId) => {
+  if (!publicId || typeof publicId !== "string") return undefined;
+  const trimmed = publicId.trim();
+  return /^samvox\/(attachments|avatars|covers|voice_notes|group_avatars|documents)\/[a-zA-Z0-9_-]+$/.test(trimmed)
+    ? trimmed
+    : undefined;
+};
 
 const MessageService = {
   _assertMessageTargetAccess: async (message, userId) => {
@@ -50,12 +59,32 @@ const MessageService = {
         messageData.sender,
         receiverId,
       );
-      // Auto-create 1-on-1 chat if it doesn't exist yet
+      // Auto-create 1-on-1 chat if it doesn't exist yet (with block & privacy enforcement)
       if (!target) {
         const existingChat = await ChatRepository.findChatById(receiverId);
         if (existingChat) {
           target = existingChat;
         } else {
+          if (receiverId.toString() === messageData.sender.toString()) {
+            throw new ApiError(STATUS_CODES.BAD_REQUEST, "Cannot start a direct chat with yourself.", [], ERROR_CODES.CHAT_002);
+          }
+          const [senderUser, receiverUser, receiverSettings] = await Promise.all([
+            UserRepository.findById(messageData.sender),
+            UserRepository.findById(receiverId),
+            SettingsRepository.findByUserId(receiverId),
+          ]);
+          if (!receiverUser || receiverUser.isDeleted || receiverUser.isActive === false) {
+            throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.USER_NOT_FOUND, [], ERROR_CODES.USER_001);
+          }
+          const isBlocked =
+            senderUser?.blockedUsers?.some((id) => id.toString() === receiverId.toString()) ||
+            receiverUser?.blockedUsers?.some((id) => id.toString() === messageData.sender.toString());
+          if (isBlocked) {
+            throw new ApiError(STATUS_CODES.FORBIDDEN, "Messaging is blocked between these users.", [], ERROR_CODES.MESSAGE_002);
+          }
+          if (receiverSettings?.privacy?.messageRequests === "nobody") {
+            throw new ApiError(STATUS_CODES.FORBIDDEN, "This user is not accepting new message requests.", [], ERROR_CODES.MESSAGE_002);
+          }
           const chatPayload = ChatDTO.toCreateChat({ targetUserId: receiverId }, messageData.sender);
           target = await ChatRepository.createChat(chatPayload);
         }
@@ -94,9 +123,32 @@ const MessageService = {
       }
     }
 
-    // ==========================================
-    // 🔥 DTO WIRED IN: Sanitize the raw payload before saving to DB
-    // ==========================================
+    // Verify both folder format AND that messageData.sender actually uploaded this publicId
+    if (Array.isArray(messageData.attachments)) {
+      messageData.attachments = await Promise.all(
+        messageData.attachments.map(async (att) => {
+          const validFormatId = sanitizeOwnedPublicId(att.publicId);
+          const isOwner = validFormatId
+            ? await CacheService.verifyUploadOwner(validFormatId, messageData.sender)
+            : false;
+          return {
+            ...att,
+            publicId: isOwner ? validFormatId : undefined,
+          };
+        })
+      );
+    }
+    if (messageData.mediaDetails?.publicId) {
+      const validFormatId = sanitizeOwnedPublicId(messageData.mediaDetails.publicId);
+      const isOwner = validFormatId
+        ? await CacheService.verifyUploadOwner(validFormatId, messageData.sender)
+        : false;
+      messageData.mediaDetails = {
+        ...messageData.mediaDetails,
+        publicId: isOwner ? validFormatId : undefined,
+      };
+    }
+
     const securePayload = MessageDTO.toSendMessage(messageData, messageData.sender);
 
     // 2. Save Message to DB using the sanitized payload
@@ -201,8 +253,12 @@ const MessageService = {
       );
     }
 
+    // Include chat version counter + userId so clearChatCacheO1 invalidates all users' cached pages immediately
+    const cacheVer = await CacheService.getChatCacheVersion(targetId);
+    const scopedCacheId = `${targetId}:v${cacheVer}:u:${userId.toString()}`;
+
     // 1. Try to get it from Redis first (Lightning fast ⚡)
-    const cachedMessages = await CacheService.getChatMessageCache(targetId, page, limit);
+    const cachedMessages = await CacheService.getChatMessageCache(scopedCacheId, page, limit);
     if (cachedMessages) {
       return cachedMessages;
     }
@@ -212,15 +268,18 @@ const MessageService = {
     const formattedMessages = messages.map(msg => MessageMapper.toMessageResponse(msg));
 
     // 🔥 ADDED: Fetch total document count for pagination metadata
-    const totalItems = await Message.countDocuments({ targetId });
+    const totalItems = await Message.countDocuments({
+      targetId,
+      deletedForUsers: { $ne: userId },
+    });
 
     const result = {
       data: formattedMessages,
       totalItems: totalItems
     };
 
-    // 3. Save to cache (Now caching the full object so Redis returns it correctly next time)
-    await CacheService.setChatMessageCache(targetId, page, limit, result);
+    // 3. Save to user-scoped cache
+    await CacheService.setChatMessageCache(scopedCacheId, page, limit, result);
 
     return result;
   },
@@ -300,6 +359,9 @@ const MessageService = {
     if (!message) {
       throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.MESSAGE_001);
     }
+
+    // Verify caller belongs to this chat or group before allowing "Delete for Me" or "Delete for Everyone"
+    await MessageService._assertMessageTargetAccess(message, currentUser._id);
 
     const sanitizedDelete = MessageDTO.toDeleteMessage({ deletedForEveryone });
 

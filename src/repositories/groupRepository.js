@@ -40,9 +40,10 @@ const GroupRepository = {
     // 1. Build base query
     const query = { "members.user": userId, isDeleted: { $ne: true } };
 
-    // 2. If a search query is passed, filter by group name directly in MongoDB
+    // 2. If a search query is passed, escape regex characters before filtering in MongoDB
     if (searchQuery && searchQuery.trim() !== "") {
-      query.name = { $regex: searchQuery, $options: "i" };
+      const safeQuery = searchQuery.trim().slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      query.name = { $regex: safeQuery, $options: "i" };
     }
 
     return await Group.find(query)

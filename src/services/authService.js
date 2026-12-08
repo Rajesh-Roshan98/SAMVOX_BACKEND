@@ -480,8 +480,12 @@ const AuthService = {
       throw new ApiError(STATUS_CODES.FORBIDDEN, "CSRF token session context mismatch during token refresh.", [], ERROR_CODES.AUTH_009);
     }
 
-    // 5. Issue new tokens PRESERVING the existing tokenFamily
+    // 5. Verify user still exists and is active before rotating tokens
     const user = await UserRepository.findById(decoded.userId);
+    if (!user || user.isDeleted || user.isActive === false) {
+      await SessionRepository.revokeTokenFamily(decoded.tokenFamily);
+      throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.ACCOUNT_SUSPENDED, [], ERROR_CODES.AUTH_003);
+    }
     const deviceId = cleanData.deviceId || activeSession.deviceId;
     const newTokens = TokenService.generateAuthTokens(user, deviceId, decoded.tokenFamily);
     const newHashedRefresh = TokenService.hashToken(newTokens.refreshToken);
@@ -1040,7 +1044,7 @@ const AuthService = {
         throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Google token verification failed.", [], ERROR_CODES.AUTH_019);
       }
       profile = await tokenInfoRes.json();
-      if (envConfig.oauth?.googleClientId && profile.aud !== envConfig.oauth.googleClientId) {
+      if (!envConfig.oauth?.googleClientId || profile.aud !== envConfig.oauth.googleClientId) {
         throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Google token audience mismatch.", [], ERROR_CODES.AUTH_019);
       }
     } else if (cleanData.code) {

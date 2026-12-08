@@ -35,7 +35,8 @@ const TokenCrypto = {
    */
   verifyAccessToken: (token) => {
     return jwt.verify(token, envConfig.jwt.accessSecret, {
-      issuer: "SAMVOX" // 🔥 Enterprise Security: Locks token to your specific app
+      algorithms: ["HS256"],
+      issuer: "SAMVOX"
     });
   },
 
@@ -44,7 +45,8 @@ const TokenCrypto = {
    */
   verifyRefreshToken: (token) => {
     return jwt.verify(token, envConfig.jwt.refreshSecret, {
-      issuer: "SAMVOX" // 🔥 Enterprise Security: Locks token to your specific app
+      algorithms: ["HS256"],
+      issuer: "SAMVOX"
     });
   },
 

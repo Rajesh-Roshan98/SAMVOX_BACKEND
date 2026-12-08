@@ -17,7 +17,7 @@ const validateRequest = (schema, source = "body") => {
     // 🔥 CRITICAL FIX: Added 'value' extraction and 'allowUnknown: true' for Joi sanitization support
     const { error, value } = schema.validate(req[source], { 
       abortEarly: false, 
-      allowUnknown: true 
+      stripUnknown: true 
     });
 
     if (error) {

@@ -41,9 +41,9 @@ const ProfileRepository = {
   },
 
   getProfileByUsername: async (username) => {
-    // 🔥 P1 FIX: Added .toLowerCase() to prevent case-sensitive URL bugs
+    // Keep _id so ProfileService can load privacy settings; ProfileMapper strips internal IDs from response
     return await User.findOne({ username: username.toLowerCase(), isDeleted: false })
-      .select("name avatar bio username -_id")
+      .select("name avatar bio username")
       .lean();
   },
 

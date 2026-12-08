@@ -7,8 +7,9 @@ const logger = require("../config/loggerConfig"); // 🔥 NEW: Imported for erro
 const cacheKeys = require("../cache/cacheKeys");
 const { APP_CONSTANTS } = require("../constants");
 
-// In-memory fallback for short-lived single-use step-up tokens when Redis is disabled/unavailable
+// In-memory fallback for short-lived single-use step-up tokens & upload ownership when Redis is disabled/unavailable
 const stepUpTokenFallbackStore = new Map();
+const uploadOwnerFallbackStore = new Map();
 
 const purgeExpiredFallbackTokens = () => {
   const now = Date.now();
@@ -249,27 +250,80 @@ const CacheService = {
   // thousands of cached pages instantly without using the expensive SCAN operation.
   // ==========================================
   
+  getChatCacheVersion: async (targetId) => {
+    try {
+      if (!redisClient || !redisClient.isReady) return "0";
+      const ver = await redisClient.get(`chat:msg_ver:${targetId.toString()}`);
+      return ver || "0";
+    } catch {
+      return "0";
+    }
+  },
+
   getChatMessageCache: async (targetId, page, limit) => {
     const baseKey = cacheKeys.CHAT_MESSAGES(targetId);
     const chatCache = await getCache(baseKey);
-    // Retrieves the specific page from the master JSON object
     return chatCache ? chatCache[`${page}-${limit}`] : null;
   },
 
   setChatMessageCache: async (targetId, page, limit, messages) => {
     const baseKey = cacheKeys.CHAT_MESSAGES(targetId);
-    // Fetch the existing master object, or start a new one
     let chatCache = (await getCache(baseKey)) || {};
-    // Save this specific page into the master object
     chatCache[`${page}-${limit}`] = messages;
     
     await setCache(baseKey, chatCache, APP_CONSTANTS.TTL.THIRTY_MINUTES);
   },
 
   clearChatCacheO1: async (targetId) => {
-    // 🔥 Instant O(1) deletion! Kills the base key, instantly wiping out all pages at once.
-    const baseKey = cacheKeys.CHAT_MESSAGES(targetId);
+    // Increment version counter so all user-scoped keys (${targetId}:v${ver}:u:${userId}) invalidate in O(1)
+    const cleanId = targetId.toString();
+    const baseKey = cacheKeys.CHAT_MESSAGES(cleanId);
     await deleteCache(baseKey);
+    try {
+      if (redisClient && redisClient.isReady) {
+        const verKey = `chat:msg_ver:${cleanId}`;
+        await redisClient.incr(verKey);
+        await redisClient.expire(verKey, APP_CONSTANTS.TTL.THIRTY_MINUTES);
+      }
+    } catch (error) {
+      logger.error(`❌ CacheService clearChatCacheO1 version bump error: ${error.message}`);
+    }
+  },
+
+  registerUploadOwner: async (publicId, userId, ttlSeconds = 86400) => {
+    if (!publicId || !userId) return;
+    const key = `upload:owner:${publicId.trim()}`;
+    const owner = userId.toString();
+    try {
+      if (!redisClient || !redisClient.isReady) {
+        uploadOwnerFallbackStore.set(key, { owner, expiresAt: Date.now() + ttlSeconds * 1000 });
+        return;
+      }
+      await redisClient.set(key, owner, { EX: ttlSeconds });
+    } catch (error) {
+      logger.error(`❌ CacheService registerUploadOwner error: ${error.message}`);
+    }
+  },
+
+  verifyUploadOwner: async (publicId, userId) => {
+    if (!publicId || !userId) return false;
+    const key = `upload:owner:${publicId.trim()}`;
+    const expectedOwner = userId.toString();
+    try {
+      if (!redisClient || !redisClient.isReady) {
+        const entry = uploadOwnerFallbackStore.get(key);
+        if (!entry || Date.now() > entry.expiresAt) {
+          uploadOwnerFallbackStore.delete(key);
+          return false;
+        }
+        return entry.owner === expectedOwner;
+      }
+      const storedOwner = await redisClient.get(key);
+      return storedOwner === expectedOwner;
+    } catch (error) {
+      logger.error(`❌ CacheService verifyUploadOwner error: ${error.message}`);
+      return false;
+    }
   },
 
   // ==========================================

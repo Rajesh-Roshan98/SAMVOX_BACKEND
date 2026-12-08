@@ -487,10 +487,11 @@ const GroupService = {
     // Call searchMessages instead, and pass searchQuery FIRST!
     const messages = await MessageRepository.searchMessages(searchQuery, groupId, parsedPage, parsedLimit);
 
-    // 2. 🔥 NEW: Fetch the total count of matches so pagination works!
+    // 2. 🔥 NEW: Fetch the total count of matches safely (escaped regex)
+    const safeQuery = String(searchQuery || "").slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const totalItems = await Message.countDocuments({
       targetId: groupId,
-      content: { $regex: searchQuery, $options: "i" }
+      content: { $regex: safeQuery, $options: "i" }
     });
 
     // 3. Return the exact same structure you used in MessageService

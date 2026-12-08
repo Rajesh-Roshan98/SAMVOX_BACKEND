@@ -30,7 +30,7 @@ const messageValidation = {
 
     // 🔥 UPDATED: Added Cloudinary URL length limits from constants
     mediaUrl: Joi.string()
-      .uri()
+      .uri({ scheme: ["http", "https"] })
       .max(APP_CONSTANTS.VALIDATION.ATTACHMENT_URL_MAX_LENGTH)
       .optional(),
 
@@ -49,7 +49,7 @@ const messageValidation = {
       .items(
         Joi.object({
           url: Joi.string()
-            .uri()
+            .uri({ scheme: ["http", "https"] })
             .max(APP_CONSTANTS.VALIDATION.ATTACHMENT_URL_MAX_LENGTH)
             .required(),
           publicId: Joi.string().trim().min(1).optional(),

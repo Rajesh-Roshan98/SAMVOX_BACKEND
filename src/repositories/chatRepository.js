@@ -57,12 +57,14 @@ const ChatRepository = {
   // 🔥 FIXED: Advanced 2-Step Search (Teacher's Recommendation)
   // ==========================================
   searchUserChats: async (userId, searchQuery, skip = 0, limit = APP_CONSTANTS.DEFAULT_LIMIT) => {
+    const safeQuery = String(searchQuery || "").slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
     // Step 1: Find IDs of other users matching the search query
     const matchingUsers = await User.find({
       _id: { $ne: userId }, // Ignore the current user's own name
       $or: [
-        { name: { $regex: searchQuery, $options: "i" } },
-        { username: { $regex: searchQuery, $options: "i" } }
+        { name: { $regex: safeQuery, $options: "i" } },
+        { username: { $regex: safeQuery, $options: "i" } }
       ]
     }).select('_id').lean();
     
@@ -72,7 +74,7 @@ const ChatRepository = {
     return await Chat.find({
       "participants.userId": userId,
       $or: [
-        { "metadata.chatName": { $regex: searchQuery, $options: "i" } },
+        { "metadata.chatName": { $regex: safeQuery, $options: "i" } },
         { 
           // 🔥 IMPROVED: Only match participants if it is a Direct Chat.
           // This prevents random group chats from showing up just because the user is in them!

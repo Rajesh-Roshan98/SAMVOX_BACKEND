@@ -1,6 +1,7 @@
 const chatRooms = require("../rooms/chatRooms");
 const groupRooms = require("../rooms/groupRooms");
 const MessageService = require("../../services/messageService");
+const { sendMessageSchema } = require("../../validations/messageValidation");
 const { SOCKET_EVENTS } = require("../../constants");
 const logger = require("../../config/loggerConfig");
 
@@ -63,19 +64,21 @@ const messageHandler = (io, socket) => {
   socket.on(SOCKET_EVENTS.MESSAGE_DELIVERED, async (payload) => {
     const userId = socket.user?.userId || socket.user?._id;
     if (!payload?.targetId || !userId) return;
+    const targetId = payload.targetId.toString();
+    if (!socket.rooms.has(targetId)) return;
+
     try {
-      const targetId = payload.targetId.toString();
       if (payload.messageId) {
         const updated = await MessageService.markDelivered(payload.messageId, userId);
         if (updated?.sender) {
           io.to(`user_${updated.sender.toString()}`).emit(SOCKET_EVENTS.MESSAGE_DELIVERED, {
-            ...payload,
+            messageId: payload.messageId,
             targetId,
           });
         }
       }
       socket.to(targetId).emit(SOCKET_EVENTS.MESSAGE_DELIVERED, {
-        ...payload,
+        messageId: payload.messageId,
         targetId,
       });
     } catch (error) {
@@ -94,62 +97,24 @@ const messageHandler = (io, socket) => {
   
   socket.on(SOCKET_EVENTS.MESSAGE_SEND, async (payload) => {
     try {
-      if (payload && payload.content) {
-        
-        const userId = socket.user._id || socket.user.userId;
-
-        // Teacher's Fix: Prevent Sender Impersonation
-        const securePayload = {
-          ...payload,
-          sender: userId 
-        };
-
-        await MessageService.sendMessage(securePayload);
+      const { error, value } = sendMessageSchema.validate(payload || {}, {
+        abortEarly: false,
+        stripUnknown: true,
+      });
+      if (error) {
+        return socket.emit(SOCKET_EVENTS.MESSAGE_ERROR, {
+          error: error.details.map((d) => d.message).join(", "),
+        });
       }
+
+      const userId = socket.user._id || socket.user.userId;
+      await MessageService.sendMessage({
+        ...value,
+        sender: userId,
+      });
     } catch (error) {
       logger.error(`❌ Socket Message Send Error: ${error.message}`);
-      // 🔥 Now using the global constant!
       socket.emit(SOCKET_EVENTS.MESSAGE_ERROR, { error: "Failed to send message via socket" });
-    }
-  });
-
-  // ==========================================
-  // 🔥 MUTATIONS & INTERACTIONS RELAY (Preserved Exactly)
-  // ==========================================
-
-  socket.on(SOCKET_EVENTS.MESSAGE_RECEIVED, (payload) => {
-    if (!payload?.targetId || !socket.rooms.has(payload.targetId.toString())) return;
-    try {
-      socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.MESSAGE_RECEIVED, payload);
-    } catch (error) {
-      logger.error(`❌ Socket Received Ack Error: ${error.message}`);
-    }
-  });
-
-  socket.on(SOCKET_EVENTS.MESSAGE_EDITED, (payload) => {
-    if (!payload?.targetId || !socket.rooms.has(payload.targetId.toString())) return;
-    try {
-      socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.MESSAGE_EDITED, payload);
-    } catch (error) {
-      logger.error(`❌ Socket Edit Relay Error: ${error.message}`);
-    }
-  });
-
-  socket.on(SOCKET_EVENTS.MESSAGE_DELETED, (payload) => {
-    if (!payload?.targetId || !socket.rooms.has(payload.targetId.toString())) return;
-    try {
-      socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.MESSAGE_DELETED, payload);
-    } catch (error) {
-      logger.error(`❌ Socket Delete Relay Error: ${error.message}`);
-    }
-  });
-
-  socket.on(SOCKET_EVENTS.MESSAGE_REACTION, (payload) => {
-    if (!payload?.targetId || !socket.rooms.has(payload.targetId.toString())) return;
-    try {
-      socket.to(payload.targetId.toString()).emit(SOCKET_EVENTS.MESSAGE_REACTION, payload);
-    } catch (error) {
-      logger.error(`❌ Socket Reaction Relay Error: ${error.message}`);
     }
   });
 };

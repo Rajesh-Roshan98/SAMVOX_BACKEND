@@ -44,7 +44,7 @@ const CsrfSecurity = {
     // The React frontend will read this cookie and attach it to future requests
     res.cookie(CsrfSecurity.getCookieName(), token, {
       secure: isProd,
-      sameSite: isProd ? "strict" : "lax",
+      sameSite: isProd ? "none" : "lax",
       httpOnly: false, // Must be false so Axios/Fetch can read it
       path: "/",
       maxAge: CSRF_TTL_MS,
@@ -60,7 +60,7 @@ const CsrfSecurity = {
     const isProd = envConfig.nodeEnv === "production";
     res.clearCookie(CsrfSecurity.getCookieName(), {
       secure: isProd,
-      sameSite: isProd ? "strict" : "lax",
+      sameSite: isProd ? "none" : "lax",
       path: "/",
     });
   },
@@ -124,9 +124,11 @@ const CsrfSecurity = {
       });
     }
 
-    // 🔥 NEW: W3C Sec-Fetch-Site Validation (Modern Browser Defense)
+    // 🔥 W3C Sec-Fetch-Site Validation (allows cross-site only when Origin already matched CLIENT_URL)
+    const isProd = envConfig.nodeEnv === "production";
     const fetchSite = req.headers["sec-fetch-site"];
-    if (fetchSite && !["same-origin", "same-site"].includes(fetchSite)) {
+    const allowedFetchSites = isProd ? ["same-origin", "same-site", "cross-site"] : ["same-origin", "same-site"];
+    if (fetchSite && !allowedFetchSites.includes(fetchSite)) {
       logger.warn(`🚨 CSRF Blocked: Untrusted Sec-Fetch-Site '${fetchSite}'. RequestId: ${req.id || req.requestId || "N/A"}`);
       return res.status(STATUS_CODES.FORBIDDEN || 403).json({
         success: false,

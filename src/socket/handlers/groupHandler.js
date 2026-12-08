@@ -1,9 +1,23 @@
 const mongoose = require("mongoose"); // 🔥 TEACHER FIX: Imported for ObjectId validation
 const groupRooms = require("../rooms/groupRooms");
 const GroupService = require("../../services/groupService");
-const CacheService = require("../../services/cacheService"); // 🔥 IMPORT CACHE SERVICE
+const GroupRepository = require("../../repositories/groupRepository");
+const AccessControl = require("../../permissions/accessControl");
+const CacheService = require("../../services/cacheService");
 const { SOCKET_EVENTS, ERROR_CODES, API_MESSAGES } = require("../../constants");
 const logger = require("../../config/loggerConfig");
+
+const relayGroupEditingState = async (socket, eventName, payload) => {
+  if (!payload?.groupId || !mongoose.Types.ObjectId.isValid(payload.groupId)) return;
+  const userId = socket.user?._id || socket.user?.userId;
+  const group = await GroupRepository.findById(payload.groupId);
+  if (!group || !AccessControl.canManageGroup(group, userId)) return;
+
+  socket.to(payload.groupId.toString()).emit(eventName, {
+    groupId: payload.groupId,
+    adminId: userId,
+  });
+};
 
 /**
  * Handles incoming Socket.io events from the frontend specifically for groups.
@@ -209,15 +223,9 @@ const groupHandler = (io, socket) => {
    * UI Relay: Emitted when an Admin is modifying group settings.
    * Broadcasts to the group so users see a visual indicator (e.g., "Admin is editing group info...")
    */
-  socket.on(SOCKET_EVENTS.GROUP_SETTINGS_EDITING, (payload) => {
+  socket.on(SOCKET_EVENTS.GROUP_SETTINGS_EDITING, async (payload) => {
     try {
-      // 🔥 TEACHER FIX: Stronger validation
-      if (payload && payload.groupId && mongoose.Types.ObjectId.isValid(payload.groupId)) {
-        socket.to(payload.groupId.toString()).emit(SOCKET_EVENTS.GROUP_SETTINGS_EDITING, {
-          groupId: payload.groupId,
-          adminId: socket.user._id || socket.user.userId
-        });
-      }
+      await relayGroupEditingState(socket, SOCKET_EVENTS.GROUP_SETTINGS_EDITING, payload);
     } catch (error) {
       logger.error(`❌ Socket Group Editing Relay Error: ${error.message}`);
     }
@@ -227,15 +235,9 @@ const groupHandler = (io, socket) => {
    * UI Relay: Emitted when an Admin closes the settings modal or stops editing.
    * Broadcasts to the group so users know to remove the visual indicator.
    */
-  socket.on(SOCKET_EVENTS.GROUP_SETTINGS_EDITING_STOPPED, (payload) => {
+  socket.on(SOCKET_EVENTS.GROUP_SETTINGS_EDITING_STOPPED, async (payload) => {
     try {
-      // 🔥 TEACHER FIX: Stronger validation
-      if (payload && payload.groupId && mongoose.Types.ObjectId.isValid(payload.groupId)) {
-        socket.to(payload.groupId.toString()).emit(SOCKET_EVENTS.GROUP_SETTINGS_EDITING_STOPPED, {
-          groupId: payload.groupId,
-          adminId: socket.user._id || socket.user.userId
-        });
-      }
+      await relayGroupEditingState(socket, SOCKET_EVENTS.GROUP_SETTINGS_EDITING_STOPPED, payload);
     } catch (error) {
       logger.error(`❌ Socket Group Editing Stopped Relay Error: ${error.message}`);
     }

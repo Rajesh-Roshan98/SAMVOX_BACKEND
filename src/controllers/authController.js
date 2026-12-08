@@ -344,11 +344,22 @@ const getBackendBaseUrl = (req) => {
   if (envConfig.serverUrl) {
     return envConfig.serverUrl.replace(/\/+$/, "");
   }
+  if (envConfig.isProduction) {
+    throw new Error("SERVER_URL must be configured in production for OAuth redirects.");
+  }
   return `${req.protocol}://${req.get("host")}`;
 };
 
 const getClientBaseUrl = () => {
-  return (envConfig.clientUrl || "http://localhost:5173").replace(/\/+$/, "");
+  const urls = String(envConfig.clientUrl || "http://localhost:5173")
+    .split(",")
+    .map((u) => u.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+
+  if (envConfig.isProduction) {
+    return urls.find((u) => u.startsWith("https://")) || urls[0];
+  }
+  return urls.find((u) => u.includes("localhost")) || urls[0];
 };
 
 const getOrSetOAuthDeviceId = (req, res) => {
