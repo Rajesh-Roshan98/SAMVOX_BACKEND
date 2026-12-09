@@ -1,34 +1,94 @@
 const nodemailer = require("nodemailer");
+const MailComposer = require("nodemailer/lib/mail-composer");
 const envConfig = require("../config/envConfig");
 const logger = require("../config/loggerConfig");
 
 /**
- * Configures the SMTP transporter (e.g., Gmail, AWS SES, SendGrid).
- * Uses the centralized envConfig file as the single source of truth.
+ * Configures the SMTP transporter (used as fallback when Gmail REST API is not configured).
+ * Includes explicit timeouts so blocked SMTP ports fail fast instead of hanging.
  */
 const transporter = nodemailer.createTransport({
   host: envConfig.email.smtpHost || "smtp.gmail.com",
   port: envConfig.email.smtpPort,
-  // Auto-detect secure connection based on the port number
-  secure: envConfig.email.smtpPort === 465, 
+  secure: envConfig.email.smtpPort === 465,
+  connectionTimeout: 10000,
+  greetingTimeout: 10000,
+  socketTimeout: 15000,
   auth: {
     user: envConfig.email.smtpUser,
     pass: envConfig.email.smtpPass,
   },
 });
 
+const hasGmailApiConfig = () =>
+  Boolean(
+    envConfig.email.gmailClientId &&
+      envConfig.email.gmailClientSecret &&
+      envConfig.email.gmailRefreshToken
+  );
+
+const buildRawMimeMessage = (mailOptions) =>
+  new Promise((resolve, reject) => {
+    const mail = new MailComposer(mailOptions);
+    mail.compile().build((err, message) => {
+      if (err) return reject(err);
+      const encoded = message
+        .toString("base64")
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+      return resolve(encoded);
+    });
+  });
+
+const getGmailAccessToken = async () => {
+  const body = new URLSearchParams({
+    client_id: envConfig.email.gmailClientId,
+    client_secret: envConfig.email.gmailClientSecret,
+    refresh_token: envConfig.email.gmailRefreshToken,
+    grant_type: "refresh_token",
+  });
+
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+  });
+
+  const data = await res.json();
+  if (!res.ok || !data.access_token) {
+    throw new Error(data.error_description || data.error || "Failed to refresh Gmail OAuth token");
+  }
+  return data.access_token;
+};
+
+const sendViaGmailApi = async (mailOptions) => {
+  const [accessToken, raw] = await Promise.all([
+    getGmailAccessToken(),
+    buildRawMimeMessage(mailOptions),
+  ]);
+
+  const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ raw }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error?.message || `Gmail API error (${res.status})`);
+  }
+  return { messageId: data.id };
+};
+
 /**
- * Sends an email using the configured NodeMailer transporter.
- * @param {Object} options - The email configuration options.
- * @param {string} options.to - The recipient's email address.
- * @param {string} options.subject - The subject line of the email.
- * @param {string} options.html - The fully compiled HTML content of the email.
- * @returns {Promise<Object>} Information about the sent email message.
- * @throws {Error} Throws a generic delivery error if the SMTP connection fails.
+ * Sends an email via Gmail REST API (HTTPS port 443, when configured) or SMTP fallback.
  */
 const sendEmail = async ({ to, subject, html, attachments = [] }) => {
   try {
-    // Uses the fromName and fromEmail from your config, falling back to smtpUser if needed
     const senderName = envConfig.email.fromName || "SAMVOX Support";
     const senderEmail = envConfig.email.fromEmail || envConfig.email.smtpUser;
 
@@ -40,7 +100,10 @@ const sendEmail = async ({ to, subject, html, attachments = [] }) => {
       ...(Array.isArray(attachments) && attachments.length > 0 ? { attachments } : {}),
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = hasGmailApiConfig()
+      ? await sendViaGmailApi(mailOptions)
+      : await transporter.sendMail(mailOptions);
+
     logger.info(`📧 Email sent to ${to} [Message ID: ${info.messageId}]`);
     return info;
   } catch (error) {

@@ -32,15 +32,24 @@ const validateEnv = () => {
     );
   }
 
-  // 4. Conditional: Email Dispatch
+  // 4. Conditional: Email Dispatch (Gmail REST API over HTTPS or SMTP)
   if (envConfig.features.enableEmails) {
-    requiredVariables.push(
-      { key: "SMTP_HOST", value: envConfig.email.smtpHost },
-      { key: "SMTP_PORT", value: envConfig.email.smtpPort },
-      { key: "SMTP_USER", value: envConfig.email.smtpUser },
-      { key: "SMTP_PASS", value: envConfig.email.smtpPass },
-      { key: "FROM_EMAIL", value: envConfig.email.fromEmail }
-    );
+    const hasGmailApi =
+      Boolean(envConfig.email.gmailClientId) &&
+      Boolean(envConfig.email.gmailClientSecret) &&
+      Boolean(envConfig.email.gmailRefreshToken);
+
+    if (hasGmailApi) {
+      requiredVariables.push({ key: "FROM_EMAIL", value: envConfig.email.fromEmail });
+    } else {
+      requiredVariables.push(
+        { key: "SMTP_HOST", value: envConfig.email.smtpHost },
+        { key: "SMTP_PORT", value: envConfig.email.smtpPort },
+        { key: "SMTP_USER", value: envConfig.email.smtpUser },
+        { key: "SMTP_PASS", value: envConfig.email.smtpPass },
+        { key: "FROM_EMAIL", value: envConfig.email.fromEmail }
+      );
+    }
   }
 
   const missingVariables = requiredVariables.filter((env) => !env.value || Number.isNaN(env.value));
@@ -75,7 +84,11 @@ const validateEnv = () => {
     process.exit(1);
   }
 
-  if (envConfig.features.enableEmails && isNaN(envConfig.email.smtpPort)) {
+  const usesSmtp =
+    envConfig.features.enableEmails &&
+    !(envConfig.email.gmailClientId && envConfig.email.gmailClientSecret && envConfig.email.gmailRefreshToken);
+
+  if (usesSmtp && isNaN(envConfig.email.smtpPort)) {
     console.error("❌ FATAL ERROR: SMTP_PORT must be a valid integer port number (e.g., 587 or 465).");
     process.exit(1);
   }

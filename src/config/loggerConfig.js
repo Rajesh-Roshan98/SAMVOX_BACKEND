@@ -26,14 +26,15 @@ const logger = winston.createLogger({
   ],
 });
 
-// If we're not in production, also log to the console with colors
-if (envConfig.nodeEnv !== "production") {
-  logger.add(
-    new winston.transports.Console({
-      format: winston.format.combine(winston.format.colorize(), customFormat),
-    })
-  );
-}
+// Always log to Console (stdout/stderr) so cloud platforms like Render capture production logs
+logger.add(
+  new winston.transports.Console({
+    format:
+      envConfig.nodeEnv === "production"
+        ? customFormat
+        : winston.format.combine(winston.format.colorize(), customFormat),
+  })
+);
 
 module.exports = logger;
 

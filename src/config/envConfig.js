@@ -37,7 +37,7 @@ const envConfig = {
     apiSecret: process.env.CLOUDINARY_API_SECRET,
   },
 
-  // Email Dispatch (BullMQ)
+  // Email Dispatch (BullMQ / Gmail API / SMTP)
   email: {
     smtpHost: process.env.SMTP_HOST,
     smtpPort: parseInt(process.env.SMTP_PORT, 10),
@@ -45,6 +45,9 @@ const envConfig = {
     smtpPass: process.env.SMTP_PASS,
     fromEmail: process.env.FROM_EMAIL,
     fromName: process.env.FROM_NAME,
+    gmailClientId: process.env.GMAIL_CLIENT_ID || "",
+    gmailClientSecret: process.env.GMAIL_CLIENT_SECRET || "",
+    gmailRefreshToken: process.env.GMAIL_REFRESH_TOKEN || "",
   },
 
   // Social OAuth Providers (Phase 3)
