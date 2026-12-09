@@ -6,7 +6,7 @@ The backend and server-side platform for the **SAMVOX** real-time communication 
 
 > 💡 **Looking for the client application?**  
 > - **Frontend Repository:** [SAMVOX_FRONTEND](https://github.com/Rajesh-Roshan98/SAMVOX_FRONTEND)  
-> - **Live Demo URL:** `https://samvox-chat.yourdomain.com` *(Deployment Coming Soon)*
+> - **Live App URL:** [https://samvox.vercel.app](https://samvox.vercel.app)
 
 ---
 
