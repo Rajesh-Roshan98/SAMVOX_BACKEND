@@ -34,6 +34,10 @@ const setupGroupIndexes = async (mongoose) => {
     { inviteCode: 1 }, 
     { unique: true, sparse: true }
   );
+  await collection.createIndex(
+    { inviteCodeHash: 1 },
+    { unique: true, sparse: true }
+  );
 
   // 🔥 NEW: Last Activity Index: Optimizes sorting the chat inbox by most recently active groups.
   await collection.createIndex({ lastActivity: -1 });

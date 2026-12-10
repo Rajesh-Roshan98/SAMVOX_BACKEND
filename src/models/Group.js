@@ -103,11 +103,50 @@ const groupSchema = new mongoose.Schema(
       unique: true,
       sparse: true 
     },
+    inviteCodeHash: {
+      type: String,
+      trim: true,
+      unique: true,
+      sparse: true,
+    },
     inviteLink: { 
       type: String
     },
     inviteCodeExpiresAt: {
       type: Date
+    },
+    inviteMaxUses: {
+      type: Number,
+      default: null
+    },
+    inviteUseCount: {
+      type: Number,
+      default: 0
+    },
+    inviteCreatedAt: {
+      type: Date,
+      default: null
+    },
+    inviteCreatedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null
+    },
+    inviteLastUsedAt: {
+      type: Date,
+      default: null
+    },
+    inviteRevokedAt: {
+      type: Date,
+      default: null
+    },
+    inviteVersion: {
+      type: Number,
+      default: 0
+    },
+    requireApprovalOnInvite: {
+      type: Boolean,
+      default: false
     },
 
     isArchived: { 

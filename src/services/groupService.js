@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const GroupRepository = require("../repositories/groupRepository");
+const UserRepository = require("../repositories/userRepository");
 const MessageRepository = require("../repositories/messageRepository"); // 🔥 NEW: Imported for message search
 const ChatRepository = require("../repositories/chatRepository"); // 🔥 NEW: Imported to generate the Chat Container
 const AccessControl = require("../permissions/accessControl");
@@ -21,6 +22,31 @@ const { EVENT_CONSTANTS, NOTIFICATION_TYPES, ERROR_CODES, ROLES, APP_CONSTANTS, 
 // 🔥 NEW: Imported ApiError for strict enterprise error throwing
 const ApiError = require("../utils/ApiError");
 
+const hashInviteToken = (token) =>
+  crypto.createHash("sha256").update(String(token || "").trim()).digest("hex");
+
+const deriveInviteMetadata = (group, now = new Date()) => {
+  if (!group?.inviteCode && !group?.inviteCodeHash) {
+    return {
+      status: group?.inviteRevokedAt ? "REVOKED" : "NO_INVITE",
+      isExpired: false,
+      isUsageExhausted: false,
+      remainingUses: null,
+    };
+  }
+  const isExpired = Boolean(group.inviteCodeExpiresAt && new Date(group.inviteCodeExpiresAt) <= now);
+  const maxUses = group.inviteMaxUses ?? null;
+  const useCount = group.inviteUseCount || 0;
+  const isUsageExhausted = Boolean(maxUses && useCount >= maxUses);
+  const remainingUses = maxUses ? Math.max(0, maxUses - useCount) : null;
+
+  let status = "ACTIVE";
+  if (isExpired) status = "EXPIRED";
+  else if (isUsageExhausted) status = "EXHAUSTED";
+
+  return { status, isExpired, isUsageExhausted, remainingUses };
+};
+
 const GroupService = {
 
   // ==========================================
@@ -34,6 +60,21 @@ const GroupService = {
     
     // 2. Database Operation (Atomic transaction handled inside GroupRepository)
     const group = await GroupRepository.createGroupWithChat(groupData, chatContainerPayload);
+
+    // 2b. Invalidate inbox & group list caches for creator and all initial members
+    const participantIds = [
+      ...new Set(
+        (group.members || []).map((m) =>
+          (m.user?._id || m.user || m).toString()
+        )
+      ),
+    ];
+    await Promise.all(
+      participantIds.flatMap((memberId) => [
+        CacheService.invalidateUserChatListCache(memberId),
+        CacheService.invalidateUserGroupsCache(memberId),
+      ])
+    );
 
     // 3. Added EventBus trigger
     eventBus.emit(EVENT_CONSTANTS.GROUP.CREATED, {
@@ -217,6 +258,7 @@ const GroupService = {
     }
 
     // Cache cleanups
+    await CacheService.invalidateGroupDetailsCache(groupId);
     await CacheService.invalidateGroupMembersCache(groupId);
     await CacheService.invalidateUserGroupsCache(targetUserId);
 
@@ -311,51 +353,249 @@ const GroupService = {
   // Invite System
   // ==========================================
 
-  generateInviteLink: async (groupId, requesterId) => {
+  generateInviteLink: async (groupId, requesterId, { expiresInHours = APP_CONSTANTS.GROUP.INVITE_EXPIRY_HOURS, maxUses = null } = {}) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
+    if (!group || group.isDeleted) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
+    if (group.isArchived) throw new ApiError(STATUS_CODES.BAD_REQUEST, "Cannot manage invite links for an archived group.", [], ERROR_CODES.GROUP_015);
 
     const canManageLinks = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.MANAGE_INVITE_LINKS);
     if (!canManageLinks) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
 
+    const isReset = Boolean(group.inviteCode || group.inviteCodeHash);
+    const now = new Date();
     const inviteCode = crypto.randomBytes(8).toString("hex");
-    const updatedGroup = await GroupRepository.updateGroup(groupId, { inviteCode });
-    
+    const inviteCodeHash = hashInviteToken(inviteCode);
+    const inviteCodeExpiresAt =
+      typeof expiresInHours === "number" && expiresInHours > 0
+        ? new Date(now.getTime() + expiresInHours * 60 * 60 * 1000)
+        : null;
+    const inviteMaxUses = typeof maxUses === "number" && maxUses > 0 ? maxUses : null;
+    const nextVersion = (group.inviteVersion || 0) + 1;
+
+    const updatedGroup = await GroupRepository.updateGroup(groupId, {
+      inviteCode,
+      inviteCodeHash,
+      inviteCodeExpiresAt,
+      inviteMaxUses,
+      inviteUseCount: 0,
+      inviteCreatedAt: now,
+      inviteCreatedBy: requesterId,
+      inviteLastUsedAt: null,
+      inviteRevokedAt: null,
+      inviteVersion: nextVersion,
+    });
+
     await CacheService.invalidateGroupDetailsCache(groupId);
-    return updatedGroup.inviteCode;
+
+    eventBus.emit(
+      isReset ? EVENT_CONSTANTS.GROUP.INVITE_RESET : EVENT_CONSTANTS.GROUP.INVITE_GENERATED,
+      {
+        groupId,
+        actorId: requesterId,
+        inviteVersion: nextVersion,
+        expiresAt: inviteCodeExpiresAt,
+        maxUses: inviteMaxUses,
+      }
+    );
+
+    return {
+      isReset,
+      inviteCode: updatedGroup.inviteCode,
+      status: "ACTIVE",
+      inviteCodeExpiresAt: updatedGroup.inviteCodeExpiresAt || null,
+      inviteMaxUses: updatedGroup.inviteMaxUses ?? null,
+      inviteUseCount: 0,
+      remainingUses: updatedGroup.inviteMaxUses ?? null,
+      requireApprovalOnInvite: Boolean(updatedGroup.requireApprovalOnInvite),
+      inviteCreatedAt: updatedGroup.inviteCreatedAt,
+      inviteCreatedBy: requesterId,
+      inviteLastUsedAt: null,
+      inviteVersion: updatedGroup.inviteVersion || nextVersion,
+    };
   },
 
   revokeInviteLink: async (groupId, requesterId) => {
     const group = await GroupRepository.findById(groupId);
-    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
+    if (!group || group.isDeleted) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
 
     const canManageLinks = AccessControl.hasGroupPermission(group, requesterId, PERMISSIONS.MANAGE_INVITE_LINKS);
     if (!canManageLinks) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
 
-    // $unset effectively removes the field, or set to null
-    await GroupRepository.updateGroup(groupId, { inviteCode: null });
+    const revokedAt = new Date();
+    const nextVersion = (group.inviteVersion || 0) + 1;
+
+    // Use $unset so MongoDB's unique sparse index ignores groups without an inviteCode/hash
+    await GroupRepository.updateGroup(groupId, {
+      $unset: { inviteCode: 1, inviteCodeHash: 1, inviteCodeExpiresAt: 1 },
+      inviteMaxUses: null,
+      inviteUseCount: 0,
+      inviteRevokedAt: revokedAt,
+      inviteVersion: nextVersion,
+    });
     await CacheService.invalidateGroupDetailsCache(groupId);
-    return true;
+
+    eventBus.emit(EVENT_CONSTANTS.GROUP.INVITE_REVOKED, {
+      groupId,
+      revokedBy: requesterId,
+      revokedAt,
+      inviteVersion: nextVersion,
+    });
+
+    return {
+      status: "REVOKED",
+      inviteRevokedAt: revokedAt,
+      inviteVersion: nextVersion,
+    };
+  },
+
+  getInvitePreview: async (inviteCode, userId) => {
+    const inviteCodeHash = hashInviteToken(inviteCode);
+    const group = await GroupRepository.findByInviteCode(inviteCode, inviteCodeHash);
+    if (!group || group.isDeleted) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.INVALID_INVITE_CODE, [], ERROR_CODES.GROUP_007);
+    }
+
+    const now = new Date();
+    const { status, isExpired, isUsageExhausted, remainingUses } = deriveInviteMetadata(group, now);
+    const isAlreadyMember = group.members.some((m) => (m.user._id || m.user).toString() === userId.toString());
+    const hasPendingRequest = Boolean(
+      group.pendingRequests?.some((r) => (r.user._id || r.user).toString() === userId.toString())
+    );
+
+    return {
+      id: group._id,
+      name: group.name,
+      description: group.description || "",
+      avatar: group.avatar || null,
+      memberCount: group.members?.length || 0,
+      maxMembers: group.maxMembers || APP_CONSTANTS.GROUP.MAX_MEMBERS,
+      isPublic: Boolean(group.isPublic),
+      isArchived: Boolean(group.isArchived),
+      status,
+      requireApprovalOnInvite: Boolean(group.requireApprovalOnInvite),
+      inviteCodeExpiresAt: group.inviteCodeExpiresAt || null,
+      remainingUses,
+      isExpired,
+      isUsageExhausted,
+      isAlreadyMember,
+      hasPendingRequest,
+    };
   },
 
   joinViaInvite: async (inviteCode, userId) => {
-    const group = await GroupRepository.findByInviteCode(inviteCode);
-    if (!group) throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.INVALID_INVITE_CODE, [], ERROR_CODES.GROUP_007);
-    if (!group.allowMemberAdd && !group.isPublic) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_016);
-
-    // Check capacity & duplication
-    const isMember = group.members.some(m => m.user.toString() === userId.toString());
-    if (isMember) throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.VALIDATION_ERROR, [], ERROR_CODES.GROUP_003);
-
-    if (group.members.length >= (group.maxMembers || APP_CONSTANTS.GROUP.MAX_MEMBERS)) {
-      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.VALIDATION_ERROR, [], ERROR_CODES.GROUP_002);
+    const requestingUser = await UserRepository.findById(userId);
+    if (!requestingUser || requestingUser.isDeleted || requestingUser.isSuspended) {
+      throw new ApiError(STATUS_CODES.FORBIDDEN, "Your account is not eligible to join groups.", [], ERROR_CODES.GROUP_019);
     }
 
-    const updatedGroup = await GroupRepository.addMembers(group._id, [userId]);
-    
+    const inviteCodeHash = hashInviteToken(inviteCode);
+    const group = await GroupRepository.findByInviteCode(inviteCode, inviteCodeHash);
+    if (!group || group.isDeleted) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.INVALID_INVITE_CODE, [], ERROR_CODES.GROUP_007);
+    }
+    if (group.isArchived) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Cannot join an archived group.", [], ERROR_CODES.GROUP_015);
+    }
+    if (!group.allowMemberAdd && !group.isPublic) {
+      throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_016);
+    }
+
+    const now = new Date();
+    const { status, isExpired, isUsageExhausted } = deriveInviteMetadata(group, now);
+    if (status === "REVOKED") {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.GROUP_INVITE_REVOKED, [], ERROR_CODES.GROUP_017);
+    }
+    if (isExpired) {
+      eventBus.emit(EVENT_CONSTANTS.GROUP.INVITE_EXPIRED, { groupId: group._id, userId });
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.GROUP_INVITE_EXPIRED, [], ERROR_CODES.GROUP_008);
+    }
+    if (isUsageExhausted) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.GROUP_INVITE_EXHAUSTED, [], ERROR_CODES.GROUP_018);
+    }
+
+    const isMember = group.members.some((m) => (m.user._id || m.user).toString() === userId.toString());
+    if (isMember) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "You are already a member of this group.", [], ERROR_CODES.GROUP_003);
+    }
+
+    const effectiveMaxMembers = group.maxMembers || APP_CONSTANTS.GROUP.MAX_MEMBERS;
+    if (group.members.length >= effectiveMaxMembers) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "This group has reached its maximum member capacity.", [], ERROR_CODES.GROUP_002);
+    }
+
+    // Approval-required mode: inviteMaxUses counts successful memberships, not pending requests
+    if (group.requireApprovalOnInvite) {
+      const isPending = group.pendingRequests?.some((r) => (r.user._id || r.user).toString() === userId.toString());
+      if (isPending) {
+        throw new ApiError(STATUS_CODES.BAD_REQUEST, "A join request is already pending approval.", [], ERROR_CODES.GROUP_005);
+      }
+
+      const requestedGroup = await GroupRepository.atomicAddJoinRequest({
+        groupId: group._id,
+        inviteCode,
+        inviteCodeHash,
+        userId,
+        maxMembers: effectiveMaxMembers,
+        now,
+      });
+
+      if (!requestedGroup) {
+        throw new ApiError(STATUS_CODES.CONFLICT, "Unable to submit join request. Please retry.", [], ERROR_CODES.GROUP_005);
+      }
+
+      await CacheService.invalidateGroupDetailsCache(group._id);
+      const adminIds = (group.admins || []).map((a) => (a._id || a).toString());
+      eventBus.emit(EVENT_CONSTANTS.GROUP.JOIN_REQUEST_RECEIVED, {
+        groupId: group._id,
+        userId,
+        adminIds,
+      });
+
+      await Promise.all(
+        adminIds.map((adminId) =>
+          NotificationService.triggerGroupNotification(
+            adminId,
+            userId,
+            group._id,
+            NOTIFICATION_TYPES.GROUP_JOIN_REQUEST,
+            `${requestingUser.name || "A user"} requested to join ${group.name}`
+          ).catch(() => {})
+        )
+      );
+
+      return { pendingApproval: true, status: "PENDING_APPROVAL", groupId: group._id, name: group.name };
+    }
+
+    // Atomic conditional DB update prevents concurrent joins from exceeding inviteMaxUses or maxMembers
+    const updatedGroup = await GroupRepository.atomicJoinViaInvite({
+      groupId: group._id,
+      inviteCode,
+      inviteCodeHash,
+      userId,
+      maxMembers: effectiveMaxMembers,
+      now,
+    });
+
+    if (!updatedGroup) {
+      const latest = await GroupRepository.findById(group._id);
+      if (!latest || latest.isDeleted) {
+        throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
+      }
+      if (latest.inviteMaxUses && (latest.inviteUseCount || 0) >= latest.inviteMaxUses) {
+        throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.GROUP_INVITE_EXHAUSTED, [], ERROR_CODES.GROUP_018);
+      }
+      if (latest.members?.length >= (latest.maxMembers || effectiveMaxMembers)) {
+        throw new ApiError(STATUS_CODES.BAD_REQUEST, "This group has reached its maximum member capacity.", [], ERROR_CODES.GROUP_002);
+      }
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, API_MESSAGES.INVALID_INVITE_CODE, [], ERROR_CODES.GROUP_007);
+    }
+
+    await CacheService.invalidateGroupDetailsCache(group._id);
     await CacheService.invalidateGroupMembersCache(group._id);
     await CacheService.invalidateUserGroupsCache(userId);
+
     eventBus.emit(EVENT_CONSTANTS.GROUP.MEMBER_ADDED, { groupId: group._id, addedUsersIds: [userId], addedBy: userId });
+    eventBus.emit(EVENT_CONSTANTS.GROUP.INVITE_JOIN_SUCCEEDED, { groupId: group._id, userId });
 
     return updatedGroup;
   },
@@ -404,6 +644,7 @@ const GroupService = {
 
     const updatedGroup = await GroupRepository.approveRequest(groupId, targetUserId);
 
+    await CacheService.invalidateGroupDetailsCache(groupId);
     await CacheService.invalidateGroupMembersCache(groupId);
     await CacheService.invalidateUserGroupsCache(targetUserId);
 
@@ -425,6 +666,7 @@ const GroupService = {
     if (!canReject) throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.FORBIDDEN, [], ERROR_CODES.GROUP_009);
 
     await GroupRepository.rejectRequest(groupId, targetUserId);
+    await CacheService.invalidateGroupDetailsCache(groupId);
     
     eventBus.emit(EVENT_CONSTANTS.GROUP.JOIN_REQUEST_REJECTED, { groupId, userId: targetUserId, rejectedBy: requesterId });
     

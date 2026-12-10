@@ -28,6 +28,7 @@ const GroupRepository = {
     return await Group.findById(groupId)
       // 🔥 UPDATED: Adjusted path to "members.user" to match your new array-of-objects schema
       .populate("members.user", "name username avatar status")
+      .populate("inviteCreatedBy", "name username avatar")
       .lean();
   },
 
@@ -129,12 +130,108 @@ const GroupRepository = {
   },
 
   /**
-   * Finds a group via its unique invite code.
+   * Finds a group via its invite token hash (with plaintext fallback for legacy records).
    */
-  findByInviteCode: async (inviteCode) => {
-    return await Group.findOne({ inviteCode, isDeleted: { $ne: true } })
+  findByInviteCode: async (inviteCode, inviteCodeHash = null) => {
+    const tokenQuery = inviteCodeHash
+      ? { $or: [{ inviteCodeHash }, { inviteCode }] }
+      : { inviteCode };
+    return await Group.findOne({ ...tokenQuery, isDeleted: { $ne: true } })
       .populate("creator", "name username avatar")
+      .populate("inviteCreatedBy", "name username avatar")
       .lean();
+  },
+
+  /**
+   * Atomically adds a member via invite link while enforcing expiry, usage limit,
+   * group capacity, and duplicate membership in a single database write.
+   */
+  atomicJoinViaInvite: async ({ groupId, inviteCode, inviteCodeHash = null, userId, maxMembers, now = new Date() }) => {
+    const tokenFilter = inviteCodeHash
+      ? { $or: [{ inviteCodeHash }, { inviteCode }] }
+      : { inviteCode };
+
+    return await Group.findOneAndUpdate(
+      {
+        _id: groupId,
+        isDeleted: { $ne: true },
+        isArchived: { $ne: true },
+        "members.user": { $ne: userId },
+        $and: [
+          tokenFilter,
+          {
+            $or: [
+              { inviteCodeExpiresAt: null },
+              { inviteCodeExpiresAt: { $exists: false } },
+              { inviteCodeExpiresAt: { $gt: now } },
+            ],
+          },
+          {
+            $or: [
+              { inviteMaxUses: null },
+              { inviteMaxUses: { $exists: false } },
+              { $expr: { $lt: [{ $ifNull: ["$inviteUseCount", 0] }, "$inviteMaxUses"] } },
+            ],
+          },
+          {
+            $expr: {
+              $lt: [{ $size: "$members" }, { $ifNull: ["$maxMembers", maxMembers] }],
+            },
+          },
+        ],
+      },
+      {
+        $push: { members: { user: userId, role: ROLES.GROUP.MEMBER, joinedAt: now } },
+        $inc: { inviteUseCount: 1 },
+        $set: { inviteLastUsedAt: now },
+      },
+      { new: true, lean: true }
+    );
+  },
+
+  /**
+   * Atomically records a pending join request via invite link while preventing duplicates.
+   */
+  atomicAddJoinRequest: async ({ groupId, inviteCode, inviteCodeHash = null, userId, maxMembers, now = new Date() }) => {
+    const tokenFilter = inviteCodeHash
+      ? { $or: [{ inviteCodeHash }, { inviteCode }] }
+      : { inviteCode };
+
+    return await Group.findOneAndUpdate(
+      {
+        _id: groupId,
+        isDeleted: { $ne: true },
+        isArchived: { $ne: true },
+        "members.user": { $ne: userId },
+        "pendingRequests.user": { $ne: userId },
+        $and: [
+          tokenFilter,
+          {
+            $or: [
+              { inviteCodeExpiresAt: null },
+              { inviteCodeExpiresAt: { $exists: false } },
+              { inviteCodeExpiresAt: { $gt: now } },
+            ],
+          },
+          {
+            $or: [
+              { inviteMaxUses: null },
+              { inviteMaxUses: { $exists: false } },
+              { $expr: { $lt: [{ $ifNull: ["$inviteUseCount", 0] }, "$inviteMaxUses"] } },
+            ],
+          },
+          {
+            $expr: {
+              $lt: [{ $size: "$members" }, { $ifNull: ["$maxMembers", maxMembers] }],
+            },
+          },
+        ],
+      },
+      {
+        $push: { pendingRequests: { user: userId, requestedAt: now } },
+      },
+      { new: true, lean: true }
+    );
   },
 
   /**

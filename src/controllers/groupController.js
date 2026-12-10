@@ -133,25 +133,39 @@ const transferOwnership = asyncHandler(async (req, res) => {
 
 const generateInviteLink = asyncHandler(async (req, res) => {
   const { groupId } = req.params;
-  const inviteCode = await GroupService.generateInviteLink(groupId, req.user._id);
+  const inviteData = await GroupService.generateInviteLink(groupId, req.user._id, req.body || {});
+  const message = inviteData.isReset
+    ? API_MESSAGES.GROUP_INVITE_LINK_RESET
+    : API_MESSAGES.GROUP_INVITE_LINK_GENERATED;
   return res.status(STATUS_CODES.OK).json(
-    new ApiResponse(STATUS_CODES.OK, { inviteCode }, API_MESSAGES.GROUP_INVITE_LINK_GENERATED)
+    new ApiResponse(STATUS_CODES.OK, inviteData, message)
+  );
+});
+
+const getInvitePreview = asyncHandler(async (req, res) => {
+  const { inviteCode } = req.params;
+  const preview = await GroupService.getInvitePreview(inviteCode, req.user._id);
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, preview, "Group invite preview retrieved.")
   );
 });
 
 const revokeInviteLink = asyncHandler(async (req, res) => {
   const { groupId } = req.params;
-  await GroupService.revokeInviteLink(groupId, req.user._id);
+  const result = await GroupService.revokeInviteLink(groupId, req.user._id);
   return res.status(STATUS_CODES.OK).json(
-    new ApiResponse(STATUS_CODES.OK, null, API_MESSAGES.GROUP_INVITE_LINK_REVOKED)
+    new ApiResponse(STATUS_CODES.OK, result, API_MESSAGES.GROUP_INVITE_LINK_REVOKED)
   );
 });
 
 const joinViaInvite = asyncHandler(async (req, res) => {
   const { inviteCode } = req.params;
-  const updatedGroup = await GroupService.joinViaInvite(inviteCode, req.user._id);
+  const result = await GroupService.joinViaInvite(inviteCode, req.user._id);
+  const message = result?.pendingApproval
+    ? API_MESSAGES.GROUP_INVITE_PENDING_APPROVAL
+    : API_MESSAGES.GROUP_JOINED_VIA_LINK;
   return res.status(STATUS_CODES.OK).json(
-    new ApiResponse(STATUS_CODES.OK, updatedGroup, API_MESSAGES.GROUP_JOINED_VIA_LINK)
+    new ApiResponse(STATUS_CODES.OK, result, message)
   );
 });
 
@@ -257,6 +271,7 @@ module.exports = {
   transferOwnership,
   generateInviteLink,
   revokeInviteLink,
+  getInvitePreview,
   joinViaInvite,
   requestJoin,
   approveRequest,

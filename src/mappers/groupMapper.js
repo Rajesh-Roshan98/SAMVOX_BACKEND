@@ -2,6 +2,19 @@ const UserMapper = require("./userMapper");
 const MessageMapper = require("./messageMapper");
 const { ROLES, APP_CONSTANTS } = require("../constants"); // 🔥 NEW: Imported ROLES and Constants
 
+const deriveInviteStatus = (group) => {
+  if (!group?.inviteCode && !group?.inviteCodeHash) {
+    return group?.inviteRevokedAt ? "REVOKED" : "NO_INVITE";
+  }
+  if (group.inviteCodeExpiresAt && new Date(group.inviteCodeExpiresAt) <= new Date()) {
+    return "EXPIRED";
+  }
+  if (group.inviteMaxUses && (group.inviteUseCount || 0) >= group.inviteMaxUses) {
+    return "EXHAUSTED";
+  }
+  return "ACTIVE";
+};
+
 const GroupMapper = {
   toInboxResponse: (group) => {
     if (!group) return null;
@@ -65,6 +78,20 @@ const GroupMapper = {
       
       // 🔥 UPDATED: Using the renamed variable
       inviteCode: isAuthorizedAdmin ? (group.inviteCode || null) : null,
+      inviteStatus: isAuthorizedAdmin ? deriveInviteStatus(group) : null,
+      inviteCodeExpiresAt: isAuthorizedAdmin ? (group.inviteCodeExpiresAt || null) : null,
+      inviteMaxUses: isAuthorizedAdmin ? (group.inviteMaxUses ?? null) : null,
+      inviteUseCount: isAuthorizedAdmin ? (group.inviteUseCount || 0) : 0,
+      inviteRemainingUses: isAuthorizedAdmin && group.inviteMaxUses
+        ? Math.max(0, group.inviteMaxUses - (group.inviteUseCount || 0))
+        : null,
+      inviteCreatedAt: isAuthorizedAdmin ? (group.inviteCreatedAt || null) : null,
+      inviteCreatedBy: isAuthorizedAdmin && group.inviteCreatedBy
+        ? (group.inviteCreatedBy._id ? UserMapper.toUserResponse(group.inviteCreatedBy) : group.inviteCreatedBy.toString())
+        : null,
+      inviteLastUsedAt: isAuthorizedAdmin ? (group.inviteLastUsedAt || null) : null,
+      inviteRevokedAt: isAuthorizedAdmin ? (group.inviteRevokedAt || null) : null,
+      inviteVersion: isAuthorizedAdmin ? (group.inviteVersion || 0) : 0,
       
       maxMembers: group.maxMembers || APP_CONSTANTS.GROUP.MAX_MEMBERS, 
       
@@ -73,6 +100,7 @@ const GroupMapper = {
       allowMemberInvite: group.allowMemberInvite,
       allowMemberEditInfo: group.allowMemberEditInfo,
       allowMemberSendMessages: group.allowMemberSendMessages,
+      requireApprovalOnInvite: Boolean(group.requireApprovalOnInvite),
 
       // 🔥 UPDATED: Now it ACTUALLY checks if the user is an admin before revealing pending requests
       pendingRequests: (isAuthorizedAdmin && group.pendingRequests) ? group.pendingRequests.map(req => {

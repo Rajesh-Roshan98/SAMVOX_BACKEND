@@ -194,6 +194,26 @@ const registerGroupEvents = (eventBus) => {
     GroupEmitters.emitJoinRequestRejected(payload.groupId, payload);
   });
 
+  eventBus.onUnique(EVENT_CONSTANTS.GROUP.INVITE_GENERATED, (payload) => {
+    logger.info(`🔗 Invite generated for group ${payload.groupId} (v${payload.inviteVersion})`);
+  });
+
+  eventBus.onUnique(EVENT_CONSTANTS.GROUP.INVITE_RESET, (payload) => {
+    logger.info(`🔄 Invite reset for group ${payload.groupId} (v${payload.inviteVersion})`);
+  });
+
+  eventBus.onUnique(EVENT_CONSTANTS.GROUP.INVITE_REVOKED, (payload) => {
+    logger.info(`🚫 Invite revoked for group ${payload.groupId} (v${payload.inviteVersion})`);
+  });
+
+  eventBus.onUnique(EVENT_CONSTANTS.GROUP.INVITE_EXPIRED, (payload) => {
+    logger.info(`⌛ Expired invite attempted for group ${payload.groupId}`);
+  });
+
+  eventBus.onUnique(EVENT_CONSTANTS.GROUP.INVITE_JOIN_SUCCEEDED, (payload) => {
+    logger.info(`✅ User ${payload.userId} joined group ${payload.groupId} via invite`);
+  });
+
 };
 
 module.exports = registerGroupEvents;

@@ -51,8 +51,9 @@ router.put( "/:groupId/transfer-ownership", rateLimitMiddleware("group"), valida
 // Invite System
 // ==========================================
 // 🔥 APPLIED: Invite System Mutations
-router.post( "/:groupId/invite", rateLimitMiddleware("group"), validate(groupValidation.getGroupByIdSchema, "params"), groupController.generateInviteLink );
+router.post( "/:groupId/invite", rateLimitMiddleware("group"), validate(groupValidation.getGroupByIdSchema, "params"), validate(groupValidation.generateInviteBodySchema), groupController.generateInviteLink );
 router.delete( "/:groupId/invite", rateLimitMiddleware("group"), validate(groupValidation.getGroupByIdSchema, "params"), groupController.revokeInviteLink );
+router.get( "/invite/:inviteCode", rateLimitMiddleware("group"), validate(groupValidation.inviteCodeParamSchema, "params"), groupController.getInvitePreview );
 router.post( "/invite/:inviteCode", rateLimitMiddleware("group"), validate(groupValidation.inviteCodeParamSchema, "params"), groupController.joinViaInvite ); 
 
 // ==========================================

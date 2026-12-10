@@ -51,6 +51,7 @@ const groupValidation = {
     allowMemberInvite: Joi.boolean().optional(),
     allowMemberEditInfo: Joi.boolean().optional(),
     allowMemberSendMessages: Joi.boolean().optional(),
+    requireApprovalOnInvite: Joi.boolean().optional(),
   }).min(1),
 
   memberActionSchema: Joi.object({
@@ -108,6 +109,12 @@ const groupValidation = {
   inviteCodeParamSchema: Joi.object({
     inviteCode: Joi.string().hex().length(APP_CONSTANTS.GROUP.INVITE_CODE_LENGTH).required(),
   }),
+
+  // Optional constraints when generating/resetting an invite link
+  generateInviteBodySchema: Joi.object({
+    expiresInHours: Joi.number().integer().min(1).max(720).allow(null).optional(),
+    maxUses: Joi.number().integer().min(1).max(1000).allow(null).optional(),
+  }).optional(),
 };
 
 module.exports = groupValidation;
