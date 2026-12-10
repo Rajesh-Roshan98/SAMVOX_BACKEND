@@ -8,6 +8,7 @@ const asyncHandler = require("../utils/asyncHandler");
 const {STATUS_CODES} = require("../constants");
 const envConfig = require("../config/envConfig");
 const features = require("../config/features");
+const { getIo } = require("../socket/socketServer");
 
 // 🔥 Cached at startup so it doesn't query the hardware OS layer on every request
 const cachedCpuCount = os.cpus().length;
@@ -38,7 +39,13 @@ const checkStatus = asyncHandler(async (req, res) => {
     environment: envConfig.nodeEnv,
     database: dbStatus,
     cache: cacheStatus,
-    socket: global.io ? "Connected" : "Disconnected",
+    socket: (() => {
+      try {
+        return getIo() ? "Connected" : "Disconnected";
+      } catch {
+        return "Disconnected";
+      }
+    })(),
     cloudinary: features.enableMediaUploads ? "Configured" : "Not Configured",
     cpuCount: cachedCpuCount, // 🔥 Using the cached value
     uptimeSeconds: Math.floor(process.uptime()),

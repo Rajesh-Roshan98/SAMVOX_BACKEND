@@ -225,7 +225,12 @@ const API_MESSAGES = Object.freeze({
   GROUP_INVITE_ACCEPTED: "Group invite accepted successfully.",
   GROUP_INVITE_DECLINED: "Group invite declined.",
   GROUP_INVITE_LINK_GENERATED: "Invite link generated successfully.",
+  GROUP_INVITE_LINK_RESET: "Invite link reset successfully.",
   GROUP_INVITE_LINK_REVOKED: "Invite link revoked successfully.",
+  GROUP_INVITE_PENDING_APPROVAL: "Join request sent for admin approval.",
+  GROUP_INVITE_EXPIRED: "This invite link has expired.",
+  GROUP_INVITE_REVOKED: "This invite link has been revoked.",
+  GROUP_INVITE_EXHAUSTED: "This invite link has reached its maximum usage limit.",
   GROUP_JOINED_VIA_LINK: "Joined group via invite link successfully.",
   
   // Example addition to apiMessages.js or appConstants.js

@@ -18,6 +18,11 @@ const purgeExpiredFallbackTokens = () => {
       stepUpTokenFallbackStore.delete(entryKey);
     }
   }
+  for (const [entryKey, entry] of uploadOwnerFallbackStore.entries()) {
+    if (!entry || now > entry.expiresAt) {
+      uploadOwnerFallbackStore.delete(entryKey);
+    }
+  }
 };
 
 // ==========================================
@@ -195,18 +200,27 @@ const CacheService = {
   refreshProfileCache: async (userId, formattedProfile, oldUsername = null) => {
     if (!userId || !formattedProfile) return;
 
+    const cleanUserId = userId.toString();
+
     // 1. Cache the newly formatted private profile
     await CacheService.set(
-      cacheKeys.getPrivateProfileKey(userId),
+      cacheKeys.getPrivateProfileKey(cleanUserId),
       formattedProfile, 
       APP_CONSTANTS.TTL.ONE_HOUR
     );
 
-    // 2. Clear public profile cache if username is provided or changed
-    const usernameToClear = oldUsername || formattedProfile.username;
-    if (usernameToClear) {
-      await CacheService.delete(cacheKeys.getPublicProfileKey(usernameToClear));
-    }
+    // 2. Clear both old and current public profile caches if username is present or changed
+    const usernamesToClear = new Set(
+      [oldUsername, formattedProfile.username]
+        .filter((u) => typeof u === "string" && u.trim() !== "")
+        .map((u) => u.trim().toLowerCase())
+    );
+
+    await Promise.all(
+      Array.from(usernamesToClear).map((uname) =>
+        CacheService.delete(cacheKeys.getPublicProfileKey(uname))
+      )
+    );
   },
 
   // ==========================================
@@ -296,6 +310,7 @@ const CacheService = {
     const owner = userId.toString();
     try {
       if (!redisClient || !redisClient.isReady) {
+        purgeExpiredFallbackTokens();
         uploadOwnerFallbackStore.set(key, { owner, expiresAt: Date.now() + ttlSeconds * 1000 });
         return;
       }

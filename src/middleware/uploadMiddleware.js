@@ -86,6 +86,15 @@ const coverStorage = new CloudinaryStorage({
     folder: 'samvox/covers',
     resource_type: APP_CONSTANTS.RESOURCE_TYPES.IMAGE, 
     allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
+    transformation: [
+      {
+        width: 1500,
+        height: 375,
+        crop: 'fill',
+        gravity: 'auto'
+      },
+      { quality: 'auto' }
+    ],
     public_id: (req, file) => `cover-${req.user?._id || 'guest'}-${Date.now()}`
   }
 });

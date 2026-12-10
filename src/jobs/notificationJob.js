@@ -8,7 +8,7 @@ const startNotificationJob = () => {
   cron.schedule("0 9 * * *", async () => {
     try {
       // 🛑 Skip job if email dispatch is disabled or maintenance is active
-      if (!features.enableEmails || features.globalMaintenance || features.modules?.notifications !== true) {
+      if (!features.enableEmails || features.globalMaintenance || features.modules?.notifications === true) {
         logger.info("⏸️ [CRON] Notification digest skipped (emails disabled or maintenance active).");
         return;
       }

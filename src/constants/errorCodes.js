@@ -150,6 +150,9 @@ const ERROR_CODES = Object.freeze({
   GROUP_014: "CANNOT_DEMOTE_CREATOR", // Explicitly required by your Security rules
   GROUP_015: "GROUP_ARCHIVED",        // Required for your isArchived boolean state
   GROUP_016: "JOIN_NOT_ALLOWED",      // Required for your allowMemberAdd/isPublic settings
+  GROUP_017: "INVITE_REVOKED",
+  GROUP_018: "INVITE_EXHAUSTED",
+  GROUP_019: "USER_BLOCKED_OR_SUSPENDED",
   
   // File Errors
   FILE_001: "FILE_TOO_LARGE",

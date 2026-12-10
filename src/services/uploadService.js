@@ -5,6 +5,7 @@ const ApiError = require("../utils/ApiError");
 const { STATUS_CODES, ERROR_CODES, JOBS, API_MESSAGES } = require("../constants");
 
 const CacheService = require("./cacheService");
+const ProfileMapper = require("../mappers/profileMapper");
 
 // Standardization Pipeline (The Bridge)
 const UploadDTO = require("../dto/upload.dto");
@@ -84,7 +85,8 @@ const updateUserMediaField = async (userId, field, newUrl, newPublicId = "") => 
     }
   }
 
-  await CacheService.refreshProfileCache(updatedUser);
+  const formattedProfile = ProfileMapper.toPrivateProfile(updatedUser);
+  await CacheService.refreshProfileCache(userId, formattedProfile, user.username);
 
   return updatedUser[field];
 };

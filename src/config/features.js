@@ -29,13 +29,13 @@ const features = {
   // If a module's name is in the .env string, it evaluates to `true` (Maintenance Active)
   modules: {
     auth: disabledModules.includes("auth"),
-    session: disabledModules.includes("sessions"),
+    sessions: disabledModules.includes("sessions"),
     profile: disabledModules.includes("profile"),
-    chat: disabledModules.includes("chats"),
+    chats: disabledModules.includes("chats"),
     uploads: disabledModules.includes("uploads"),
-    message: disabledModules.includes("messages"),
-    group: disabledModules.includes("groups"),
-    user: disabledModules.includes("users"),
+    messages: disabledModules.includes("messages"),
+    groups: disabledModules.includes("groups"),
+    users: disabledModules.includes("users"),
     settings: disabledModules.includes("settings"),
     notifications: disabledModules.includes("notifications"),
   }

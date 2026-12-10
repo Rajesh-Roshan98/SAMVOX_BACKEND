@@ -125,6 +125,11 @@ const EVENT_CONSTANTS = Object.freeze({
     INVITE_SENT: "internal:group:invite_sent",
     INVITE_ACCEPTED: "internal:group:invite_accepted",
     INVITE_REJECTED: "internal:group:invite_rejected",
+    INVITE_GENERATED: "internal:group:invite_generated",
+    INVITE_RESET: "internal:group:invite_reset",
+    INVITE_REVOKED: "internal:group:invite_revoked",
+    INVITE_EXPIRED: "internal:group:invite_expired",
+    INVITE_JOIN_SUCCEEDED: "internal:group:invite_join_succeeded",
   },
 
   // ==========================================

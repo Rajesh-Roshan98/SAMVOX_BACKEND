@@ -216,6 +216,7 @@ const APP_CONSTANTS = Object.freeze({
         friendRequests: "everyone",
         messageRequests: "everyone",
         disappearingMessagesDefault: "off",
+        discoverableInSearch: true,
       },
       notifications: {
         pushNotifications: true,
@@ -267,7 +268,7 @@ const APP_CONSTANTS = Object.freeze({
     MAX_NAME_LENGTH: 100,
     MAX_ADMINS: 10,   // 🔥 NEW: Limit the number of admins per group
     MAX_DESCRIPTION_LENGTH: 500,
-    INVITE_EXPIRY_HOURS: 72, // 🔥 NEW: Invites expire after 3 days (used by cleanup worker)
+    INVITE_EXPIRY_HOURS: 168, // Default 7-day enterprise invite expiration
     MAX_BULK_ADD: 50,
     MAX_SEARCH_LENGTH: 50,
     INVITE_CODE_LENGTH: 16,
