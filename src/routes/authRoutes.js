@@ -52,7 +52,7 @@ router.post(
 // Frontend calls this when the short-lived access token expires
 router.post(
   "/refresh-token",
-  rateLimitMiddleware("auth"), // Protects against token brute-forcing
+  rateLimitMiddleware("session"), // Dedicated 60-req/15-min bucket so reloads don't lock out /login
   validate(sessionValidation.refreshTokenSchema, "body"),
   authController.refreshToken
 );

@@ -57,6 +57,10 @@ const settingsSchema = new mongoose.Schema(
         enum: APP_CONSTANTS.SETTINGS.DISAPPEARING_TIMERS,
         default: APP_CONSTANTS.DEFAULTS.SETTINGS.privacy.disappearingMessagesDefault
       },
+      discoverableInSearch: {
+        type: Boolean,
+        default: APP_CONSTANTS.DEFAULTS.SETTINGS.privacy.discoverableInSearch,
+      },
     },
 
     // B. Notification Settings

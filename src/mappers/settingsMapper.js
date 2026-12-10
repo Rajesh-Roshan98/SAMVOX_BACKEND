@@ -27,7 +27,7 @@ const SettingsMapper = {
       appearance: SettingsMapper.toAppearanceResponse(settings.appearance),
       security: SettingsMapper.toSecurityResponse(settings.security),
       dataAndStorage: SettingsMapper.toDataStorageResponse(settings.dataAndStorage),
-      updatedAt: settings.updatedAt ? settings.updatedAt.toISOString() : null,
+      updatedAt: settings.updatedAt ? new Date(settings.updatedAt).toISOString() : null,
     };
   },
 
@@ -50,6 +50,7 @@ const SettingsMapper = {
       friendRequests: privacy.friendRequests ?? defaults.friendRequests,
       messageRequests: privacy.messageRequests ?? defaults.messageRequests,
       disappearingMessagesDefault: privacy.disappearingMessagesDefault ?? defaults.disappearingMessagesDefault,
+      discoverableInSearch: privacy.discoverableInSearch ?? defaults.discoverableInSearch,
     };
   },
 

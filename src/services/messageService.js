@@ -76,14 +76,15 @@ const MessageService = {
           if (!receiverUser || receiverUser.isDeleted || receiverUser.isActive === false) {
             throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.USER_NOT_FOUND, [], ERROR_CODES.USER_001);
           }
-          const isBlocked =
-            senderUser?.blockedUsers?.some((id) => id.toString() === receiverId.toString()) ||
-            receiverUser?.blockedUsers?.some((id) => id.toString() === messageData.sender.toString());
-          if (isBlocked) {
-            throw new ApiError(STATUS_CODES.FORBIDDEN, "Messaging is blocked between these users.", [], ERROR_CODES.MESSAGE_002);
-          }
-          if (receiverSettings?.privacy?.messageRequests === "nobody") {
+          const messageRequests = receiverSettings?.privacy?.messageRequests;
+          if (messageRequests === "nobody") {
             throw new ApiError(STATUS_CODES.FORBIDDEN, "This user is not accepting new message requests.", [], ERROR_CODES.MESSAGE_002);
+          }
+          if (messageRequests === "contacts") {
+            const isSenderInContacts = await UserRepository.isContact(receiverId, messageData.sender);
+            if (!isSenderInContacts) {
+              throw new ApiError(STATUS_CODES.FORBIDDEN, "This user only accepts new messages from their contacts.", [], ERROR_CODES.MESSAGE_002);
+            }
           }
           const chatPayload = ChatDTO.toCreateChat({ targetUserId: receiverId }, messageData.sender);
           target = await ChatRepository.createChat(chatPayload);
@@ -103,11 +104,36 @@ const MessageService = {
         throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.CHAT_ACCESS_DENIED, [], ERROR_CODES.MESSAGE_002);
       }
 
+      // Enforce block list on BOTH new and existing 1:1 chats
+      const otherParticipant = target.participants.find(
+        (p) => (p.userId?._id || p.userId || p).toString() !== messageData.sender.toString()
+      );
+      const otherUserId = (otherParticipant?.userId?._id || otherParticipant?.userId || otherParticipant)?.toString();
+      if (otherUserId) {
+        const [senderDoc, otherDoc] = await Promise.all([
+          UserRepository.findById(messageData.sender),
+          UserRepository.findById(otherUserId),
+        ]);
+        const isBlocked =
+          senderDoc?.blockedUsers?.some((id) => id.toString() === otherUserId) ||
+          otherDoc?.blockedUsers?.some((id) => id.toString() === messageData.sender.toString());
+        if (isBlocked) {
+          throw new ApiError(STATUS_CODES.FORBIDDEN, "Messaging is blocked between these users.", [], ERROR_CODES.MESSAGE_002);
+        }
+      }
+
       // Finally, ensure the DB payload strictly uses the Chat ID
       messageData.targetId = chatId;
 
     } else {
       target = await GroupRepository.findById(messageData.targetId);
+      if (!target) {
+        const groupChat = await ChatRepository.findChatById(messageData.targetId);
+        if (groupChat?.groupId) {
+          target = await GroupRepository.findById(groupChat.groupId);
+          if (target) messageData.targetId = target._id;
+        }
+      }
       if (!target) {
         // 🔥 UPGRADED: Added MESSAGE_001
         throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);

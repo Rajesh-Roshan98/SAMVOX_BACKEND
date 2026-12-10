@@ -62,6 +62,7 @@ const UserMapper = {
       statusMessage: doc.statusMessage || "",
       lastSeen: doc.lastSeen || null,
       joinedAt: doc.createdAt || null,
+      isContact: Boolean(stats.isContact),
       // Optional user stats (Total chats, groups, mutual groups)
       stats: {
         mutualGroupsCount: stats.mutualGroupsCount ?? 0,

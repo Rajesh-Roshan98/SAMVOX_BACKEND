@@ -1,4 +1,5 @@
 const User = require("../models/User");
+const Settings = require("../models/Settings");
 // 🔥 IMPORTED NECESSARY DEPENDENCIES FOR TEACHER'S STRATEGY
 const Group = require("../models/Group"); 
 const { APP_CONSTANTS } = require("../constants"); 
@@ -110,44 +111,85 @@ const UserRepository = {
     searchTerm,
     currentUserId = null,
     page = APP_CONSTANTS.DEFAULT_PAGE,
-    limit = APP_CONSTANTS.USER.DIRECTORY_PAGE_LIMIT
+    limit = 10
   ) => {
-    const skip = (page - 1) * limit;
+    const cappedLimit = Math.min(Math.max(Number(limit) || 10, 1), 10);
+    const skip = (page - 1) * cappedLimit;
+    const rawTerm = String(searchTerm || "").trim();
+    if (!rawTerm) {
+      return { users: [], total: 0, page: Number(page), limit: Number(limit), totalPages: 0 };
+    }
 
-    // 🔥 Search by Full Name ('name') and optional 'username' using case-insensitive regex
-    // Escaping special characters prevents ReDoS or regex syntax errors
-    const escapedTerm = searchTerm.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const searchRegex = new RegExp(escapedTerm, "i");
+    const escapeRegex = (val) => val.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const isAtHandle = rawTerm.startsWith("@");
+    const isExactEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawTerm);
 
-    const filter = {
+    let currentUserBlocked = [];
+    let currentUserContacts = [];
+    if (currentUserId) {
+      const me = await User.findById(currentUserId, "blockedUsers contacts").lean();
+      currentUserBlocked = me?.blockedUsers || [];
+      currentUserContacts = me?.contacts || [];
+    }
+
+    const baseFilter = {
       isDeleted: false,
-      $or: [
-        { name: searchRegex },
-        { username: searchRegex }
-      ]
+      isActive: { $ne: false },
+      ...(currentUserId ? { _id: { $ne: currentUserId, $nin: currentUserBlocked }, blockedUsers: { $ne: currentUserId } } : {}),
     };
 
-    // Exclude the person doing the searching so they don't chat with themselves
-    if (currentUserId) {
-      filter._id = { $ne: currentUserId };
+    let filter;
+    if (isAtHandle) {
+      const cleanHandle = rawTerm.slice(1).trim();
+      if (!cleanHandle) {
+        return { users: [], total: 0, page: Number(page), limit: Number(limit), totalPages: 0 };
+      }
+      const exactUsernameRegex = new RegExp(`^${escapeRegex(cleanHandle)}$`, "i");
+      filter = { ...baseFilter, username: exactUsernameRegex };
+    } else if (isExactEmail) {
+      filter = { ...baseFilter, email: rawTerm.toLowerCase() };
+    } else {
+      // Require >= 3 chars for partial discovery; only match saved contacts or opted-in discoverable users
+      if (rawTerm.length < 3) {
+        return { users: [], total: 0, page: Number(page), limit: Number(limit), totalPages: 0 };
+      }
+      const discoverableDocs = await Settings.find(
+        { "privacy.discoverableInSearch": true },
+        "userId"
+      ).lean();
+      const discoverableIds = discoverableDocs.map((s) => s.userId);
+      const allowedIds = [...new Set([...currentUserContacts, ...discoverableIds])];
+      if (allowedIds.length === 0) {
+        return { users: [], total: 0, page: Number(page), limit: Number(limit), totalPages: 0 };
+      }
+
+      const searchRegex = new RegExp(escapeRegex(rawTerm), "i");
+      filter = {
+        ...baseFilter,
+        _id: {
+          $in: allowedIds,
+          ...(currentUserId ? { $ne: currentUserId, $nin: currentUserBlocked } : {}),
+        },
+        $or: [{ name: searchRegex }, { username: searchRegex }],
+      };
     }
 
     const [users, total] = await Promise.all([
       User.find(filter)
         .select("_id username name avatar isOnline presenceStatus statusMessage")
-        .sort({ isOnline: -1, name: 1 }) // Online users first, then alphabetically by name
+        .sort({ isOnline: -1, name: 1 })
         .skip(skip)
-        .limit(limit)
+        .limit(cappedLimit)
         .lean(),
-      User.countDocuments(filter)
+      User.countDocuments(filter),
     ]);
 
-    return { 
-      users, 
-      total, 
-      page: Number(page), 
-      limit: Number(limit), 
-      totalPages: Math.ceil(total / limit) 
+    return {
+      users,
+      total,
+      page: Number(page),
+      limit: cappedLimit,
+      totalPages: Math.ceil(total / cappedLimit),
     };
   },
 
@@ -189,7 +231,10 @@ const UserRepository = {
   blockUser: async (currentUserId, targetUserId) => {
     return await User.findOneAndUpdate(
       { _id: currentUserId, isDeleted: false },
-      { $addToSet: { blockedUsers: targetUserId } },
+      {
+        $addToSet: { blockedUsers: targetUserId },
+        $pull: { contacts: targetUserId },
+      },
       { new: true }
     ).lean();
   },
@@ -279,34 +324,79 @@ const UserRepository = {
     const user = await User.findOne({ _id: userId, isDeleted: false })
       .populate({
         path: "recentContacts.userId",
-        select: "_id username name avatar isOnline presenceStatus statusMessage lastSeen",
-        match: { isDeleted: false }
+        select: "_id username name avatar isOnline presenceStatus statusMessage lastSeen blockedUsers",
+        match: { isDeleted: false, blockedUsers: { $ne: userId } }
       })
       .lean();
 
     if (!user || !user.recentContacts) return [];
+    const blockedSet = new Set((user.blockedUsers || []).map((id) => id.toString()));
 
     return user.recentContacts
-      .filter((contact) => contact.userId)
+      .filter((contact) => contact.userId && !blockedSet.has(contact.userId._id.toString()))
       .sort((a, b) => new Date(b.lastInteraction) - new Date(a.lastInteraction))
       .slice(0, limit);
   },
 
   /**
-   * Suggests active users excluding self and already blocked users.
+   * Privacy-first: global directory suggestions are disabled to prevent exposing all registered users.
    */
-  getSuggestedUsers: async (currentUserId, limit = APP_CONSTANTS.USER.DEFAULT_SUGGESTIONS_LIMIT) => {
-    const currentUser = await User.findById(currentUserId, "blockedUsers").lean();
-    const blocked = currentUser?.blockedUsers || [];
+  getSuggestedUsers: async () => {
+    return [];
+  },
 
-    return await User.find({
-      _id: { $ne: currentUserId, $nin: blocked },
-      isDeleted: false
-    })
-      .select("_id username name avatar isOnline presenceStatus statusMessage")
-      .sort({ isOnline: -1, createdAt: -1 })
-      .limit(limit)
+  /**
+   * Saved Contacts CRUD (No phone numbers)
+   */
+  getContacts: async (userId, page = 1, limit = 50) => {
+    const skip = (page - 1) * limit;
+    const user = await User.findOne({ _id: userId, isDeleted: false })
+      .populate({
+        path: "contacts",
+        select: "_id username name avatar isOnline presenceStatus statusMessage lastSeen",
+        match: { isDeleted: false, blockedUsers: { $ne: userId } },
+      })
       .lean();
+
+    const blockedSet = new Set((user?.blockedUsers || []).map((id) => id.toString()));
+    const validContacts = (user?.contacts || []).filter(
+      (c) => c && c._id && !blockedSet.has(c._id.toString())
+    );
+    const total = validContacts.length;
+    const paginated = validContacts.slice(skip, skip + limit);
+
+    return {
+      contacts: paginated,
+      total,
+      page: Number(page),
+      limit: Number(limit),
+      totalPages: Math.ceil(total / limit),
+    };
+  },
+
+  addContact: async (userId, targetUserId) => {
+    return await User.findOneAndUpdate(
+      { _id: userId, isDeleted: false },
+      { $addToSet: { contacts: targetUserId } },
+      { new: true, lean: true }
+    );
+  },
+
+  removeContact: async (userId, targetUserId) => {
+    return await User.findOneAndUpdate(
+      { _id: userId, isDeleted: false },
+      { $pull: { contacts: targetUserId } },
+      { new: true, lean: true }
+    );
+  },
+
+  isContact: async (ownerId, targetUserId) => {
+    const found = await User.exists({
+      _id: ownerId,
+      contacts: targetUserId,
+      isDeleted: false,
+    });
+    return Boolean(found);
   },
 
   // ==========================================

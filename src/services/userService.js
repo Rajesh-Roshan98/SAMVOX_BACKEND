@@ -64,10 +64,15 @@ const UserService = {
       throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.USER_001);
     }
 
-    let stats = { mutualGroupsCount: 0, totalGroupsCount: 0 };
+    let stats = { mutualGroupsCount: 0, totalGroupsCount: 0, isContact: false };
 
     if (currentUserId && currentUserId.toString() !== clean.userId.toString()) {
-      stats.mutualGroupsCount = await UserRepository.countMutualGroups(currentUserId, clean.userId);
+      const [mutualGroupsCount, isContact] = await Promise.all([
+        UserRepository.countMutualGroups(currentUserId, clean.userId),
+        UserRepository.isContact(currentUserId, clean.userId),
+      ]);
+      stats.mutualGroupsCount = mutualGroupsCount;
+      stats.isContact = isContact;
     }
 
     const privacySettings = await SettingsRepository.findByUserId(clean.userId);
@@ -173,6 +178,51 @@ const UserService = {
   // ==========================================
   // 🔥 User Relationships & Safety
   // ==========================================
+
+  getContacts: async (currentUserId, page, limit) => {
+    const clean = UserDTO.paginationDto({ page, limit });
+    const result = await UserRepository.getContacts(currentUserId, clean.page, clean.limit);
+    return {
+      contacts: UserMapper.toSearchListResponse(result.contacts),
+      total: result.total,
+      page: result.page,
+      limit: result.limit,
+      totalPages: result.totalPages,
+    };
+  },
+
+  addContact: async (currentUserId, targetUserId) => {
+    const clean = UserDTO.userRelationshipDto(currentUserId, targetUserId);
+    if (clean.currentUserId === clean.targetUserId) {
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Cannot add yourself as a contact.", [], ERROR_CODES.USER_003);
+    }
+
+    const [targetUser, blockedByMe, blockedMe] = await Promise.all([
+      UserRepository.findById(clean.targetUserId),
+      UserRepository.isUserBlocked(clean.currentUserId, clean.targetUserId),
+      UserRepository.isUserBlocked(clean.targetUserId, clean.currentUserId),
+    ]);
+
+    if (!targetUser || targetUser.isDeleted || targetUser.isActive === false) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.USER_NOT_FOUND, [], ERROR_CODES.USER_001);
+    }
+    if (blockedByMe || blockedMe) {
+      throw new ApiError(STATUS_CODES.FORBIDDEN, "Cannot add a blocked user to contacts.", [], ERROR_CODES.USER_005);
+    }
+
+    await UserRepository.addContact(clean.currentUserId, clean.targetUserId);
+    await CacheService.invalidateAllUserCaches(clean.currentUserId);
+
+    return { success: true, message: "Contact saved successfully.", contact: UserMapper.toSearchResult(targetUser) };
+  },
+
+  removeContact: async (currentUserId, targetUserId) => {
+    const clean = UserDTO.userRelationshipDto(currentUserId, targetUserId);
+    await UserRepository.removeContact(clean.currentUserId, clean.targetUserId);
+    await CacheService.invalidateAllUserCaches(clean.currentUserId);
+
+    return { success: true, message: "Contact removed successfully." };
+  },
 
   blockUser: async (currentUserId, targetUserId) => {
     const clean = UserDTO.userRelationshipDto(currentUserId, targetUserId);

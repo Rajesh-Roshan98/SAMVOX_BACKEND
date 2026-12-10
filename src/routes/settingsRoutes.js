@@ -8,9 +8,9 @@ const authMiddleware = require("../middleware/authMiddleware");
 const validate = require("../middleware/validateMiddleware");
 const { rateLimitMiddleware } = require("../middleware/rateLimitMiddleware");
 
-// Apply authentication and rate limiting to all settings routes
+// Apply authentication to all settings routes (apply settingsLimiter only to mutating routes)
 router.use(authMiddleware);
-router.use(rateLimitMiddleware("settings"));
+const settingsMutationLimiter = rateLimitMiddleware("settings");
 
 // ==========================================
 // 1. CORE SETTINGS LOOKUP
@@ -22,6 +22,7 @@ router.get("/", settingsController.getUserSettings);
 // PATCH /api/v1/settings/privacy - Update privacy preferences
 router.patch(
   "/privacy",
+  settingsMutationLimiter,
   validate(settingsValidation.updatePrivacySchema),
   settingsController.updatePrivacy
 );
@@ -29,6 +30,7 @@ router.patch(
 // PATCH /api/v1/settings/notifications - Update notification preferences
 router.patch(
   "/notifications",
+  settingsMutationLimiter,
   validate(settingsValidation.updateNotificationSchema),
   settingsController.updateNotifications
 );
@@ -36,6 +38,7 @@ router.patch(
 // PATCH /api/v1/settings/chat - Update chat preferences
 router.patch(
   "/chat",
+  settingsMutationLimiter,
   validate(settingsValidation.updateChatSchema),
   settingsController.updateChat
 );
@@ -43,6 +46,7 @@ router.patch(
 // PATCH /api/v1/settings/appearance - Update appearance preferences
 router.patch(
   "/appearance",
+  settingsMutationLimiter,
   validate(settingsValidation.updateAppearanceSchema),
   settingsController.updateAppearance
 );
@@ -50,6 +54,7 @@ router.patch(
 // PATCH /api/v1/settings/security - Update security preferences
 router.patch(
   "/security",
+  settingsMutationLimiter,
   validate(settingsValidation.updateSecuritySchema),
   settingsController.updateSecurity
 );
@@ -57,6 +62,7 @@ router.patch(
 // POST /api/v1/settings/reset - Reset user settings back to default values
 router.post(
   "/reset",
+  settingsMutationLimiter,
   validate(settingsValidation.resetSettingsSchema),
   settingsController.resetSettings
 );
@@ -64,6 +70,7 @@ router.post(
 // PATCH /api/v1/settings/data-storage - Update media upload quality and low-data usage settings
 router.patch(
   "/data-storage",
+  settingsMutationLimiter,
   validate(settingsValidation.updateDataStorageSchema),
   settingsController.updateDataAndStorage
 );

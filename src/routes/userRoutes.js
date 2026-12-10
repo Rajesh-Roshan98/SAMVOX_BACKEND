@@ -35,6 +35,14 @@ router.get(
   userController.getRecentContacts
 );
 
+// @route   GET /api/v1/users/contacts
+// @desc    Get paginated saved contacts
+router.get(
+  "/contacts",
+  validate(userValidation.paginationSchema, "query"),
+  userController.getContacts
+);
+
 // @route   GET /api/v1/users/suggestions
 // @desc    Get paginated user suggestions
 router.get(
@@ -83,6 +91,22 @@ router.get(
 // ==========================================
 // 🔥 3. RELATIONSHIP & SAFETY ROUTES
 // ==========================================
+
+// @route   POST /api/v1/users/:id/contact
+// @desc    Save a user to contacts
+router.post(
+  "/:id/contact",
+  validate(userValidation.userIdParamSchema, "params"),
+  userController.addContact
+);
+
+// @route   DELETE /api/v1/users/:id/contact
+// @desc    Remove a user from contacts
+router.delete(
+  "/:id/contact",
+  validate(userValidation.userIdParamSchema, "params"),
+  userController.removeContact
+);
 
 // @route   POST /api/v1/users/:id/block
 // @desc    Block a user

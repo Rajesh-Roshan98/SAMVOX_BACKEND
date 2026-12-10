@@ -38,7 +38,8 @@ const SettingsDTO = {
       "groupInvites",
       "friendRequests",
       "messageRequests",
-      "disappearingMessagesDefault"
+      "disappearingMessagesDefault",
+      "discoverableInSearch"
     ]);
   },
 

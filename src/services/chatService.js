@@ -30,11 +30,14 @@ const ChatService = {
       return cachedInbox;
     }
 
-    const [directChats, groupChats] = await Promise.all([
+    const [rawUserChats, groupChats] = await Promise.all([
       ChatRepository.getUserChats(userId),
       GroupRepository.getUserGroups(userId)
     ]);
 
+    const directChats = rawUserChats.filter(
+      (chat) => chat.chatType !== "group" && !chat.isGroupChat && !chat.groupId
+    );
     const formattedDirectChats = directChats.map(chat => ChatMapper.toInboxResponse(chat, userId));
     const formattedGroupChats = groupChats.map(group => GroupMapper.toInboxResponse(group));
 
@@ -111,13 +114,25 @@ const ChatService = {
 
     if (!chat) {
       const targetSettings = await SettingsRepository.findByUserId(validTargetId);
-      if (targetSettings?.privacy?.messageRequests === "nobody") {
+      const messageRequests = targetSettings?.privacy?.messageRequests;
+      if (messageRequests === "nobody") {
         throw new ApiError(
           STATUS_CODES.FORBIDDEN,
           "This user is not accepting new direct message requests.",
           [],
           ERROR_CODES.CHAT_006
         );
+      }
+      if (messageRequests === "contacts") {
+        const isSenderInContacts = await UserRepository.isContact(validTargetId, creatorId);
+        if (!isSenderInContacts) {
+          throw new ApiError(
+            STATUS_CODES.FORBIDDEN,
+            "This user only accepts new direct messages from their contacts.",
+            [],
+            ERROR_CODES.CHAT_006
+          );
+        }
       }
     }
     

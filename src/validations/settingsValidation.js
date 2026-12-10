@@ -41,6 +41,7 @@ const settingsValidation = {
     friendRequests: Joi.string().valid(...APP_CONSTANTS.SETTINGS.PRIVACY_OPTIONS).optional(),
     messageRequests: Joi.string().valid(...APP_CONSTANTS.SETTINGS.PRIVACY_OPTIONS).optional(),
     disappearingMessagesDefault: Joi.string().valid(...APP_CONSTANTS.SETTINGS.DISAPPEARING_TIMERS).optional(),
+    discoverableInSearch: Joi.boolean().optional(),
   }).min(1).messages({
     "object.min": "You must provide at least one privacy setting to update.",
   }),

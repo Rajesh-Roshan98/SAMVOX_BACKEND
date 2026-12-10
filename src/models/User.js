@@ -148,6 +148,13 @@ const userSchema = new mongoose.Schema(
       }
     ],
 
+    contacts: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User"
+      }
+    ],
+
     mutedUsers: [
       {
         type: mongoose.Schema.Types.ObjectId,

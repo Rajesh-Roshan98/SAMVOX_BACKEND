@@ -29,6 +29,39 @@ const getRecentContacts = asyncHandler(async (req, res) => {
   );
 });
 
+const getContacts = asyncHandler(async (req, res) => {
+  const { page, limit } = req.query;
+  const userId = req.user._id;
+
+  const result = await UserService.getContacts(userId, page, limit);
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, result, "Saved contacts fetched successfully.")
+  );
+});
+
+const addContact = asyncHandler(async (req, res) => {
+  const currentUserId = req.user._id;
+  const targetUserId = req.params.id;
+
+  const result = await UserService.addContact(currentUserId, targetUserId);
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, result.contact, result.message)
+  );
+});
+
+const removeContact = asyncHandler(async (req, res) => {
+  const currentUserId = req.user._id;
+  const targetUserId = req.params.id;
+
+  const result = await UserService.removeContact(currentUserId, targetUserId);
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, null, result.message)
+  );
+});
+
 const getSuggestedUsers = asyncHandler(async (req, res) => {
   const { page, limit } = req.query;
   const userId = req.user._id;
@@ -153,6 +186,9 @@ const reportUser = asyncHandler(async (req, res) => {
 module.exports = {
   searchUsers,
   getRecentContacts,
+  getContacts,
+  addContact,
+  removeContact,
   getSuggestedUsers,
   getMutualGroups,
   getPublicProfile,

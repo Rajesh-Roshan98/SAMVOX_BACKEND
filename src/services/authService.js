@@ -27,6 +27,25 @@ const decrypt = require("../security/decrypt");
 const { STATUS_CODES, API_MESSAGES, ERROR_CODES, EVENT_CONSTANTS, APP_CONSTANTS } = require("../constants");
 
 const AuthService = {
+  _generateUniqueUsername: async (name, email) => {
+    const emailLocal = String(email || "").split("@")[0] || "";
+    const rawBase = String(name || emailLocal || "samvox")
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, "_")
+      .replace(/_+/g, "_")
+      .replace(/^_+|_+$/g, "");
+    const base = (rawBase.length >= 3 ? rawBase : `user_${rawBase || "sam"}`).slice(0, 22);
+
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const suffix = Math.floor(1000 + Math.random() * 9000);
+      const candidate = `${base}_${suffix}`.slice(0, 30);
+      const existing = await UserRepository.findByUsername(candidate);
+      if (!existing) return candidate;
+    }
+
+    return `user_${Date.now().toString(36).slice(-8)}`.slice(0, 30);
+  },
+
   // ==========================================
   // 1. REGISTRATION & VERIFICATION
   // ==========================================
@@ -54,7 +73,11 @@ const AuthService = {
     if (existingEmail && !existingEmail.isEmailVerified) {
       existingEmail.name = cleanData.name;
       existingEmail.password = cleanData.password;
-      if (cleanData.username) existingEmail.username = cleanData.username;
+      if (cleanData.username) {
+        existingEmail.username = cleanData.username;
+      } else if (!existingEmail.username) {
+        existingEmail.username = await AuthService._generateUniqueUsername(cleanData.name, cleanData.email);
+      }
       await existingEmail.save();
 
       // Guarantee default settings exist even if an earlier registration attempt was interrupted
@@ -86,6 +109,9 @@ const AuthService = {
     }
 
     // 2B. Create New User (Password is hashed automatically by User Schema pre-save hook)
+    if (!cleanData.username) {
+      cleanData.username = await AuthService._generateUniqueUsername(cleanData.name, cleanData.email);
+    }
     const newUser = await UserRepository.createUser(cleanData);
 
     // 3. 🔥 GUARANTEED ONBOARDING: Create default Settings record immediately (rollback user if failed)
@@ -416,13 +442,18 @@ const AuthService = {
       if (!user.avatar && avatar) {
         user.avatar = avatar;
       }
+      if (!user.username) {
+        user.username = await AuthService._generateUniqueUsername(user.name || name, normalizedEmail);
+      }
       await user.save();
       return user;
     }
 
     const baseName = (name || normalizedEmail.split("@")[0] || "SAMVOX User").trim().slice(0, 50);
+    const autoUsername = await AuthService._generateUniqueUsername(baseName, normalizedEmail);
     user = await UserRepository.createUser({
       name: baseName,
+      username: autoUsername,
       email: normalizedEmail,
       authProvider: provider,
       [providerField]: String(providerId),
@@ -910,7 +941,7 @@ const AuthService = {
   },
 
   confirmEnableTwoFactor: async (userId, bodyData) => {
-    const user = await UserRepository.findById(userId);
+    const user = await AuthRepository.findUserWithPasswordById(userId);
     if (!user) {
       throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.USER_NOT_FOUND, [], ERROR_CODES.USER_001);
     }

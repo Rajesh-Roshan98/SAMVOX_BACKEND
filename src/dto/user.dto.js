@@ -23,11 +23,10 @@ const UserDTO = {
    * Cleans search query string (prevents MongoDB Regex injection) & normalizes pagination parameters.
    */
   userSearchDto: (queryData = {}) => {
-    const rawQuery = queryData.query || "";
-    const cleanQuery = SanitizeData ? SanitizeData.escapeRegExp(rawQuery.trim()) : rawQuery.trim();
+    const rawQuery = String(queryData.query || "").trim();
 
     return {
-      query: cleanQuery,
+      query: rawQuery,
       page: Math.max(parseInt(queryData.page, 10) || APP_CONSTANTS.DEFAULT_PAGE, 1),
       limit: Math.min(
         Math.max(parseInt(queryData.limit, 10) || APP_CONSTANTS.USER.DIRECTORY_PAGE_LIMIT, 1),
