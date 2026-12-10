@@ -214,13 +214,15 @@ describe("OAuth, 2FA & Security Email Verification Suite", () => {
     });
 
     it("enables 2FA via enableTwoFactor -> confirmEnableTwoFactor and updates User & Settings", async () => {
-      UserRepository.findById.mockResolvedValue({
+      const userDoc = {
         _id: userId,
         email: "2fa@example.com",
         name: "2FA User",
         twoFactorEnabled: false,
         save: jest.fn().mockResolvedValue(true),
-      });
+      };
+      UserRepository.findById.mockResolvedValue(userDoc);
+      AuthRepository.findUserWithPasswordById.mockResolvedValue(userDoc);
       AuthRepository.deleteOtpsByEmailAndPurpose.mockResolvedValue(true);
       AuthRepository.createOtp.mockResolvedValue({});
 

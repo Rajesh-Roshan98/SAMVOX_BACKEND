@@ -152,11 +152,9 @@ describe("SEC-RATE-STD: Rate Limit Route Standardization Audit & Verification", 
         expect(content).toContain("rateLimitMiddleware");
 
         // Must NOT destructure any direct limiter
+        const importMatch = content.match(/const\s*\{([^}]*)\}\s*=\s*require\([^)]*rateLimitMiddleware[^)]*\)/);
         forbiddenDirectImports.forEach((limiter) => {
-          const importPattern = new RegExp(`\\b${limiter}\\b`);
-          // Ensure it does not appear in a require destructuring pattern
-          const hasDirectImport = /const\s*\{[^}]*\}\s*=\s*require\([^)]*rateLimitMiddleware[^)]*\)/.test(content) &&
-            content.match(new RegExp(`\\b${limiter}\\b`));
+          const hasDirectImport = importMatch && new RegExp(`\\b${limiter}\\b`).test(importMatch[1]);
           expect(hasDirectImport).toBeFalsy();
         });
       });
@@ -222,9 +220,12 @@ describe("SEC-RATE-STD: Rate Limit Route Standardization Audit & Verification", 
       expect(routerUseLayer).toBeDefined();
     });
 
-    it("settingsRoutes router.use should contain settingsLimiter", () => {
-      const routerUseLayer = settingsRouter.stack.find((l) => l.handle === settingsLimiter);
-      expect(routerUseLayer).toBeDefined();
+    it("settingsRoutes mutating routes should contain settingsLimiter via dispatcher (and GET / should not)", () => {
+      const privacyMiddlewares = getRouteMiddlewares(settingsRouter, "/privacy", "patch");
+      expect(privacyMiddlewares).toContain(settingsLimiter);
+
+      const getMiddlewares = getRouteMiddlewares(settingsRouter, "/", "get");
+      expect(getMiddlewares).not.toContain(settingsLimiter);
     });
 
     it("uploadRoutes router.use should contain uploadLimiter", () => {

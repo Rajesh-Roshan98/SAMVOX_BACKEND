@@ -37,6 +37,14 @@ jest.mock("../../src/repositories/chatRepository", () => ({
   findById: jest.fn(),
 }));
 jest.mock("../../src/repositories/groupRepository");
+jest.mock("../../src/repositories/userRepository", () => ({
+  findById: jest.fn().mockResolvedValue({
+    _id: "u",
+    isActive: true,
+    isDeleted: false,
+    blockedUsers: [],
+  }),
+}));
 jest.mock("../../src/services/cacheService", () => ({
   verifyUploadOwner: jest.fn().mockResolvedValue(true),
   clearChatCacheO1: jest.fn().mockResolvedValue(true),
