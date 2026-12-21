@@ -107,7 +107,7 @@ To eliminate Cross-Site Request Forgery (CSRF) across Single Page Applications (
 
 ### 5. Universal Rate Limiting Dispatcher Architecture (`rateLimitMiddleware`)
 To protect against Denial of Service (DoS), brute-force credential stuffing, and scraping, SAMVOX standardizes route rate limiting through a centralized factory dispatcher pattern:
-* **Universal Dispatcher:** Routes consume `rateLimitMiddleware("type")` mapping to configured limit categories in `src/config/rateLimitConfig.js` (`global`, `health`, `auth`, `otp`, `passwordReset`, `session`, `message`, `chat`, `upload`, `profile`, `group`, `user`, `settings`, `dataExport`, `notification`, `readNotification`, `deleteNotification`).
+* **Universal Dispatcher:** Routes consume `rateLimitMiddleware("type")` mapping to configured limit categories in `src/config/rateLimitConfig.js` (`global`, `health`, `auth`, `otp`, `passwordReset`, `session`, `message`, `chat`, `upload`, `profile`, `group`, `user`, `settings`, `dataExport`, `notification`, `readNotification`, `deleteNotification`, `contact`).
 * **Redis-Backed with Graceful Fallback:** Uses `rate-limit-redis` to maintain distributed state across server instances. If Redis is unavailable or unconfigured, the limiter store gracefully falls back to local in-memory tracking without halting request execution.
 * **Hybrid Key Identification:** Generates keys based on `req.user?.userId || req.ip` for authenticated routes, and `req.ip` for public auth endpoints.
 * **Standardized Error Output:** On rate limit breach, the handler returns HTTP `429 Too Many Requests` matching the standard `ApiResponse` envelope with `errorCode: "SYS_002"` (`RATE_LIMIT_EXCEEDED`) and dynamic `retryAfter` calculation.
@@ -462,7 +462,7 @@ The SAMVOX logging subsystem combines structured application-level event logging
 
 The backend implements automated testing using **Jest** and **Supertest** to ensure code reliability, security enforcement, and regression protection:
 
-* **Suite Organization:** The `tests/` directory contains **32 test files** (**26 unit** suites in `tests/unit/`, **3 integration** suites in `tests/integration/`, and **3 socket** suites in `tests/socket/`).
+* **Suite Organization:** The `tests/` directory contains **34 test files** (**28 unit** suites in `tests/unit/`, **3 integration** suites in `tests/integration/`, and **3 socket** suites in `tests/socket/`).
 * **Test Categorization:**
   * **Unit Tests (`tests/unit/`):** Target isolated business logic across Repositories, Services, DTOs, Mappers, Permissions, Queue Workers, and Socket Handlers without external network dependencies.
   * **Integration Tests (`tests/integration/`):** Exercise the full Express HTTP pipeline across authentication, session management, CSRF enforcement, user relationships, chat containers, group operations, messaging, file uploads, settings, notifications, and health endpoints.

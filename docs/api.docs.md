@@ -14,6 +14,7 @@
 8. [Upload Engine](#8-upload-engine)
 9. [Settings Engine](#9-settings-engine)
 10. [Notification Engine](#10-notification-engine)
+11. [Contact Inquiry Engine](#11-contact-inquiry-engine)
 
 ---
 
@@ -2010,6 +2011,33 @@ Base URL: `/api/v1/notifications`
 
 ---
 
+## 11. Contact Inquiry Engine
+Base URL: `/api/v1/contacts`
+
+### Submit Contact Inquiry
+**Endpoint:** `POST /api/v1/contacts`  
+**Auth Required:** No (Public; CSRF `x-csrf-token` required)  
+**Rate Limit:** `contact` (`5` requests per `15` minutes per IP)  
+**Description:** Submits a public Contact Us inquiry, persists the record, and dispatches an email notification via the contact event pipeline.
+
+---
+
+## Additional Phase Endpoints (E2EE, Saved Contacts & Group Invite Preview)
+
+### User Saved Contacts & E2EE Keys (`/api/v1/users`)
+* **Get Saved Contacts:** `GET /api/v1/users/contacts` — Auth required. Returns paginated saved contacts.
+* **Save / Remove Contact:** `POST /api/v1/users/:id/contact` and `DELETE /api/v1/users/:id/contact` — Auth required. Adds or removes a user from saved contacts.
+* **Publish Public Key:** `PUT /api/v1/users/me/keys` — Auth required. Publishes the user's ECDH P-256 SPKI public key.
+* **Save / Fetch Encrypted Key Backup:** `PUT /api/v1/users/me/key-backup` and `GET /api/v1/users/me/key-backup` — Auth required. Stores or retrieves the passphrase-encrypted private key backup blob.
+* **Fetch Peer Public Key:** `GET /api/v1/users/:id/public-key` — Auth required. Retrieves another user's SPKI public key for ECDH shared-secret derivation.
+
+### Group Invite Preview & E2EE Room Keys (`/api/v1/groups`)
+* **Preview Group Invite:** `GET /api/v1/groups/invite/:inviteCode` — Auth required. Returns group preview metadata for an invite code prior to joining.
+* **Fetch / Save Group E2EE Keys:** `GET /api/v1/groups/:groupId/keys` and `PUT /api/v1/groups/:groupId/keys` — Auth required. Retrieves or stores encrypted group room keys for group members.
+
+### Encrypted Binary Media Upload (`/api/v1/uploads`)
+* **Upload Encrypted Media:** `POST /api/v1/uploads/encrypted-media` — Auth required. Multipart `FormData` key: `media` (`application/octet-stream`, stored as raw resource).
+
 ### Clear All Notifications
 **Endpoint:** `DELETE /api/v1/notifications/clear-all`  
 **Auth Required:** Yes  
@@ -2064,6 +2092,33 @@ Base URL: `/api/v1/notifications`
 * `429 Too Many Requests`: Rate limit exceeded (`errorCode: "SYS_002"`).
 
 ---
+
+## 11. Contact Inquiry Engine
+Base URL: `/api/v1/contacts`
+
+### Submit Contact Inquiry
+**Endpoint:** `POST /api/v1/contacts`  
+**Auth Required:** No (Public; CSRF `x-csrf-token` required)  
+**Rate Limit:** `contact` (`5` requests per `15` minutes per IP)  
+**Description:** Submits a public Contact Us inquiry, persists the record, and dispatches an email notification via the contact event pipeline.
+
+---
+
+## Additional Phase Endpoints (E2EE, Saved Contacts & Group Invite Preview)
+
+### User Saved Contacts & E2EE Keys (`/api/v1/users`)
+* **Get Saved Contacts:** `GET /api/v1/users/contacts` — Auth required. Returns paginated saved contacts.
+* **Save / Remove Contact:** `POST /api/v1/users/:id/contact` and `DELETE /api/v1/users/:id/contact` — Auth required. Adds or removes a user from saved contacts.
+* **Publish Public Key:** `PUT /api/v1/users/me/keys` — Auth required. Publishes the user's ECDH P-256 SPKI public key.
+* **Save / Fetch Encrypted Key Backup:** `PUT /api/v1/users/me/key-backup` and `GET /api/v1/users/me/key-backup` — Auth required. Stores or retrieves the passphrase-encrypted private key backup blob.
+* **Fetch Peer Public Key:** `GET /api/v1/users/:id/public-key` — Auth required. Retrieves another user's SPKI public key for ECDH shared-secret derivation.
+
+### Group Invite Preview & E2EE Room Keys (`/api/v1/groups`)
+* **Preview Group Invite:** `GET /api/v1/groups/invite/:inviteCode` — Auth required. Returns group preview metadata for an invite code prior to joining.
+* **Fetch / Save Group E2EE Keys:** `GET /api/v1/groups/:groupId/keys` and `PUT /api/v1/groups/:groupId/keys` — Auth required. Retrieves or stores encrypted group room keys for group members.
+
+### Encrypted Binary Media Upload (`/api/v1/uploads`)
+* **Upload Encrypted Media:** `POST /api/v1/uploads/encrypted-media` — Auth required. Multipart `FormData` key: `media` (`application/octet-stream`, stored as raw resource).
 
 ### Get Single Notification Details
 **Endpoint:** `GET /api/v1/notifications/:notificationId`  
@@ -2187,3 +2242,30 @@ Base URL: `/api/v1/notifications`
 * `429 Too Many Requests`: Rate limit exceeded (`errorCode: "SYS_002"`).
 
 ---
+
+## 11. Contact Inquiry Engine
+Base URL: `/api/v1/contacts`
+
+### Submit Contact Inquiry
+**Endpoint:** `POST /api/v1/contacts`  
+**Auth Required:** No (Public; CSRF `x-csrf-token` required)  
+**Rate Limit:** `contact` (`5` requests per `15` minutes per IP)  
+**Description:** Submits a public Contact Us inquiry, persists the record, and dispatches an email notification via the contact event pipeline.
+
+---
+
+## Additional Phase Endpoints (E2EE, Saved Contacts & Group Invite Preview)
+
+### User Saved Contacts & E2EE Keys (`/api/v1/users`)
+* **Get Saved Contacts:** `GET /api/v1/users/contacts` — Auth required. Returns paginated saved contacts.
+* **Save / Remove Contact:** `POST /api/v1/users/:id/contact` and `DELETE /api/v1/users/:id/contact` — Auth required. Adds or removes a user from saved contacts.
+* **Publish Public Key:** `PUT /api/v1/users/me/keys` — Auth required. Publishes the user's ECDH P-256 SPKI public key.
+* **Save / Fetch Encrypted Key Backup:** `PUT /api/v1/users/me/key-backup` and `GET /api/v1/users/me/key-backup` — Auth required. Stores or retrieves the passphrase-encrypted private key backup blob.
+* **Fetch Peer Public Key:** `GET /api/v1/users/:id/public-key` — Auth required. Retrieves another user's SPKI public key for ECDH shared-secret derivation.
+
+### Group Invite Preview & E2EE Room Keys (`/api/v1/groups`)
+* **Preview Group Invite:** `GET /api/v1/groups/invite/:inviteCode` — Auth required. Returns group preview metadata for an invite code prior to joining.
+* **Fetch / Save Group E2EE Keys:** `GET /api/v1/groups/:groupId/keys` and `PUT /api/v1/groups/:groupId/keys` — Auth required. Retrieves or stores encrypted group room keys for group members.
+
+### Encrypted Binary Media Upload (`/api/v1/uploads`)
+* **Upload Encrypted Media:** `POST /api/v1/uploads/encrypted-media` — Auth required. Multipart `FormData` key: `media` (`application/octet-stream`, stored as raw resource).

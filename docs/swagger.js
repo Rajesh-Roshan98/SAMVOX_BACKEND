@@ -2882,6 +2882,122 @@ module.exports = {
           503: { $ref: "#/components/responses/MaintenanceError" }
         }
       }
+    },
+
+    "/api/v1/uploads/encrypted-media": {
+      post: {
+        summary: "Upload E2EE Encrypted Binary Media",
+        tags: ["Uploads"],
+        parameters: [{ $ref: "#/components/parameters/csrfToken" }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                properties: {
+                  media: { type: "string", format: "binary" }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { description: "Encrypted media uploaded", content: { "application/json": { schema: { $ref: "#/components/schemas/MediaResponse" } } } },
+          503: { $ref: "#/components/responses/MaintenanceError" }
+        }
+      }
+    },
+
+    "/api/v1/contacts": {
+      post: {
+        summary: "Submit Public Contact Inquiry",
+        tags: ["Contacts"],
+        security: [],
+        parameters: [{ $ref: "#/components/parameters/csrfToken" }],
+        responses: {
+          201: { description: "Contact inquiry submitted" },
+          400: { description: "Validation failed" },
+          429: { description: "Rate limit exceeded (SYS_002)" }
+        }
+      }
+    },
+
+    "/api/v1/users/contacts": {
+      get: {
+        summary: "Get Paginated Saved Contacts",
+        tags: ["Users"],
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: "Saved contacts retrieved" } }
+      }
+    },
+
+    "/api/v1/users/{id}/contact": {
+      post: {
+        summary: "Save User to Contacts",
+        tags: ["Users"],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/csrfToken" }],
+        responses: { 200: { description: "Contact saved" } }
+      },
+      delete: {
+        summary: "Remove User from Contacts",
+        tags: ["Users"],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/csrfToken" }],
+        responses: { 200: { description: "Contact removed" } }
+      }
+    },
+
+    "/api/v1/users/me/keys": {
+      put: {
+        summary: "Publish User ECDH P-256 Public Key",
+        tags: ["Users"],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/csrfToken" }],
+        responses: { 200: { description: "Public key published" } }
+      }
+    },
+
+    "/api/v1/users/me/key-backup": {
+      get: {
+        summary: "Fetch Encrypted Private Key Backup",
+        tags: ["Users"],
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: "Encrypted backup retrieved" } }
+      },
+      put: {
+        summary: "Store Encrypted Private Key Backup",
+        tags: ["Users"],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/csrfToken" }],
+        responses: { 200: { description: "Encrypted backup saved" } }
+      }
+    },
+
+    "/api/v1/users/{id}/public-key": {
+      get: {
+        summary: "Fetch Peer ECDH Public Key",
+        tags: ["Users"],
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: "Peer public key retrieved" } }
+      }
+    },
+
+    "/api/v1/groups/{groupId}/keys": {
+      get: {
+        summary: "Fetch Group E2EE Room Keys",
+        tags: ["Groups"],
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: "Group keys retrieved" } }
+      },
+      put: {
+        summary: "Save Group E2EE Room Keys",
+        tags: ["Groups"],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/csrfToken" }],
+        responses: { 200: { description: "Group keys saved" } }
+      }
     }
   }
 };

@@ -55,15 +55,9 @@ In your production environment (e.g., Render Dashboard, Heroku Config Vars, or A
 ### Databases & Cache
 | Variable | Description | Example / Production Value |
 | :--- | :--- | :--- |
-| `DB_URL` | **Required Runtime Variable:** The MongoDB connection URI consumed by `envConfig.js` and `dbConnect.js`. | `mongodb+srv://<db_user>:<db_password>@<db_cluster>.mongodb.net/<database_name>` |
+| `DB_URL` | **Required Runtime Variable:** The MongoDB connection URI consumed by `envConfig.js`, `dbConnect.js`, and `docker-compose.yml`. | `mongodb+srv://<db_user>:<db_password>@<db_cluster>.mongodb.net/<database_name>` |
 | `REDIS_URL` | The connection string for production Redis. | `rediss://<user>:<password>@<redis_host>:<port>` |
 | `USE_REDIS` | Toggles Redis connection logic (`true`/`false`). | `true` |
-
-> [!WARNING]
-> **Environment Variable Naming Discrepancy (`docker-compose.yml`):**  
-> The active application runtime (`src/config/envConfig.js`, `src/config/validateEnv.js`, and `src/config/dbConnect.js`) and `.env.example` strictly require and consume **`DB_URL`**.  
-> However, `docker-compose.yml` currently sets **`MONGO_URI`** for the API container.  
-> When configuring production hosting or Docker Compose overrides, operators MUST ensure that **`DB_URL`** is explicitly defined and populated with the valid MongoDB connection string; otherwise runtime validation fails immediately on startup (`Missing required environment variables: [DB_URL]`).
 
 ### Security & Cryptography
 | Variable | Description | Example / Production Value |

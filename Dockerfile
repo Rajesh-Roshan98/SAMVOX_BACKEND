@@ -13,6 +13,10 @@ RUN npm ci --only=production
 # Copy the rest of the application code
 COPY . .
 
+# Switch to non-root user
+RUN chown -R node:node /usr/src/app
+USER node
+
 # Expose the application port
 EXPOSE 5000
 

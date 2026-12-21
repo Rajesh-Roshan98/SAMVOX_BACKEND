@@ -341,15 +341,16 @@ SAMVOX Backend exposes a versioned REST API mounted under `/api/v1`.
 - **Client Config:** `GET /api/v1/config/client` — Public operational constants, upload limits, and socket event dictionary.
 - **CSRF Token:** `GET /api/v1/csrf-token` — Public bootstrap endpoint to retrieve an initial CSRF token.
 - **Authentication:** `/api/v1/auth` — Registration, OTP verification, login, refresh token, password reset, logout, step-up identity verification, OAuth (Google/GitHub), and 2FA management.
-- **Users:** `/api/v1/users` — User search, directory lookup, and profile inspection.
+- **Users:** `/api/v1/users` — User search, directory lookup, saved contacts, presence, safety actions (block/mute/report), and E2EE public key & encrypted key-backup storage.
 - **Profiles:** `/api/v1/profile` — Authenticated user profile updates and status management.
 - **Direct Chats:** `/api/v1/chats` — Conversation initialization, message retrieval, and chat listing.
-- **Groups:** `/api/v1/groups` — Group creation, member administration, avatar updates, and mutual group discovery.
+- **Groups:** `/api/v1/groups` — Group creation, member administration, invite preview/join, E2EE group room keys, and mutual group discovery.
 - **Messages:** `/api/v1/messages` — Message dispatch, message deletion, and status updates.
-- **Media Uploads:** `/api/v1/uploads` — Single and multi-file media uploads for avatars and chat attachments.
+- **Media Uploads:** `/api/v1/uploads` — Single, multi-file, and E2EE encrypted binary media uploads for avatars and chat attachments.
 - **Sessions:** `/api/v1/sessions` — Active device inspection and session revocation.
 - **Settings:** `/api/v1/settings` — User preferences, privacy settings, and notification configurations.
 - **Notifications:** `/api/v1/notifications` — In-app notification listing, mark-as-read, and unread counts.
+- **Contacts:** `/api/v1/contacts` — Public Contact Us inquiry submission with rate limiting and email dispatch.
 
 ### OpenAPI & Complete Specification
 - **Interactive OpenAPI Specification:** Defined in [docs/swagger.js](docs/swagger.js) (compatible with Swagger UI and OpenAPI tooling).
