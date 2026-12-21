@@ -18,6 +18,7 @@ const messageRoutes = require("./messageRoutes");
 const notificationRoutes = require("./notificationRoutes");
 const sessionRoutes = require("./sessionRoutes");
 const settingsRoutes = require("./settingsRoutes");
+const contactRoutes = require("./contactRoutes");
 
 // ==========================================
 // 2. Mount Routes to Paths & Apply Feature Toggles
@@ -36,5 +37,6 @@ router.use("/notifications", requireMaintenanceCheck('notifications'), notificat
 router.use("/sessions", requireMaintenanceCheck('sessions'), sessionRoutes);
 router.use("/settings", requireMaintenanceCheck('settings'), settingsRoutes);
 router.use("/uploads", requireMaintenanceCheck("uploads"), uploadRoutes);
+router.use("/contacts", requireMaintenanceCheck("contacts"), contactRoutes);
 
 module.exports = router;
