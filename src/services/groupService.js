@@ -257,6 +257,10 @@ const GroupService = {
       );
     }
 
+    if (group.isEncrypted) {
+      await GroupRepository.updateGroup(groupId, { rotationRequired: true });
+    }
+
     // Cache cleanups
     await CacheService.invalidateGroupDetailsCache(groupId);
     await CacheService.invalidateGroupMembersCache(groupId);
@@ -758,6 +762,96 @@ const GroupService = {
       pendingRequests: group.pendingRequests?.length || 0,
       isPublic: group.isPublic,
       capacity: `${group.members.length} / ${group.maxMembers || APP_CONSTANTS.GROUP.MAX_MEMBERS}`
+    };
+  },
+
+  // ==========================================
+  // E2EE Group Room Keys (Phase 4)
+  // ==========================================
+
+  getGroupKeys: async (groupId, userId) => {
+    const Group = require("../models/Group");
+    const group = await Group.findById(groupId).select(
+      "_id members isEncrypted currentKeyVersion groupKeys isDeleted"
+    );
+    if (!group || group.isDeleted) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
+    }
+
+    const userIdStr = userId.toString();
+    const isMember = (group.members || []).some(
+      (m) => ((m.user?._id || m.user || m).toString()) === userIdStr
+    );
+    if (!isMember) {
+      throw new ApiError(STATUS_CODES.FORBIDDEN, "Only group members can access group keys.", [], ERROR_CODES.GROUP_004);
+    }
+
+    const myKeys = (group.groupKeys || [])
+      .filter((k) => k.userId && k.userId.toString() === userIdStr)
+      .map((k) => ({
+        userId: k.userId.toString(),
+        encryptedKey: k.encryptedKey,
+        iv: k.iv,
+        version: k.version,
+        wrappedBy: k.wrappedBy ? k.wrappedBy.toString() : null,
+        createdAt: k.createdAt,
+      }));
+
+    return {
+      groupId: group._id.toString(),
+      isEncrypted: Boolean(group.isEncrypted),
+      currentKeyVersion: group.currentKeyVersion || 1,
+      keys: myKeys,
+    };
+  },
+
+  saveGroupKeys: async (groupId, actorId, { keyVersion, keys }) => {
+    const Group = require("../models/Group");
+    const group = await Group.findById(groupId);
+    if (!group || group.isDeleted) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.GROUP_001);
+    }
+
+    const memberIds = new Set(
+      (group.members || []).map((m) => (m.user?._id || m.user || m).toString())
+    );
+    if (!AccessControl.canManageGroup(group, actorId)) {
+      throw new ApiError(STATUS_CODES.FORBIDDEN, "Only group admins or the creator can publish group keys.", [], ERROR_CODES.GROUP_009);
+    }
+
+    const existing = Array.isArray(group.groupKeys) ? group.groupKeys : [];
+    const targetUserIds = new Set(keys.map((k) => k.userId.toString()));
+
+    // Keep historical versions; replace entries only for (userId, keyVersion) being updated
+    const retained = existing.filter(
+      (entry) => !(entry.version === keyVersion && targetUserIds.has(entry.userId.toString()))
+    );
+
+    const additions = keys
+      .filter((k) => memberIds.has(k.userId.toString()))
+      .map((k) => ({
+        userId: k.userId,
+        encryptedKey: k.encryptedKey,
+        iv: k.iv,
+        version: keyVersion,
+        wrappedBy: actorId,
+        createdAt: new Date(),
+      }));
+
+    group.groupKeys = [...retained, ...additions];
+    group.isEncrypted = true;
+    if (keyVersion >= (group.currentKeyVersion || 1)) {
+      group.currentKeyVersion = keyVersion;
+    }
+
+    await group.save();
+    await CacheService.invalidateGroupDetailsCache(group._id);
+
+    return {
+      groupId: group._id.toString(),
+      isEncrypted: true,
+      currentKeyVersion: group.currentKeyVersion,
+      savedCount: additions.length,
     };
   },
 

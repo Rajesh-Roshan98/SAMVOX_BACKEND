@@ -22,6 +22,15 @@ const MessageMapper = {
       
       type: message.type,
       content: message.content,
+      isEncrypted: Boolean(message.isEncrypted),
+      encryptionVersion: message.encryptionVersion || 1,
+      ciphertext: message.ciphertext || null,
+      iv: message.iv || null,
+      senderKeyId: message.senderKeyId || null,
+      mediaIv: message.mediaIv || null,
+      originalMimeType: message.originalMimeType || null,
+      originalFileName: message.originalFileName || null,
+      originalSize: typeof message.originalSize === "number" ? message.originalSize : null,
       mediaUrl: message.mediaUrl || null,
       isEdited: message.isEdited,
       createdAt: message.createdAt,
@@ -67,6 +76,12 @@ const MessageMapper = {
     // If the message is deleted, NEVER expose the original content to the network
     if (response.deletedForEveryone) {
       response.content = "This message was deleted";
+      response.ciphertext = null;
+      response.iv = null;
+      response.mediaIv = null;
+      response.originalMimeType = null;
+      response.originalFileName = null;
+      response.originalSize = null;
       response.mediaUrl = null;
       response.mediaDetails = null;
       response.attachments = [];
@@ -85,7 +100,12 @@ const MessageMapper = {
     // 🔥 Fix: Account for populated sender in the preview as well to prevent bugs
     const senderId = message.sender && message.sender._id ? message.sender._id.toString() : message.sender.toString();
     
-    let previewContent = message.type === MESSAGE_TYPES.TEXT ? message.content : `Sent a ${message.type}`;
+    let previewContent =
+      message.type === MESSAGE_TYPES.TEXT
+        ? message.isEncrypted && !message.content
+          ? "Encrypted message"
+          : message.content
+        : `Sent a ${message.type}`;
     
     // Respect the deleted status in the inbox preview
     if (message.deletedForEveryone) {
@@ -95,6 +115,11 @@ const MessageMapper = {
     return {
       id: message._id.toString(),
       content: previewContent,
+      isEncrypted: Boolean(message.isEncrypted),
+      encryptionVersion: message.encryptionVersion || 1,
+      ciphertext: message.deletedForEveryone ? null : message.ciphertext || null,
+      iv: message.deletedForEveryone ? null : message.iv || null,
+      senderKeyId: message.senderKeyId || null,
       createdAt: message.createdAt,
       sentTimeAgo: message.createdAt ? dateHelpers.timeSince(message.createdAt) : "just now",
       senderId: senderId,

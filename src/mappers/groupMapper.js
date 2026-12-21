@@ -27,6 +27,8 @@ const GroupMapper = {
       avatar: group.avatar || null,
       
       membersCount: group.members ? group.members.length : 0,
+      isEncrypted: Boolean(group.isEncrypted),
+      currentKeyVersion: group.currentKeyVersion || 1,
       lastMessage: MessageMapper.toPreviewResponse(group.lastMessage),
       updatedAt: group.updatedAt,
       // Added lastActivity to support the new sorting requirements
@@ -55,6 +57,8 @@ const GroupMapper = {
       description: group.description,
       avatar: group.avatar || null,
       isPublic: group.isPublic,
+      isEncrypted: Boolean(group.isEncrypted),
+      currentKeyVersion: group.currentKeyVersion || 1,
       
       // Use the safely extracted variables from above
       creatorId: creatorIdStr,

@@ -36,8 +36,14 @@ const decrypt = (hash) => {
     const authTag = Buffer.from(parts[1], "hex");
     const encryptedText = parts[2];
 
-    // Create the decipher
-    const decipher = crypto.createDecipheriv(ALGORITHM, ENCRYPTION_KEY, iv);
+    if (iv.length !== 12 || authTag.length !== 16) {
+      throw new Error("Invalid IV or authentication tag length.");
+    }
+
+    // Create the decipher with explicit 16-byte GCM auth tag length
+    const decipher = crypto.createDecipheriv(ALGORITHM, ENCRYPTION_KEY, iv, {
+      authTagLength: 16,
+    });
     
     // Apply the Auth Tag (This throws an error automatically if the data was tampered with!)
     decipher.setAuthTag(authTag);

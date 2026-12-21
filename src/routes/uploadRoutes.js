@@ -129,4 +129,14 @@ router.post(
   uploadController.uploadMultipleMedia
 );
 
+// ==========================================
+// 8. E2EE Encrypted Binary Media (Phase 5)
+// Frontend FormData key: 'media' (application/octet-stream, resource_type: raw)
+// ==========================================
+router.post(
+  "/encrypted-media",
+  uploadMiddleware.uploadEncryptedMedia.single("media"),
+  uploadController.uploadEncryptedMedia
+);
+
 module.exports = router;

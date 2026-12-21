@@ -273,6 +273,52 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+
+    // ==========================================
+    // E2EE Public Key & Optional Encrypted Recovery Backup (Phase 1)
+    // Server NEVER receives or stores plaintext private keys.
+    // ==========================================
+    publicKey: {
+      type: String,
+      default: null,
+    },
+
+    keyVersion: {
+      type: Number,
+      default: 1,
+    },
+
+    privateKeyBackup: {
+      type: {
+        salt: { type: String, default: null },
+        iv: { type: String, default: null },
+        ciphertext: { type: String, default: null },
+        version: { type: Number, default: 1 },
+        backupType: {
+          type: String,
+          enum: ["password", "pin", "recovery_code"],
+          default: "password",
+        },
+      },
+      default: null,
+      select: false,
+    },
+
+    recoveryKeyBackup: {
+      type: {
+        salt: { type: String, default: null },
+        iv: { type: String, default: null },
+        ciphertext: { type: String, default: null },
+        version: { type: Number, default: 1 },
+        backupType: {
+          type: String,
+          enum: ["password", "pin", "recovery_code"],
+          default: "recovery_code",
+        },
+      },
+      default: null,
+      select: false,
+    },
   },
   { 
     timestamps: true,

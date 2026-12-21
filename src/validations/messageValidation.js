@@ -3,6 +3,7 @@ const SanitizeData = require("../utils/sanitizeData");
 const { APP_CONSTANTS, MESSAGE_TYPES } = require("../constants");
 
 const objectId = Joi.string().regex(/^[0-9a-fA-F]{24}$/).message("Invalid ID format");
+const BASE64_REGEX = /^[A-Za-z0-9+/]+={0,2}$/;
 
 // 🔥 NEW: Dynamically grab all valid message types
 const validMessageTypes = Object.values(MESSAGE_TYPES);
@@ -17,15 +18,43 @@ const messageValidation = {
       .valid(...validMessageTypes)
       .default(MESSAGE_TYPES.TEXT),
 
-    // Content is required ONLY if the type is "text"
-    // 🔥 UPDATED: Replaced 5000 with the central constant
+    // E2EE metadata (ciphertext and iv are NEVER passed through escapeHtml)
+    isEncrypted: Joi.boolean().default(false).optional(),
+    encryptionVersion: Joi.number().integer().min(1).max(100).default(1).optional(),
+    ciphertext: Joi.string()
+      .pattern(BASE64_REGEX)
+      .max(16384)
+      .when("isEncrypted", {
+        is: true,
+        then: Joi.required(),
+        otherwise: Joi.optional().allow(null, ""),
+      }),
+    iv: Joi.string()
+      .pattern(BASE64_REGEX)
+      .max(64)
+      .when("isEncrypted", {
+        is: true,
+        then: Joi.required(),
+        otherwise: Joi.optional().allow(null, ""),
+      }),
+    senderKeyId: Joi.number().integer().min(1).max(1000).optional().allow(null),
+    mediaIv: Joi.string().pattern(BASE64_REGEX).max(64).optional().allow(null, ""),
+    originalMimeType: Joi.string().max(150).optional().allow(null, ""),
+    originalFileName: Joi.string().max(255).optional().allow(null, ""),
+    originalSize: Joi.number().integer().min(0).optional().allow(null),
+
+    // Content is required ONLY if the type is "text" and message is NOT encrypted
     content: Joi.string()
       .max(APP_CONSTANTS.VALIDATION.MESSAGE_MAX_LENGTH)
       .custom((value) => SanitizeData.escapeHtml(value))
-      .when("type", {
-        is: MESSAGE_TYPES.TEXT,
-        then: Joi.required().messages({ "string.empty": "Message cannot be empty",}),
-        otherwise: Joi.optional().allow(""),
+      .when("isEncrypted", {
+        is: true,
+        then: Joi.optional().allow(""),
+        otherwise: Joi.when("type", {
+          is: MESSAGE_TYPES.TEXT,
+          then: Joi.required().messages({ "string.empty": "Message cannot be empty" }),
+          otherwise: Joi.optional().allow(""),
+        }),
       }),
 
     // 🔥 UPDATED: Added Cloudinary URL length limits from constants
@@ -58,6 +87,10 @@ const messageValidation = {
           mimeType: Joi.string().required(),
           size: Joi.number().required(),
           duration: Joi.number().optional(),
+          iv: Joi.string().pattern(BASE64_REGEX).max(64).optional().allow(null, ""),
+          originalMimeType: Joi.string().max(150).optional().allow(null, ""),
+          originalFileName: Joi.string().max(255).optional().allow(null, ""),
+          originalSize: Joi.number().integer().min(0).optional().allow(null),
         }),
       )
       .max(APP_CONSTANTS.MAX_MULTIPLE_FILES_COUNT)
@@ -118,13 +151,38 @@ const messageValidation = {
   // ==========================================
 
   editMessageSchema: Joi.object({
-    // 🔥 UPDATED: Replaced 5000 with the central constant
+    isEncrypted: Joi.boolean().default(false).optional(),
+    encryptionVersion: Joi.number().integer().min(1).max(100).default(1).optional(),
+    ciphertext: Joi.string()
+      .pattern(BASE64_REGEX)
+      .max(16384)
+      .when("isEncrypted", {
+        is: true,
+        then: Joi.required(),
+        otherwise: Joi.optional().allow(null, ""),
+      }),
+    iv: Joi.string()
+      .pattern(BASE64_REGEX)
+      .max(64)
+      .when("isEncrypted", {
+        is: true,
+        then: Joi.required(),
+        otherwise: Joi.optional().allow(null, ""),
+      }),
+    senderKeyId: Joi.number().integer().min(1).max(1000).optional().allow(null),
+    mediaIv: Joi.string().pattern(BASE64_REGEX).max(64).optional().allow(null, ""),
+    originalMimeType: Joi.string().max(150).optional().allow(null, ""),
+    originalFileName: Joi.string().max(255).optional().allow(null, ""),
+    originalSize: Joi.number().integer().min(0).optional().allow(null),
     content: Joi.string()
       .max(APP_CONSTANTS.VALIDATION.MESSAGE_MAX_LENGTH)
       .custom((value) => SanitizeData.escapeHtml(value))
-      .required()
-      .messages({
-        "string.empty": "Message content cannot be empty when editing",
+      .when("isEncrypted", {
+        is: true,
+        then: Joi.optional().allow(""),
+        otherwise: Joi.required().messages({
+          "string.empty": "Message content cannot be empty when editing",
+        }),
       }),
   }),
 
@@ -133,8 +191,9 @@ const messageValidation = {
   }),
 
   reactionSchema: Joi.object({
-    emoji: Joi.string().required().messages({
+    emoji: Joi.string().max(32).required().messages({
       "string.empty": "Emoji character is required",
+      "string.max": "Invalid emoji reaction length",
     }),
   }),
 
@@ -164,8 +223,9 @@ const messageValidation = {
   }),
 
   removeReactionSchema: Joi.object({
-    emoji: Joi.string().required().messages({
+    emoji: Joi.string().max(32).required().messages({
       "string.empty": "Emoji character is required to remove it",
+      "string.max": "Invalid emoji reaction length",
     }),
   }),
 

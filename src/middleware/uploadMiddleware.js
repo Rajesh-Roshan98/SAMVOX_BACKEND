@@ -53,6 +53,7 @@ const chatMediaStorage = new CloudinaryStorage({
   params: {
     folder: 'samvox/attachments',
     resource_type: APP_CONSTANTS.RESOURCE_TYPES.AUTO, // Allows images, pdfs, etc.
+    allowed_formats: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'mp4', 'webm', 'mov', 'mp3', 'wav', 'ogg', 'm4a', 'pdf', 'txt'],
     transformation: [{ quality: 'auto' }], // Vacuum-seals the media to save storage costs
     public_id: (req, file) => `media-${req.user?._id || 'guest'}-${Date.now()}`
   }
@@ -115,7 +116,8 @@ const voiceStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
     folder: 'samvox/voice_notes',
-    resource_type: APP_CONSTANTS.RESOURCE_TYPES.VIDEO, 
+    resource_type: APP_CONSTANTS.RESOURCE_TYPES.VIDEO,
+    allowed_formats: ['mp3', 'wav', 'ogg', 'm4a', 'mp4', 'webm'],
     public_id: (req, file) => `voice-${req.user?._id || 'guest'}-${Date.now()}`
   }
 });
@@ -226,7 +228,8 @@ const documentStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
     folder: 'samvox/documents',
-    resource_type: APP_CONSTANTS.RESOURCE_TYPES.RAW, 
+    resource_type: APP_CONSTANTS.RESOURCE_TYPES.RAW,
+    allowed_formats: ['pdf', 'txt'],
     public_id: (req, file) => `doc-${req.user?._id || 'guest'}-${Date.now()}`
   }
 });
@@ -248,6 +251,7 @@ const multipleMediaStorage = new CloudinaryStorage({
   params: {
     folder: 'samvox/attachments', 
     resource_type: 'auto', 
+    allowed_formats: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'mp4', 'webm', 'mov', 'mp3', 'wav', 'ogg', 'm4a', 'pdf', 'txt'],
     transformation: [{ quality: 'auto' }], 
     public_id: (req, file) => `bulk-${req.user?._id || 'guest'}-${Date.now()}-${Math.round(Math.random() * 10000)}`
   }
@@ -271,6 +275,30 @@ const uploadMultipleMedia = multer({
   }
 });
 
+// ==========================================
+// 8. E2EE Encrypted Binary Media (Phase 5 — resource_type: 'raw')
+// ==========================================
+const encryptedMediaStorage = new CloudinaryStorage({
+  cloudinary: cloudinary,
+  params: {
+    folder: 'samvox/encrypted_attachments',
+    resource_type: APP_CONSTANTS.RESOURCE_TYPES.RAW,
+    public_id: (req, file) => `enc-${req.user?._id || 'guest'}-${Date.now()}-${Math.round(Math.random() * 10000)}.bin`
+  }
+});
+
+const uploadEncryptedMedia = multer({
+  storage: encryptedMediaStorage,
+  limits: {
+    fileSize: APP_CONSTANTS.MAX_DOCUMENT_SIZE, // 25MB max for encrypted binary payloads
+    files: 1
+  },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype === 'application/octet-stream') cb(null, true);
+    else cb(new ApiError(STATUS_CODES.UNSUPPORTED_MEDIA_TYPE, 'Encrypted uploads must be application/octet-stream.', [], ERROR_CODES.FILE_002), false);
+  }
+});
+
 module.exports = {
   authorizeGroupIconUpload,
   uploadAvatar,
@@ -279,5 +307,6 @@ module.exports = {
   uploadVoice,
   uploadGroupIcon,
   uploadAttachment,
-  uploadMultipleMedia 
+  uploadMultipleMedia,
+  uploadEncryptedMedia
 };

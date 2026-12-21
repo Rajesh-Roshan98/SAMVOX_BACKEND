@@ -253,6 +253,23 @@ const getGroupStats = asyncHandler(async (req, res) => {
   );
 });
 
+const getGroupKeys = asyncHandler(async (req, res) => {
+  const { groupId } = req.params;
+  const result = await GroupService.getGroupKeys(groupId, req.user._id);
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, result, "Group keys retrieved successfully.")
+  );
+});
+
+const saveGroupKeys = asyncHandler(async (req, res) => {
+  const { groupId } = req.params;
+  const { keyVersion, keys } = req.body;
+  const result = await GroupService.saveGroupKeys(groupId, req.user._id, { keyVersion, keys });
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, result, "Group keys saved successfully.")
+  );
+});
+
 // ==========================================
 // Export
 // ==========================================
@@ -278,5 +295,7 @@ module.exports = {
   rejectRequest,
   searchMembers,
   searchGroupMessages,
-  getGroupStats
+  getGroupStats,
+  getGroupKeys,
+  saveGroupKeys
 };

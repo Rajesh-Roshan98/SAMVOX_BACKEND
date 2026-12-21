@@ -16,7 +16,16 @@ const MessageDTO = {
     targetModel: body.targetModel, // Must strictly be "Chat" or "Group"
     
     type: body.type || MESSAGE_TYPES.TEXT,
-    content: body.content,
+    content: body.isEncrypted ? "" : body.content,
+    isEncrypted: Boolean(body.isEncrypted),
+    encryptionVersion: body.encryptionVersion || 1,
+    ciphertext: body.isEncrypted ? body.ciphertext : null,
+    iv: body.isEncrypted ? body.iv : null,
+    senderKeyId: body.senderKeyId || null,
+    mediaIv: body.isEncrypted ? (body.mediaIv || null) : null,
+    originalMimeType: body.originalMimeType || null,
+    originalFileName: body.originalFileName || null,
+    originalSize: typeof body.originalSize === "number" ? body.originalSize : null,
     mediaUrl: body.mediaUrl,
 
     // ==========================================
@@ -61,7 +70,12 @@ const MessageDTO = {
     // ==========================================
     // EXISTING LOGIC (PRESERVED)
     // ==========================================
-    content: body.content,
+    content: body.isEncrypted ? "" : body.content,
+    isEncrypted: Boolean(body.isEncrypted),
+    encryptionVersion: body.encryptionVersion || 1,
+    ciphertext: body.isEncrypted ? body.ciphertext : null,
+    iv: body.isEncrypted ? body.iv : null,
+    senderKeyId: body.senderKeyId || null,
     isEdited: true,
 
     // 🔥 NEW: Record exactly when it was edited (Phase 1 Spec)

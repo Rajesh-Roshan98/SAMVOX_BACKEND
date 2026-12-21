@@ -31,6 +31,44 @@ const messageSchema = new mongoose.Schema(
       type: String, 
       trim: true 
     },
+
+    // --- E2EE Fields (Phase 2 — NOT text-indexed) ---
+    isEncrypted: {
+      type: Boolean,
+      default: false
+    },
+    encryptionVersion: {
+      type: Number,
+      default: 1
+    },
+    ciphertext: {
+      type: String,
+      default: null
+    },
+    iv: {
+      type: String,
+      default: null
+    },
+    senderKeyId: {
+      type: Number,
+      default: null
+    },
+    mediaIv: {
+      type: String,
+      default: null
+    },
+    originalMimeType: {
+      type: String,
+      default: null
+    },
+    originalFileName: {
+      type: String,
+      default: null
+    },
+    originalSize: {
+      type: Number,
+      default: null
+    },
     mediaUrl: { 
       type: String,
       maxLength: [ 
@@ -79,7 +117,11 @@ const messageSchema = new mongoose.Schema(
         fileName: { type: String },
         mimeType: { type: String },
         size: { type: Number },
-        duration: { type: Number }
+        duration: { type: Number },
+        iv: { type: String, default: null },
+        originalMimeType: { type: String, default: null },
+        originalFileName: { type: String, default: null },
+        originalSize: { type: Number, default: null }
       }
     ],
 

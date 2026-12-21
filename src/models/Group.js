@@ -195,7 +195,30 @@ const groupSchema = new mongoose.Schema(
     deletedAt: {
       type: Date,
       default: null
-    }
+    },
+
+    // ==========================================
+    // E2EE Wrapped Group Room Keys (Phase 4)
+    // Server NEVER sees plaintext room keys.
+    // ==========================================
+    isEncrypted: {
+      type: Boolean,
+      default: false
+    },
+    currentKeyVersion: {
+      type: Number,
+      default: 1
+    },
+    groupKeys: [
+      {
+        userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+        encryptedKey: { type: String, required: true },
+        iv: { type: String, required: true },
+        version: { type: Number, required: true },
+        wrappedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+        createdAt: { type: Date, default: Date.now }
+      }
+    ]
   },
   { 
     timestamps: true, 

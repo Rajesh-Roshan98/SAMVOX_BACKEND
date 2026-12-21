@@ -32,6 +32,12 @@ router.get( "/:groupId/members/search", validate(groupValidation.getGroupByIdSch
 router.get( "/:groupId/messages/search", validate(groupValidation.getGroupByIdSchema, "params"), validate(groupValidation.searchQuerySchema, "query"), groupController.searchGroupMessages );
 
 // ==========================================
+// E2EE Group Room Keys (Phase 4)
+// ==========================================
+router.get( "/:groupId/keys", validate(groupValidation.getGroupByIdSchema, "params"), groupController.getGroupKeys );
+router.put( "/:groupId/keys", rateLimitMiddleware("group"), validate(groupValidation.getGroupByIdSchema, "params"), validate(groupValidation.saveGroupKeysSchema), groupController.saveGroupKeys );
+
+// ==========================================
 // Member Management
 // ==========================================
 // 🔥 APPLIED: Member Mutations

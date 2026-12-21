@@ -113,6 +113,29 @@ const uploadMultipleMedia = asyncHandler(async (req, res) => {
   );
 });
 
+const uploadEncryptedMedia = asyncHandler(async (req, res) => {
+  if (!req.file) {
+    const ApiError = require("../utils/ApiError");
+    const { ERROR_CODES } = require("../constants");
+    throw new ApiError(STATUS_CODES.BAD_REQUEST, "Encrypted media file is required.", [], ERROR_CODES.FILE_001);
+  }
+  const url = req.file.path || req.file.secure_url;
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(
+      STATUS_CODES.OK,
+      {
+        url,
+        publicId: req.file.filename || req.file.public_id || null,
+        resourceType: "raw",
+        fileName: req.file.originalname || "encrypted.bin",
+        mimeType: "application/octet-stream",
+        size: req.file.size || 0,
+      },
+      "Encrypted media uploaded successfully."
+    )
+  );
+});
+
 module.exports = {
   uploadAvatar,
   uploadCoverImage,
@@ -120,5 +143,6 @@ module.exports = {
   uploadVoiceMessage,
   uploadGroupIcon,
   uploadAttachment,
-  uploadMultipleMedia
+  uploadMultipleMedia,
+  uploadEncryptedMedia
 };

@@ -68,6 +68,12 @@ const MessageRepository = {
           $set: {
             deletedForEveryone: true,
             content: "This message was deleted",
+            ciphertext: null,
+            iv: null,
+            mediaIv: null,
+            originalMimeType: null,
+            originalFileName: null,
+            originalSize: null,
             mediaUrl: null,
             mediaDetails: null,
             attachments: [],

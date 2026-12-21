@@ -115,6 +115,30 @@ const groupValidation = {
     expiresInHours: Joi.number().integer().min(1).max(720).allow(null).optional(),
     maxUses: Joi.number().integer().min(1).max(1000).allow(null).optional(),
   }).optional(),
+
+  // E2EE Group Room Keys (Phase 4 — NO escapeHtml on Base64 encryptedKey/iv)
+  saveGroupKeysSchema: Joi.object({
+    keyVersion: Joi.number().integer().min(1).max(10000).required(),
+    keys: Joi.array()
+      .items(
+        Joi.object({
+          userId: objectId.required(),
+          encryptedKey: Joi.string()
+            .pattern(/^[A-Za-z0-9+/]+={0,2}$/)
+            .min(16)
+            .max(4096)
+            .required(),
+          iv: Joi.string()
+            .pattern(/^[A-Za-z0-9+/]+={0,2}$/)
+            .min(12)
+            .max(128)
+            .required(),
+        })
+      )
+      .min(1)
+      .max(APP_CONSTANTS.GROUP.MAX_MEMBERS)
+      .required(),
+  }),
 };
 
 module.exports = groupValidation;

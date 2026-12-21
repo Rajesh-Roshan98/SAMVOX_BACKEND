@@ -13,6 +13,9 @@ const userIdParam = Joi.object({
   })
 });
 
+// Strict Base64 validator (no HTML escaping — preserves raw Base64 characters)
+const BASE64_REGEX = /^[A-Za-z0-9+/]+={0,2}$/;
+
 const emailSchema = Joi.string()
   .email()
   .lowercase()
@@ -129,7 +132,39 @@ const userValidation = {
       .max(APP_CONSTANTS.VALIDATION.REPORT_DETAILS_MAX_LENGTH)
       .allow("", null)
       .optional()
-  })
+  }),
+
+  // ==========================================
+  // E2EE PUBLIC KEY & ENCRYPTED BACKUP (Phase 1)
+  // No escapeHtml() applied to preserve raw Base64 payloads
+  // ==========================================
+  publishPublicKeySchema: Joi.object({
+    publicKey: Joi.string()
+      .pattern(BASE64_REGEX)
+      .min(32)
+      .max(4096)
+      .required()
+      .messages({
+        "string.pattern.base": "publicKey must be a valid Base64 SPKI string.",
+        "any.required": "publicKey is required"
+      }),
+    keyVersion: Joi.number().integer().min(1).max(1000).default(1).optional(),
+  }),
+
+  keyBackupSchema: Joi.object({
+    salt: Joi.string().pattern(BASE64_REGEX).min(16).max(256).required(),
+    iv: Joi.string().pattern(BASE64_REGEX).min(12).max(128).required(),
+    ciphertext: Joi.string().pattern(BASE64_REGEX).min(32).max(16384).required(),
+    version: Joi.number().integer().min(1).max(1000).default(1).optional(),
+    backupType: Joi.string()
+      .valid("password", "pin", "recovery_code")
+      .default("password")
+      .optional(),
+    slot: Joi.string()
+      .valid("primary", "recovery")
+      .default("primary")
+      .optional(),
+  }),
 };
 
 module.exports = userValidation;
