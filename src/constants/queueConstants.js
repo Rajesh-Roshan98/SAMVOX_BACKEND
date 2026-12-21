@@ -36,6 +36,8 @@ const QUEUE_CONSTANTS = Object.freeze({
     SECURITY_ALERT_EMAIL: "send_security_alert_email", // 🔥 Settings: 2FA / Login alerts
     DATA_EXPORT_EMAIL: "send_data_export_email",
     SEND_EMAIL_DIGEST: "send_email_digest",
+    CONTACT_INQUIRY_EMAIL: "send_contact_inquiry_email",
+    CONTACT_AUTOREPLY_EMAIL: "send_contact_autoreply_email",
 
     // Media Jobs
     DELETE_AVATAR: "delete_old_avatar",

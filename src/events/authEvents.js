@@ -39,7 +39,9 @@ const registerAuthEvents = (eventBus) => {
         await emailQueue.add(JOBS.WELCOME_EMAIL, {
           email: payload.email,
           name: payload.name,
-          userId: payload.userId
+          userId: payload.userId,
+          authProvider: payload.authProvider,
+          isOAuth: payload.isOAuth,
         });
       }
 
@@ -52,7 +54,7 @@ const registerAuthEvents = (eventBus) => {
   eventBus.onUnique(EVENT_CONSTANTS.AUTH.LOGGED_IN, async (payload) => {
     try {
       // payload expects: { userId, email, name, deviceName, ipAddress, location, isNewDevice, skipLoginAlert }
-      if (!payload?.skipLoginAlert && payload?.userId && JOBS.SECURITY_ALERT_EMAIL) {
+      if (!payload?.skipLoginAlert && !payload?.isNewUser && payload?.userId && JOBS.SECURITY_ALERT_EMAIL) {
         const [user, settings] = await Promise.all([
           payload.email
             ? Promise.resolve({ email: payload.email, name: payload.name })

@@ -6,7 +6,7 @@ const CacheService = require("../services/cacheService");                  // �
 const CsrfSecurity = require("../security/csrf");
 const logger = require("../config/loggerConfig");                       // 🔥 For enterprise logging
 const { getDBStatus } = require("../config/dbConnect");
-const { STATUS_CODES, API_MESSAGES } = require("../constants");
+const { STATUS_CODES, API_MESSAGES, ERROR_CODES } = require("../constants");
 
 const isDBError = (err) => {
   return (
@@ -31,7 +31,8 @@ const authMiddleware = async (req, res, next) => {
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
       return res.status(STATUS_CODES.UNAUTHORIZED).json({ 
         success: false, 
-        message: API_MESSAGES.TOKEN_MISSING
+        message: API_MESSAGES.SESSION_EXPIRED,
+        errorCode: ERROR_CODES.AUTH_015
       });
     }
 
@@ -44,7 +45,8 @@ const authMiddleware = async (req, res, next) => {
     if (isBlacklisted) {
       return res.status(STATUS_CODES.UNAUTHORIZED).json({ 
         success: false, 
-        message: API_MESSAGES.SESSION_EXPIRED 
+        message: API_MESSAGES.SESSION_EXPIRED,
+        errorCode: ERROR_CODES.AUTH_003
       });
     }
 
@@ -57,7 +59,8 @@ const authMiddleware = async (req, res, next) => {
       logger.warn(`🚨 Security: Device ID mismatch. Header: ${headerDeviceId}, Token: ${decoded.deviceId}. RequestId: ${req.id || req.requestId || "N/A"}`);
       return res.status(STATUS_CODES.FORBIDDEN).json({
         success: false,
-        message: "Device identifier mismatch between token and request headers."
+        message: API_MESSAGES.FORBIDDEN,
+        errorCode: ERROR_CODES.AUTH_016
       });
     }
 
@@ -75,7 +78,8 @@ const authMiddleware = async (req, res, next) => {
     if (!activeSession) {
       return res.status(STATUS_CODES.UNAUTHORIZED).json({ 
         success: false, 
-        message: API_MESSAGES.SESSION_EXPIRED
+        message: API_MESSAGES.SESSION_EXPIRED,
+        errorCode: ERROR_CODES.AUTH_003
       });
     }
 
@@ -97,7 +101,8 @@ const authMiddleware = async (req, res, next) => {
     if (!user) {
       return res.status(STATUS_CODES.UNAUTHORIZED).json({ 
         success: false, 
-        message: API_MESSAGES.USER_NOT_FOUND
+        message: API_MESSAGES.SESSION_EXPIRED,
+        errorCode: ERROR_CODES.USER_001
       });
     }
 
@@ -147,7 +152,8 @@ const authMiddleware = async (req, res, next) => {
     if (err.name === 'TokenExpiredError' || err.name === 'JsonWebTokenError') {
       return res.status(STATUS_CODES.UNAUTHORIZED).json({ 
         success: false, 
-        message: API_MESSAGES.UNAUTHORIZED
+        message: API_MESSAGES.SESSION_EXPIRED,
+        errorCode: err.name === 'TokenExpiredError' ? ERROR_CODES.AUTH_001 : ERROR_CODES.AUTH_002
       });
     }
     

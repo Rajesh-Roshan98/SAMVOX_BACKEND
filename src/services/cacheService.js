@@ -694,7 +694,51 @@ const CacheService = {
       logger.error(`❌ CacheService Typing Throttle Error: ${error.message}`);
       return true; // Fail open
     }
-  }
+  },
+
+  // ==========================================
+  // Contact Us Module Cache Helpers
+  // ==========================================
+
+  /**
+   * Checks Redis for active email cooldown and duplicate payload hash.
+   * Returns `null` when Redis is unavailable so the caller can fall back to MongoDB.
+   */
+  checkContactGuards: async (email, payloadHash) => {
+    try {
+      if (!redisClient || !redisClient.isReady) return null;
+
+      const [cooldownHit, duplicateHit] = await Promise.all([
+        redisClient.get(cacheKeys.CONTACT_COOLDOWN(email)),
+        redisClient.get(cacheKeys.CONTACT_DUPLICATE_HASH(payloadHash)),
+      ]);
+
+      return {
+        isDuplicate: duplicateHit !== null,
+        isOnCooldown: cooldownHit !== null,
+      };
+    } catch (error) {
+      logger.error(`❌ CacheService Contact Guard Check Error: ${error.message}`);
+      return null;
+    }
+  },
+
+  setContactGuards: async (email, payloadHash) => {
+    try {
+      if (!redisClient || !redisClient.isReady) return;
+
+      await Promise.all([
+        redisClient.set(cacheKeys.CONTACT_COOLDOWN(email), "1", {
+          EX: APP_CONSTANTS.CONTACT.EMAIL_COOLDOWN_SECONDS,
+        }),
+        redisClient.set(cacheKeys.CONTACT_DUPLICATE_HASH(payloadHash), "1", {
+          EX: APP_CONSTANTS.CONTACT.DUPLICATE_WINDOW_SECONDS,
+        }),
+      ]);
+    } catch (error) {
+      logger.error(`❌ CacheService Contact Guard Set Error: ${error.message}`);
+    }
+  },
 };
 
 module.exports = CacheService;

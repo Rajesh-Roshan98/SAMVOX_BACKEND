@@ -38,6 +38,7 @@ const features = {
     users: disabledModules.includes("users"),
     settings: disabledModules.includes("settings"),
     notifications: disabledModules.includes("notifications"),
+    contacts: disabledModules.includes("contacts"),
   }
 };
 

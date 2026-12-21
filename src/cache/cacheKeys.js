@@ -118,6 +118,12 @@ const cacheKeys = {
   NOTIFICATION_DEBOUNCE_LOCK: (recipientId, groupKey) => `notif_lock:${recipientId}:${groupKey}`,
   SEEN_DEBOUNCE_LOCK: (userId, targetId) => `seen_lock:${userId}:${targetId}`,
   TYPING_THROTTLE_LOCK: (userId, targetId) => `typing:${userId}:${targetId}`,
+
+  // ==========================================
+  // Contact Us Module Keys
+  // ==========================================
+  CONTACT_COOLDOWN: (email) => `contact:cooldown:${email}`,
+  CONTACT_DUPLICATE_HASH: (hash) => `contact:dup:${hash}`,
 };
 
 module.exports = cacheKeys;

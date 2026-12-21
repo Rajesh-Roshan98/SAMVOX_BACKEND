@@ -52,7 +52,7 @@ const notificationHandler = (io, socket) => {
     } catch (error) {
       logger.error(`❌ Socket Notification Mark Read Error: ${error.message}`);
       socket.emit(SOCKET_EVENTS.NOTIFICATION_ERROR, {
-        error: error.message || API_MESSAGES.SERVER_ERROR,
+        error: error.isOperational ? error.message : API_MESSAGES.SERVER_ERROR,
         errorCode: error.errorCode || ERROR_CODES.SYS_000,
       });
     }
@@ -77,7 +77,7 @@ const notificationHandler = (io, socket) => {
     } catch (error) {
       logger.error(`❌ Socket Notification Mark All Read Error: ${error.message}`);
       socket.emit(SOCKET_EVENTS.NOTIFICATION_ERROR, {
-        error: error.message || API_MESSAGES.SERVER_ERROR,
+        error: error.isOperational ? error.message : API_MESSAGES.SERVER_ERROR,
         errorCode: error.errorCode || ERROR_CODES.SYS_000,
       });
     }
@@ -111,7 +111,7 @@ const notificationHandler = (io, socket) => {
     } catch (error) {
       logger.error(`❌ Socket Notification Batch Mark Read Error: ${error.message}`);
       socket.emit(SOCKET_EVENTS.NOTIFICATION_ERROR, {
-        error: error.message || API_MESSAGES.SERVER_ERROR,
+        error: error.isOperational ? error.message : API_MESSAGES.SERVER_ERROR,
         errorCode: error.errorCode || ERROR_CODES.SYS_000,
       });
     }

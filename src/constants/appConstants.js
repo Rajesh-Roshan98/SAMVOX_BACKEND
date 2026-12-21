@@ -394,6 +394,21 @@ const APP_CONSTANTS = Object.freeze({
   },
 
   // ========================
+  // CONTACT US MODULE CONSTANTS
+  // ========================
+  CONTACT: {
+    NAME_MIN_LENGTH: 2,
+    NAME_MAX_LENGTH: 100,
+    EMAIL_MAX_LENGTH: 160,
+    SUBJECT_MIN_LENGTH: 3,
+    SUBJECT_MAX_LENGTH: 150,
+    MESSAGE_MIN_LENGTH: 10,
+    MESSAGE_MAX_LENGTH: 2000,
+    EMAIL_COOLDOWN_SECONDS: 120,      // 2 minutes per email
+    DUPLICATE_WINDOW_SECONDS: 900,    // 15 minutes per identical payload hash
+  },
+
+  // ========================
   // SECURITY & TOKENS
   // ========================
   SECURITY: {

@@ -26,13 +26,7 @@ const dataExportTemplate = ({
 
   const actionBlock = downloadUrl
     ? `${renderButton({ href: downloadUrl, label: `Download Data Archive (${upperFormat})`, variant: "teal" })}
-       <p style="margin: 18px 0 8px 0; font-family: ${FONT_SANS}; font-size: 12px; line-height: 1.5; color: #64748b; text-align: center;">
-         If the button doesn&apos;t work, copy and paste this download link:
-       </p>
-       <p style="margin: 0 0 18px 0; font-family: ${FONT_MONO}; font-size: 12px; line-height: 1.5; color: #0d9488; word-break: break-all; text-align: center;">
-         ${escapeHtml(downloadUrl)}
-       </p>
-       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px 0;">
+       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 18px 0 20px 0;">
          <tr>
            <td style="background-color: #fef3c7; border: 1px solid #fde68a; border-radius: 8px; padding: 14px 16px;">
              <p style="margin: 0; font-family: ${FONT_SANS}; font-size: 13px; line-height: 1.5; color: #92400e;">

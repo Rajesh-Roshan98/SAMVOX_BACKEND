@@ -183,6 +183,48 @@ const reportUser = asyncHandler(async (req, res) => {
   );
 });
 
+const publishPublicKey = asyncHandler(async (req, res) => {
+  const { publicKey, keyVersion } = req.body;
+  const result = await UserService.publishPublicKey(req.user._id, publicKey, keyVersion);
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, result, "Public key saved successfully.")
+  );
+});
+
+const getPublicKey = asyncHandler(async (req, res) => {
+  const result = await UserService.getPublicKey(req.params.id);
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, result, "Public key retrieved successfully.")
+  );
+});
+
+const saveKeyBackup = asyncHandler(async (req, res) => {
+  const { salt, iv, ciphertext, version, backupType, slot } = req.body;
+  const result = await UserService.saveKeyBackup(req.user._id, {
+    salt,
+    iv,
+    ciphertext,
+    version,
+    backupType,
+    slot,
+  });
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, result, "Key backup saved successfully.")
+  );
+});
+
+const getKeyBackup = asyncHandler(async (req, res) => {
+  const slot = req.query.slot === "recovery" ? "recovery" : "primary";
+  const result = await UserService.getKeyBackup(req.user._id, slot);
+
+  return res.status(STATUS_CODES.OK).json(
+    new ApiResponse(STATUS_CODES.OK, result, "Key backup retrieved successfully.")
+  );
+});
+
 module.exports = {
   searchUsers,
   getRecentContacts,
@@ -199,4 +241,8 @@ module.exports = {
   muteUser,
   unmuteUser,
   reportUser,
+  publishPublicKey,
+  getPublicKey,
+  saveKeyBackup,
+  getKeyBackup,
 };

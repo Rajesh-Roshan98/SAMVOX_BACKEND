@@ -7,10 +7,14 @@ const { FONT_SANS, getClientBaseUrl, escapeHtml, renderButton, renderEmailLayout
  * @param {string} payload.name - The name of the newly registered user.
  * @returns {Object} An object containing the compiled `subject` and `html` strings.
  */
-const welcomeTemplate = ({ name }) => {
+const welcomeTemplate = ({ name, authProvider = "local", isOAuth = false }) => {
   const subject = `Welcome to SAMVOX, ${name}!`;
   const clientBaseUrl = getClientBaseUrl();
   const safeName = escapeHtml(name || "there");
+  const isOAuthSignup = Boolean(isOAuth || (authProvider && authProvider !== "local"));
+  const stepOneHtml = isOAuthSignup
+    ? `<strong style="color: #0d9488;">1. Review your profile:</strong> Your name and photo are already imported—update them anytime.`
+    : `<strong style="color: #0d9488;">1. Complete your profile:</strong> Add a display name and avatar so contacts recognize you.`;
 
   const bodyHtml = `
     <p style="margin: 0 0 16px 0; font-family: ${FONT_SANS}; font-size: 15px; line-height: 1.6; color: #475569;">
@@ -27,10 +31,10 @@ const welcomeTemplate = ({ name }) => {
             Getting started on SAMVOX
           </div>
           <p style="margin: 0 0 8px 0; font-family: ${FONT_SANS}; font-size: 13px; line-height: 1.5; color: #475569;">
-            <strong style="color: #0d9488;">1. Complete your profile:</strong> Add a display name and avatar so contacts recognize you.
+            ${stepOneHtml}
           </p>
           <p style="margin: 0 0 8px 0; font-family: ${FONT_SANS}; font-size: 13px; line-height: 1.5; color: #475569;">
-            <strong style="color: #0d9488;">2. Start a conversation:</strong> Search for teammates or create a group workspace.
+            <strong style="color: #0d9488;">2. Start a conversation:</strong> Search for friends or create a group chat.
           </p>
           <p style="margin: 0; font-family: ${FONT_SANS}; font-size: 13px; line-height: 1.5; color: #475569;">
             <strong style="color: #0d9488;">3. Review your security:</strong> Enable Two-Factor Authentication anytime in Settings.

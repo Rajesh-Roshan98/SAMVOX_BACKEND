@@ -350,6 +350,96 @@ const UserService = {
   },
 
   // ==========================================
+  // E2EE KEY MANAGEMENT (Phase 1)
+  // ==========================================
+
+  publishPublicKey: async (userId, publicKey, keyVersion = 1) => {
+    const User = require("../models/User");
+    const updated = await User.findByIdAndUpdate(
+      userId,
+      { $set: { publicKey, keyVersion: keyVersion || 1 } },
+      { new: true, select: "_id publicKey keyVersion" }
+    );
+    if (!updated) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.USER_001);
+    }
+    return {
+      userId: updated._id.toString(),
+      publicKey: updated.publicKey,
+      keyVersion: updated.keyVersion || 1,
+    };
+  },
+
+  getPublicKey: async (targetUserId) => {
+    const User = require("../models/User");
+    const user = await User.findById(targetUserId).select("_id publicKey keyVersion isDeleted");
+    if (!user || user.isDeleted) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.USER_001);
+    }
+    return {
+      userId: user._id.toString(),
+      publicKey: user.publicKey || null,
+      keyVersion: user.keyVersion || 1,
+    };
+  },
+
+  saveKeyBackup: async (
+    userId,
+    { salt, iv, ciphertext, version = 1, backupType = "password", slot = "primary" }
+  ) => {
+    const User = require("../models/User");
+    const targetField = slot === "recovery" ? "recoveryKeyBackup" : "privateKeyBackup";
+    const resolvedType =
+      slot === "recovery" ? "recovery_code" : backupType || "password";
+    const updated = await User.findByIdAndUpdate(
+      userId,
+      {
+        $set: {
+          [targetField]: {
+            salt,
+            iv,
+            ciphertext,
+            version: version || 1,
+            backupType: resolvedType,
+          },
+        },
+      },
+      { new: true, select: "_id" }
+    );
+    if (!updated) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.USER_001);
+    }
+    return {
+      userId: updated._id.toString(),
+      saved: true,
+      version: version || 1,
+      backupType: resolvedType,
+      slot,
+    };
+  },
+
+  getKeyBackup: async (userId, slot = "primary") => {
+    const User = require("../models/User");
+    const targetField = slot === "recovery" ? "recoveryKeyBackup" : "privateKeyBackup";
+    const user = await User.findById(userId).select(`+${targetField} _id`);
+    if (!user) {
+      throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.NOT_FOUND, [], ERROR_CODES.USER_001);
+    }
+    const backup = user[targetField];
+    if (!backup || !backup.ciphertext || !backup.salt || !backup.iv) {
+      return null;
+    }
+    return {
+      salt: backup.salt,
+      iv: backup.iv,
+      ciphertext: backup.ciphertext,
+      version: backup.version || 1,
+      backupType: backup.backupType || (slot === "recovery" ? "recovery_code" : "password"),
+      slot,
+    };
+  },
+
+  // ==========================================
   // 🔥 Account Lifecycle
   // ==========================================
 

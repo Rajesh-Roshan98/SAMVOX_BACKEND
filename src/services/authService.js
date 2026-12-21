@@ -64,7 +64,7 @@ const AuthService = {
     }
 
     if (existingUsername && (!existingEmail || existingUsername._id.toString() !== existingEmail._id.toString())) {
-      throw new ApiError(STATUS_CODES.CONFLICT, "Username is already taken", [], ERROR_CODES.USER_002);
+      throw new ApiError(STATUS_CODES.CONFLICT, "Username is already taken", [], ERROR_CODES.PROFILE_002);
     }
 
     const purpose = APP_CONSTANTS.AUTH.OTP_PURPOSES.EMAIL_VERIFICATION;
@@ -181,7 +181,7 @@ const AuthService = {
 
     eventBus.emit(EVENT_CONSTANTS.AUTH.EMAIL_VERIFIED, { userId: user._id, email: user.email, name: user.name });
 
-    // 4. Auto-issue login session so user enters workspace immediately without re-typing password
+    // 4. Auto-issue login session so user enters the app immediately without re-typing password
     const deviceId = cleanData.deviceId || `web-${user._id.toString()}`;
     const sessionData = await AuthService._issueLoginSession(
       user,
@@ -372,7 +372,7 @@ const AuthService = {
       userId: user._id,
       refreshTokenHash: hashedRefreshToken,
       deviceId,
-      deviceName: deviceName || `${browser} on ${os}`,
+      deviceName: deviceName || `${browser.split(" ")[0]} on ${os}`,
       browser,
       os,
       userAgent: rawUserAgent,
@@ -472,6 +472,8 @@ const AuthService = {
       userId: user._id,
       email: user.email,
       name: user.name,
+      authProvider: user.authProvider || provider,
+      isOAuth: true,
     });
 
     return user;
@@ -517,20 +519,45 @@ const AuthService = {
       await SessionRepository.revokeTokenFamily(decoded.tokenFamily);
       throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.ACCOUNT_SUSPENDED, [], ERROR_CODES.AUTH_003);
     }
-    const deviceId = cleanData.deviceId || activeSession.deviceId;
+    const deviceId = activeSession.deviceId;
     const newTokens = TokenService.generateAuthTokens(user, deviceId, decoded.tokenFamily);
     const newHashedRefresh = TokenService.hashToken(newTokens.refreshToken);
+
+    const parsedDevice = requestMetadata.userAgent
+      ? parseUserAgent(requestMetadata.userAgent)
+      : null;
 
     await SessionRepository.updateSession(activeSession._id, {
       refreshTokenHash: newHashedRefresh,
       tokenFamily: decoded.tokenFamily,
       lastActiveAt: new Date(),
       ...(requestMetadata.clientIp && { ipAddress: requestMetadata.clientIp }),
-      ...(requestMetadata.userAgent && { browser: requestMetadata.userAgent })
+      ...(parsedDevice && {
+        browser: parsedDevice.browser,
+        os: parsedDevice.os,
+        userAgent: requestMetadata.userAgent,
+      }),
     });
 
     const tokenResponse = AuthMapper.toTokenResponse(newTokens);
-    return { ...tokenResponse, sessionId: activeSession._id.toString() };
+    return {
+      ...tokenResponse,
+      deviceId: activeSession.deviceId,
+      user: AuthMapper.toUserResponse
+        ? AuthMapper.toUserResponse(user)
+        : {
+            id: user._id.toString(),
+            name: user.name,
+            username: user.username,
+            email: user.email,
+            avatar: user.avatar,
+            role: user.role,
+            authProvider: user.authProvider,
+            twoFactorEnabled: Boolean(user.twoFactorEnabled),
+            isEmailVerified: Boolean(user.isEmailVerified),
+          },
+      sessionId: activeSession._id.toString(),
+    };
   },
 
   logout: async (authHeader, bodyData, userId, fallbackDeviceId = null) => {
@@ -652,7 +679,7 @@ const AuthService = {
       : (otpRecord.attempts !== undefined && otpRecord.attempts >= maxOtpAttempts);
 
     if (isResetOtpMaxExceeded) {
-      throw new ApiError(STATUS_CODES.TOO_MANY_REQUESTS, "Too many failed attempts. This code is no longer valid. Please request a new one.", [], ERROR_CODES.AUTH_012);
+      throw new ApiError(STATUS_CODES.TOO_MANY_REQUESTS, "Too many failed attempts. This code is no longer valid. Please request a new one.", [], ERROR_CODES.AUTH_011);
     }
 
     const isMatch = await otpRecord.isOtpCorrect(cleanData.otp);
@@ -688,7 +715,7 @@ const AuthService = {
       : (otpRecord.attempts !== undefined && otpRecord.attempts >= maxOtpAttempts);
 
     if (isResetMaxExceeded) {
-      throw new ApiError(STATUS_CODES.TOO_MANY_REQUESTS, "Too many failed attempts. This code is no longer valid. Please request a new one.", [], ERROR_CODES.AUTH_012);
+      throw new ApiError(STATUS_CODES.TOO_MANY_REQUESTS, "Too many failed attempts. This code is no longer valid. Please request a new one.", [], ERROR_CODES.AUTH_011);
     }
 
     const isMatch = await otpRecord.isOtpCorrect(cleanData.otp);
@@ -1037,6 +1064,14 @@ const AuthService = {
     if (!user) {
       throw new ApiError(STATUS_CODES.NOT_FOUND, API_MESSAGES.USER_NOT_FOUND, [], ERROR_CODES.USER_001);
     }
+    if (user.isDeleted || user.isActive === false) {
+      await CacheService.deleteMfaChallenge(cleanData.mfaToken);
+      throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.ACCOUNT_SUSPENDED, [], ERROR_CODES.AUTH_003);
+    }
+    if (typeof user.isLocked === "function" && user.isLocked()) {
+      await CacheService.deleteMfaChallenge(cleanData.mfaToken);
+      throw new ApiError(STATUS_CODES.FORBIDDEN, API_MESSAGES.ACCOUNT_LOCKED_MSG, [], ERROR_CODES.AUTH_004);
+    }
 
     const purpose = APP_CONSTANTS.AUTH.OTP_PURPOSES.TWO_FACTOR;
     const otpRecord = await AuthRepository.findLatestOtp(user.email, purpose);
@@ -1049,6 +1084,7 @@ const AuthService = {
       ? otpRecord.isMaxAttemptsExceeded()
       : (otpRecord.attempts !== undefined && otpRecord.attempts >= maxOtpAttempts);
     if (isVerifyMaxExceeded) {
+      await CacheService.deleteMfaChallenge(cleanData.mfaToken);
       throw new ApiError(STATUS_CODES.TOO_MANY_REQUESTS, "Too many failed attempts. Please sign in again.", [], ERROR_CODES.AUTH_011);
     }
 

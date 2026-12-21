@@ -60,6 +60,41 @@ router.patch(
 );
 
 // ==========================================
+// E2EE KEY MANAGEMENT ROUTES (Phase 1)
+// ==========================================
+
+// @route   PUT /api/v1/users/me/keys
+// @desc    Publish/update authenticated user's ECDH P-256 SPKI public key
+router.put(
+  "/me/keys",
+  validate(userValidation.publishPublicKeySchema),
+  userController.publishPublicKey
+);
+
+// @route   PUT /api/v1/users/me/key-backup
+// @desc    Store passphrase-encrypted private key backup blob
+router.put(
+  "/me/key-backup",
+  validate(userValidation.keyBackupSchema),
+  userController.saveKeyBackup
+);
+
+// @route   GET /api/v1/users/me/key-backup
+// @desc    Fetch authenticated user's encrypted private key backup blob
+router.get(
+  "/me/key-backup",
+  userController.getKeyBackup
+);
+
+// @route   GET /api/v1/users/:id/public-key
+// @desc    Fetch another user's public key for ECDH shared-secret derivation
+router.get(
+  "/:id/public-key",
+  validate(userValidation.userIdParamSchema, "params"),
+  userController.getPublicKey
+);
+
+// ==========================================
 // 🔥 2. DYNAMIC ROUTES (/:id)
 // ==========================================
 

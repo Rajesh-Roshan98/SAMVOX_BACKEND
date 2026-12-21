@@ -94,6 +94,12 @@ const rateLimitConfig = Object.freeze({
     windowMs: 60 * 1000,      // 1 minute
     max: 50,                  // Max 50 soft-delete/clear operations per minute per user
   }),
+
+  // Public Contact Us Rate Limit (Prevents spam bots & email queue flooding)
+  contact: Object.freeze({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 5,                   // Max 5 contact submissions per 15 mins per IP
+  }),
   
 });
 

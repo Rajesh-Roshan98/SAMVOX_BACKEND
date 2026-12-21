@@ -62,7 +62,7 @@ const buildHtmlExportReport = (archive) => `<!DOCTYPE html>
       <tr><th>Recent Notifications</th><td>${archive.notifications.length}</td></tr>
     </table>
 
-    <h2>3. Workspace Settings</h2>
+    <h2>3. Chat &amp; App Settings</h2>
     <pre style="background:#f8fafc;padding:12px;border-radius:8px;font-size:12px;overflow:auto;">${escapeHtml(JSON.stringify(archive.settings, null, 2))}</pre>
   </div>
 </body>

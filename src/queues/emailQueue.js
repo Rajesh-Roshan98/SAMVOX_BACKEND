@@ -80,6 +80,14 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           await emailService.sendDigestEmail(job.data);
           break;
 
+        case JOBS.CONTACT_INQUIRY_EMAIL:
+          await emailService.sendContactInquiryEmail(job.data);
+          break;
+
+        case JOBS.CONTACT_AUTOREPLY_EMAIL:
+          await emailService.sendContactAutoReplyEmail(job.data);
+          break;
+
         default: {
           // Backup fallback for raw HTML pushes
           await emailService.sendCustomEmail(job.data);
@@ -136,6 +144,12 @@ if (envConfig.redisEnabled && envConfig.redisUrl && envConfig.redisUrl.trim() !=
           // 🔥 NEW: Route the Notification Digest emails in the Mock Queue
           case JOBS.SEND_EMAIL_DIGEST:
             await emailService.sendDigestEmail(data); break;
+
+          case JOBS.CONTACT_INQUIRY_EMAIL:
+            await emailService.sendContactInquiryEmail(data); break;
+
+          case JOBS.CONTACT_AUTOREPLY_EMAIL:
+            await emailService.sendContactAutoReplyEmail(data); break;
 
           default:
             await emailService.sendCustomEmail(data);

@@ -161,6 +161,10 @@ const ERROR_CODES = Object.freeze({
   FILE_004: "UPLOAD_FAILED",      // 🔥 Added: When Cloudinary rejects the upload
   FILE_005: "TOO_MANY_FILES",         // 🔥 NEW
   FILE_006: "FILE_DELETION_FAILED",   // 🔥 NEW
+
+  // Contact Us Module Errors
+  CONTACT_001: "CONTACT_COOLDOWN_ACTIVE",
+  CONTACT_002: "CONTACT_DUPLICATE_SUBMISSION",
 });
 
 module.exports = ERROR_CODES;

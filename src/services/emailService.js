@@ -13,13 +13,17 @@ const groupInviteTemplate = require("../email/templates/groupInviteTemplate");
 const notificationTemplate = require("../email/templates/notificationTemplate");
 const accountRestoredTemplate = require("../email/templates/accountRestoredTemplate");
 const dataExportTemplate = require("../email/templates/dataExportTemplate");
+const {
+  buildContactSupportEmail,
+  buildContactAutoReplyEmail,
+} = require("../email/templates/contactInquiryTemplate");
 
 const EmailService = {
   // ==========================================
   // AUTHENTICATION & ONBOARDING
   // ==========================================
 
-  sendWelcomeEmail: async ({ email, name }) => {
+  sendWelcomeEmail: async ({ email, name, authProvider, isOAuth }) => {
     // 1. Validation check (400 - Client/Caller mistake)
     if (!email) {
       throw new ApiError(
@@ -35,7 +39,7 @@ const EmailService = {
     let html;
 
     try {
-      ({ subject, html } = welcomeTemplate({ name }));
+      ({ subject, html } = welcomeTemplate({ name, authProvider, isOAuth }));
     } catch (err) {
       logger.error(`Template Render Error (Welcome): ${err.message}`);
       throw new ApiError(
@@ -545,6 +549,60 @@ const EmailService = {
       throw new ApiError(
         STATUS_CODES.SERVICE_UNAVAILABLE,
         "Failed to deliver group invite email.",
+        [],
+        ERROR_CODES.SYS_007
+      );
+    }
+  },
+
+  // ==========================================
+  // CONTACT US MODULE
+  // ==========================================
+
+  sendContactInquiryEmail: async ({ inquiryId, name, email, subject, message, ipAddress }) => {
+    const supportInbox = process.env.SUPPORT_EMAIL || process.env.SMTP_USER;
+    if (!supportInbox) {
+      logger.warn("SUPPORT_EMAIL / SMTP_USER not configured; skipping support inbox email.");
+      return;
+    }
+
+    const { subject: mailSubject, html, text } = buildContactSupportEmail({
+      inquiryId,
+      name,
+      email,
+      subject,
+      message,
+      ipAddress,
+    });
+
+    try {
+      await sendEmail({ to: supportInbox, subject: mailSubject, html, text });
+    } catch (err) {
+      logger.error(`EmailService Error (Contact Inquiry Delivery): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.SERVICE_UNAVAILABLE,
+        "Failed to deliver contact inquiry email.",
+        [],
+        ERROR_CODES.SYS_007
+      );
+    }
+  },
+
+  sendContactAutoReplyEmail: async ({ email, name, subject }) => {
+    if (!email) return;
+
+    const { subject: mailSubject, html, text } = buildContactAutoReplyEmail({
+      name,
+      subject,
+    });
+
+    try {
+      await sendEmail({ to: email, subject: mailSubject, html, text });
+    } catch (err) {
+      logger.error(`EmailService Error (Contact Auto-Reply Delivery): ${err.message}`);
+      throw new ApiError(
+        STATUS_CODES.SERVICE_UNAVAILABLE,
+        "Failed to deliver contact auto-reply email.",
         [],
         ERROR_CODES.SYS_007
       );

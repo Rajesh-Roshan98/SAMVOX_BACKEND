@@ -21,8 +21,8 @@ const errorHandler = (err, req, res, next) => {
   // 1. Mongoose Bad ObjectId (e.g., searching for a user with an invalid ID format)
   if (err.name === "CastError") {
     statusCode = STATUS_CODES.BAD_REQUEST;
-    message = `Resource not found. Invalid: ${err.path}`;
-    errorCode = ERROR_CODES.SYS_003; // 🔥 Automatically tags raw database errors
+    message = API_MESSAGES.NOT_FOUND;
+    errorCode = ERROR_CODES.SYS_003;
   }
 
   // 2. Mongoose Duplicate Key (e.g., registering with an email or username that already exists)
@@ -44,16 +44,21 @@ const errorHandler = (err, req, res, next) => {
     errorCode = ERROR_CODES.SYS_005;
   }
 
-  // 4. Log the error for your internal debugging
-  // 🔥 IMPROVED LOGGING: Now includes the specific errorCode in your terminal
+  // 4. Log the full internal error for server debugging
   logger.error(
-    `[${req.method}] ${req.originalUrl} >> Status: ${statusCode}, Code: ${errorCode}, Message: ${message}, IP: ${req.ip}`
+    `[${req.method}] ${req.originalUrl} >> Status: ${statusCode}, Code: ${errorCode}, Message: ${err.message || message}, IP: ${req.ip}`
   );
+
+  // Never expose raw unhandled 500 error strings to clients
+  const clientMessage =
+    statusCode >= STATUS_CODES.INTERNAL_SERVER_ERROR && !err.isOperational
+      ? API_MESSAGES.SERVER_ERROR
+      : message;
 
   // 5. Send the sanitized response to the frontend
   res.status(statusCode).json({
     success: false,
-    message,
+    message: clientMessage,
     errorCode, // 🔥 THE BRIDGE: This is how your React frontend finally receives AUTH_001 or FILE_002!
     requestId: req.id, // 🔥 TRACEABILITY: Passes the request correlation ID back to the user/client
     errors, 

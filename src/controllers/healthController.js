@@ -29,31 +29,11 @@ const checkStatus = asyncHandler(async (req, res) => {
   // 4. Compile the enhanced system report
   const systemHealth = {
     status,
-    // 🔥 NEW: Broadcast the exact maintenance state to the frontend
-    globalMaintenance: features.globalMaintenance, 
+    globalMaintenance: features.globalMaintenance,
     disabledModules: Object.keys(features.modules).filter(key => features.modules[key]),
-    disabledEndpoints: features.disabledEndpoints || [],
-    
-    version: envConfig.appVersion,
-    server: "Online",
-    environment: envConfig.nodeEnv,
     database: dbStatus,
     cache: cacheStatus,
-    socket: (() => {
-      try {
-        return getIo() ? "Connected" : "Disconnected";
-      } catch {
-        return "Disconnected";
-      }
-    })(),
-    cloudinary: features.enableMediaUploads ? "Configured" : "Not Configured",
-    cpuCount: cachedCpuCount, // 🔥 Using the cached value
-    uptimeSeconds: Math.floor(process.uptime()),
-    memory: {
-      rss: `${Math.round(memoryUsage.rss / 1024 / 1024)} MB`,
-      heapUsed: `${Math.round(memoryUsage.heapUsed / 1024 / 1024)} MB`
-    },
-    timestamp: new Date().toISOString()
+    timestamp: new Date().toISOString(),
   };
 
   // 🔥 IMPROVEMENT: Dynamic Message Generation based on exact infrastructure state

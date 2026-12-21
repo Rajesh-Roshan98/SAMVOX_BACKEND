@@ -106,7 +106,7 @@ const securityAlertTemplate = ({
       <tr>
         <td style="background-color: #fee2e2; border: 1px solid #fecaca; border-radius: 8px; padding: 14px 16px;">
           <p style="margin: 0; font-family: ${FONT_SANS}; font-size: 13px; line-height: 1.5; color: #991b1b;">
-            <strong>Was this you?</strong> No further action is needed. If you did <strong>not</strong> authorize this activity, reset your password immediately to revoke all active sessions.
+            <strong>Was this you?</strong> No further action is needed. If you did <strong>not</strong> authorize this activity, review your active sessions or secure your account immediately.
           </p>
         </td>
       </tr>

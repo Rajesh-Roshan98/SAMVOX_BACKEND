@@ -33,6 +33,13 @@ const clearRefreshTokenCookie = (res) => {
   });
 };
 
+const isStateValid = (savedState, receivedState) => {
+  if (typeof savedState !== "string" || typeof receivedState !== "string") return false;
+  const a = Buffer.from(savedState);
+  const b = Buffer.from(receivedState);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+
 // ==========================================
 // 1. REGISTRATION & VERIFICATION
 // ==========================================
@@ -416,7 +423,7 @@ const googleOAuthCallback = asyncHandler(async (req, res) => {
   const savedState = req.cookies?.[OAUTH_STATE_COOKIE_NAME];
   res.clearCookie(OAUTH_STATE_COOKIE_NAME, { path: "/api/v1/auth" });
 
-  if (error || !code || !savedState || savedState !== state) {
+  if (error || !code || !isStateValid(savedState, state)) {
     return res.redirect(`${clientBase}/login?oauth_error=${encodeURIComponent("Google sign-in was canceled or invalid.")}`);
   }
 
@@ -446,7 +453,8 @@ const googleOAuthCallback = asyncHandler(async (req, res) => {
     attachSessionCookies(res, result);
     return res.redirect(`${clientBase}/chat`);
   } catch (err) {
-    return res.redirect(`${clientBase}/login?oauth_error=${encodeURIComponent(err.message || "Google authentication failed.")}`);
+    const safeMessage = err?.isOperational ? err.message : "Google authentication failed.";
+    return res.redirect(`${clientBase}/login?oauth_error=${encodeURIComponent(safeMessage)}`);
   }
 });
 
@@ -476,7 +484,7 @@ const githubOAuthCallback = asyncHandler(async (req, res) => {
   const savedState = req.cookies?.[OAUTH_STATE_COOKIE_NAME];
   res.clearCookie(OAUTH_STATE_COOKIE_NAME, { path: "/api/v1/auth" });
 
-  if (error || !code || !savedState || savedState !== state) {
+  if (error || !code || !isStateValid(savedState, state)) {
     return res.redirect(`${clientBase}/login?oauth_error=${encodeURIComponent("GitHub sign-in was canceled or invalid.")}`);
   }
 
@@ -504,7 +512,8 @@ const githubOAuthCallback = asyncHandler(async (req, res) => {
     attachSessionCookies(res, result);
     return res.redirect(`${clientBase}/chat`);
   } catch (err) {
-    return res.redirect(`${clientBase}/login?oauth_error=${encodeURIComponent(err.message || "GitHub authentication failed.")}`);
+    const safeMessage = err?.isOperational ? err.message : "GitHub authentication failed.";
+    return res.redirect(`${clientBase}/login?oauth_error=${encodeURIComponent(safeMessage)}`);
   }
 });
 

@@ -335,6 +335,27 @@ exports.deleteNotificationLimiter = (req, res, next) => {
   return _deleteNotificationLimiter(req, res, next);
 };
 
+let _contactLimiter;
+/**
+- Contact Us Rate Limiter
+- Strict IP-based limit for unauthenticated public contact form submissions.
+ */
+exports.contactLimiter = (req, res, next) => {
+  if (!_contactLimiter) {
+    _contactLimiter = rateLimit({
+      windowMs: rateLimitConfig.contact.windowMs,
+      max: rateLimitConfig.contact.max,
+      standardHeaders: true,
+      legacyHeaders: false,
+      validate: false,
+      store: getLimiterStore('contact'),
+      keyGenerator: authKeyGenerator,
+      handler: createRateLimitHandler(API_MESSAGES.CONTACT_RATE_LIMIT)
+    });
+  }
+  return _contactLimiter(req, res, next);
+};
+
 /**
  * Universal dynamic rate limit middleware dispatcher.
  * Covers every module and alias across the application.
@@ -396,6 +417,10 @@ exports.rateLimitMiddleware = (type) => {
     case 'deleteNotification':
     case 'delete_notification':
       return exports.deleteNotificationLimiter;
+
+    // Public Contact Us
+    case 'contact':
+      return exports.contactLimiter;
 
     // Fallback
     default:

@@ -37,11 +37,11 @@ const API_MESSAGES = Object.freeze({
   ACCOUNT_DELETION_CANCELLED: "Account deletion request cancelled. Your account has been fully restored.",
 
   // Token & Socket Security
-  TOKEN_MISSING: "Authentication error: Token missing.",
-  TOKEN_INVALID: "Authentication error: Invalid or expired token.",
-  SOCKET_AUTH_FAILED: "Socket authentication failed.",
-  SESSION_EXPIRED: "Session expired or logged out from another device.",
-  USER_NOT_FOUND: "User account no longer exists.",
+  TOKEN_MISSING: "Please sign in to continue.",
+  TOKEN_INVALID: "Your session has expired. Please sign in again.",
+  SOCKET_AUTH_FAILED: "Unable to connect live updates. Please refresh or sign in again.",
+  SESSION_EXPIRED: "Your session has expired or was signed out from another device.",
+  USER_NOT_FOUND: "This account could not be found.",
 
   // Phase 2: Advanced Auth (2FA & Device Alerts)
   TWO_FACTOR_VERIFIED: "Two-factor authentication code verified successfully.",
@@ -68,7 +68,7 @@ const API_MESSAGES = Object.freeze({
   SESSION_STATS_FETCHED: "Session activity statistics retrieved successfully.",
 
   // Account Lockout & Security Monitoring
-  ACCOUNT_LOCKED_MSG: "Account temporarily locked due to multiple failed login attempts. Please try again later.",
+  ACCOUNT_LOCKED_MSG: "Too many unsuccessful sign-in attempts. Please wait a few minutes and try again.",
   
   // Phase 2/3 Future Additions
   BACKUP_CODES_GENERATED: "Backup recovery codes generated successfully.",
@@ -260,12 +260,12 @@ const API_MESSAGES = Object.freeze({
   INVALID_INVITE_CODE: "Invalid or expired invite code.",
   INVALID_SOCKET_ACTION: "Invalid socket action provided.",
   
-  SERVER_ERROR: "An internal server error occurred.",
-  DB_ERROR: "Database unavailable. Please try again.",
+  SERVER_ERROR: "Something went wrong on our end. Please try again shortly.",
+  DB_ERROR: "Service is temporarily busy. Please try again in a moment.",
   SERVICE_UNAVAILABLE: "Service temporarily unavailable. Please try again later.",
-  VALIDATION_ERROR: "Validation failed. Please check your inputs.",
-  NOT_FOUND: "The requested resource was not found.",
-  ROUTE_NOT_FOUND: "API route does not exist.",
+  VALIDATION_ERROR: "Please check the highlighted fields and try again.",
+  NOT_FOUND: "The requested item could not be found.",
+  ROUTE_NOT_FOUND: "The requested action is not available.",
   
   // Account Status & Middleware Interceptions
   ACCOUNT_DELETION_PENDING: "Your account is scheduled for deletion. Please restore your account to continue.",
@@ -274,26 +274,32 @@ const API_MESSAGES = Object.freeze({
   // ==========================================
   // Security & Rate Limiting Messages
   // ==========================================
-  GLOBAL_RATE_LIMIT: "Too many requests detected. Please try again later.",
-  HEALTH_RATE_LIMIT: "Too many health check requests.",
-  AUTH_RATE_LIMIT: "Too many login attempts. Account temporarily locked.",
-  OTP_RATE_LIMIT: "Too many OTP requests. Please wait an hour before requesting another.",
-  PASSWORD_RESET_RATE_LIMIT: "Too many password reset attempts. Please try again later.",
-  SESSION_RATE_LIMIT: "Too many session operations. Please wait a moment and try again.",
-  MESSAGE_RATE_LIMIT: "You are sending messages too quickly. Please slow down.",
-  CHAT_RATE_LIMIT: "Too many chat actions. Please wait a moment and try again.",
-  UPLOAD_RATE_LIMIT: "Upload limit reached. Please wait before sharing more media.",
-  PROFILE_RATE_LIMIT: "You have updated your profile too many times. Please try again later.",
-  GROUP_RATE_LIMIT: "Too many group actions. Please slow down.",
-  USER_RATE_LIMIT: "Too many user-related requests. Please slow down.",
-  SETTINGS_RATE_LIMIT: "Too many settings updates. Please wait a moment and try again.",
-  DATA_EXPORT_RATE_LIMIT: "Data export request limit reached. You can only request data archives periodically.",
-  READ_NOTIFICATION_LIMIT: "Too many notification read requests. Please slow down.",
-  DELETE_NOTIFICATION_LIMIT: "Too many notification deletion requests. Please slow down.",
-  CONNECTION_RATE_LIMIT: "Rate limit exceeded: Too many connection attempts.",
-  SOCKET_RATE_LIMIT: "You are sending requests too quickly. Please slow down.",
+  GLOBAL_RATE_LIMIT: "You're making requests a bit too quickly. Please wait a moment and try again.",
+  HEALTH_RATE_LIMIT: "Please wait a moment before checking status again.",
+  AUTH_RATE_LIMIT: "Too many sign-in attempts. Please wait a few minutes and try again.",
+  OTP_RATE_LIMIT: "You've requested several verification codes recently. Please wait a while before trying again.",
+  PASSWORD_RESET_RATE_LIMIT: "Too many password reset attempts. Please wait a few minutes and try again.",
+  SESSION_RATE_LIMIT: "Please wait a moment before managing device sessions again.",
+  MESSAGE_RATE_LIMIT: "You're sending messages too quickly. Please pause for a few seconds.",
+  CHAT_RATE_LIMIT: "Too many chat actions at once. Please wait a moment and try again.",
+  UPLOAD_RATE_LIMIT: "You've reached the temporary upload limit. Please wait a moment before sharing more files.",
+  PROFILE_RATE_LIMIT: "You've updated your profile several times recently. Please try again shortly.",
+  GROUP_RATE_LIMIT: "Too many group actions at once. Please wait a moment and try again.",
+  USER_RATE_LIMIT: "Too many requests at once. Please wait a moment and try again.",
+  SETTINGS_RATE_LIMIT: "Too many settings changes at once. Please wait a moment and try again.",
+  DATA_EXPORT_RATE_LIMIT: "You've recently requested a data export. Please wait before requesting another archive.",
+  READ_NOTIFICATION_LIMIT: "Please wait a moment before updating more notifications.",
+  DELETE_NOTIFICATION_LIMIT: "Please wait a moment before clearing more notifications.",
+  CONNECTION_RATE_LIMIT: "Too many connection attempts. Please wait a moment and try again.",
+  SOCKET_RATE_LIMIT: "You're acting a bit too fast. Please pause for a few seconds.",
   
   // ==========================================
+  // Contact Us Module
+  CONTACT_SUBMITTED: "Message sent! We'll get back to you soon.",
+  CONTACT_COOLDOWN_ACTIVE: "Please wait a couple of minutes before sending another message.",
+  CONTACT_DUPLICATE_MESSAGE: "We already received this message recently. Please wait before submitting it again.",
+  CONTACT_RATE_LIMIT: "Too many contact requests from this IP. Please try again in 15 minutes.",
+
   // Maintenance Messages
   // ==========================================
   MAINTENANCE_ACTIVE: "SAMVOX is currently undergoing scheduled maintenance. Please try again later.",

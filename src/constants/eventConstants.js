@@ -169,6 +169,12 @@ const EVENT_CONSTANTS = Object.freeze({
   },
 
   // ==========================================
+  // Contact Us Module Events
+  // ==========================================
+  CONTACT: {
+    INQUIRY_SUBMITTED: "internal:contact:inquiry_submitted",
+  },
+
   // Internal System/Socket Events
   // ==========================================
   SYSTEM: {

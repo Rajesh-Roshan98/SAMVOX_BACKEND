@@ -37,14 +37,13 @@ app.use(loggerMiddleware);
 // 3. Global Rate Limiter
 app.use(globalLimiter);
 
+// 4. Health Check Route 
+app.use("/health", healthRoutes);
+
 // 🔥 UPDATED: The Global Master Switch
 // Notice the '()' ! Because it is a factory function, we execute it here with no arguments 
 // to enforce the "Global Sledgehammer" check before any other API routes are hit.
 app.use(requireMaintenanceCheck());
-
-// 4. Health Check Route 
-// Placed at the top so load balancers can ALWAYS hit it, even during maintenance
-app.use("/health", healthRoutes);
 
 // 🔥 5. CSRF Bootstrap Endpoint (Public GET - Issues anonymous token on frontend boot)
 app.get("/api/v1/csrf-token", (req, res) => {
