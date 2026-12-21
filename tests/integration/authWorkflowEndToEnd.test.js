@@ -59,7 +59,9 @@ describe("E2E-AUTH: Frontend-to-Backend 6 Problems Contract Verification", () =>
 
       expect(res.status).toBe(STATUS_CODES.BAD_REQUEST);
       expect(res.body.success).toBe(false);
-      expect(res.body.message).toContain("Validation failed");
+      expect(res.body.message).toContain(
+        "Please check the highlighted fields and try again."
+      );
     });
 
     it("accepts registration with strict valid domain", async () => {
@@ -101,7 +103,9 @@ describe("E2E-AUTH: Frontend-to-Backend 6 Problems Contract Verification", () =>
         });
 
       expect(res.status).toBe(STATUS_CODES.BAD_REQUEST);
-      expect(res.body.message).toContain("Validation failed");
+      expect(res.body.message).toContain(
+        "Please check the highlighted fields and try again."
+      );
     });
 
     it("accepts registration with Full Name and NO username (WhatsApp style)", async () => {

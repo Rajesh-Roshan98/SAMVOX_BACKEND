@@ -98,7 +98,7 @@ describe("SEC-03: Error Middleware Production Stack Trace Defense Tests", () => 
     expect(res.status).toHaveBeenCalledWith(STATUS_CODES.BAD_REQUEST);
     const responsePayload = res.json.mock.calls[0][0];
     expect(responsePayload.errorCode).toBe(ERROR_CODES.SYS_003);
-    expect(responsePayload.message).toBe("Resource not found. Invalid: _id");
+    expect(responsePayload.message).toBe("The requested item could not be found.");
     expect(responsePayload.stack).toBeUndefined();
   });
 });

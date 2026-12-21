@@ -3,14 +3,22 @@ const UserService = require("../../src/services/userService");
 const userController = require("../../src/controllers/userController");
 const userValidation = require("../../src/validations/userValidation");
 const User = require("../../src/models/User");
+const Settings = require("../../src/models/Settings");
 
 jest.mock("../../src/models/User");
+jest.mock("../../src/models/Settings");
 
 describe("User Search by Full Name and Username Audit", () => {
   const currentUserId = "507f1f77bcf86cd799439011";
 
   beforeEach(() => {
     jest.clearAllMocks();
+    User.findById.mockReturnValue({
+      lean: jest.fn().mockResolvedValue({ blockedUsers: [], contacts: [] }),
+    });
+    Settings.find.mockReturnValue({
+      lean: jest.fn().mockResolvedValue([{ userId: "user1" }]),
+    });
   });
 
   describe("1. Validation: searchUsersSchema", () => {
@@ -77,11 +85,13 @@ describe("User Search by Full Name and Username Audit", () => {
 
       expect(User.find).toHaveBeenCalledWith({
         isDeleted: false,
+        isActive: { $ne: false },
+        blockedUsers: { $ne: currentUserId },
+        _id: { $in: ["user1"], $ne: currentUserId, $nin: [] },
         $or: [
           { name: /Raj/i },
           { username: /Raj/i },
         ],
-        _id: { $ne: currentUserId },
       });
 
       expect(mockQuery.select).toHaveBeenCalledWith(
@@ -92,11 +102,13 @@ describe("User Search by Full Name and Username Audit", () => {
       expect(mockQuery.limit).toHaveBeenCalledWith(10);
       expect(User.countDocuments).toHaveBeenCalledWith({
         isDeleted: false,
+        isActive: { $ne: false },
+        blockedUsers: { $ne: currentUserId },
+        _id: { $in: ["user1"], $ne: currentUserId, $nin: [] },
         $or: [
           { name: /Raj/i },
           { username: /Raj/i },
         ],
-        _id: { $ne: currentUserId },
       });
 
       expect(result).toEqual({
@@ -145,7 +157,11 @@ describe("User Search by Full Name and Username Audit", () => {
       await UserRepository.searchUsers("Alex", currentUserId, 1, 10);
 
       const findCallArgs = User.find.mock.calls[0][0];
-      expect(findCallArgs._id).toEqual({ $ne: currentUserId });
+      expect(findCallArgs._id).toEqual({
+        $in: ["user1"],
+        $ne: currentUserId,
+        $nin: [],
+      });
     });
 
     it("should work when currentUserId is not provided", async () => {
@@ -163,7 +179,7 @@ describe("User Search by Full Name and Username Audit", () => {
       await UserRepository.searchUsers("Alex", null, 1, 10);
 
       const findCallArgs = User.find.mock.calls[0][0];
-      expect(findCallArgs._id).toBeUndefined();
+      expect(findCallArgs._id).toEqual({ $in: ["user1"] });
     });
   });
 
